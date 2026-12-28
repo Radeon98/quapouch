@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.3</title>
+<title>SPLIT v0.4</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -39,7 +39,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.3</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.4</span></div>
   <p>Nocna autostrada w Teksasie. Przeciskaj się między autami: im bliżej i szybciej, tym więcej punktów.</p>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -630,7 +630,7 @@ function spawn(s){
   const type=pickType();
   const v = type==='truck'?rnd(20,24):type==='sport'?rnd(29,38):rnd(23,33);
   cars.push({s,lane,x:(lane-(n-1)/2)*LANE, m:MODELS[type], type, v, want:v, color:PAINT[Math.random()*PAINT.length|0],
-    blink:0, blinkT:0, braking:false, next:rnd(3,14), passed:s<player.s});
+    blink:0, blinkT:0, braking:false, next:rnd(3,14), passed:s<player.s, nerve:Math.random(), slowT:0, hornT:0});
 }
 function traffic(dt){
   const p=player;
@@ -640,8 +640,12 @@ function traffic(dt){
     if (c.lane>n-1){ c.lane=n-1; c.blink=c.x>(c.lane-(n-1)/2)*LANE?-1:1; c.blinkT=1.6; }
     c.next-=dt;
     if (c.next<0){
-      c.next=rnd(5,16);
-      const l=c.lane+(Math.random()<.5?-1:1);
+      c.next=rnd(3.5,12);
+      if (Math.random()<.16 && c.s-p.s>45) c.slowT=rnd(1.2,2.6);        // nagłe przyhamowanie -> fala hamowania
+      let l=c.lane+(Math.random()<.5?-1:1);
+      // zajeżdżanie: nerwowy kierowca wciska się na Twój pas, ale z kierunkowskazem i zapasem na reakcję
+      const ahead=c.s-p.s, closing=p.v-c.v, mine=Math.round(p.x/LANE+(n-1)/2);
+      if (state==='play' && c.nerve>.55 && Math.abs(mine-c.lane)===1 && ahead>28 && ahead<70 && (closing<=0 || ahead/closing>2.3)) l=mine;
       const free = l>=0 && l<n && !cars.some(o=>o!==c && o.lane===l && Math.abs(o.s-c.s)<20) && !(Math.abs(c.s-p.s)<28 && c.type!=='sedan') && Math.abs(c.s-p.s)>16;
       if (free && c.type!=='truck'){ c.pending=l; c.blink=l>c.lane?1:-1; c.blinkT=1.1; }
     }
@@ -659,11 +663,16 @@ function traffic(dt){
       const d=o.s-c.s-(o.m.len+c.m.len)/2; if (d<gap){ gap=d; lead=o; }
     }
     let target=c.want;
-    if (lead && gap<22) target=Math.min(c.want, lead.v*clamp((gap-3)/12,0,1.05));
+    if (c.slowT>0){ c.slowT-=dt; target=c.want*.6; }
+    if (lead && gap<22) target=Math.min(target, lead.v*clamp((gap-3)/12,0,1.05));
+    c.hornT=Math.max(0,c.hornT-dt);
     let brake=7;                                  // kierowca z tyłu widzi motocykl i hamuje z wyprzedzeniem
     if (state==='play' && p.s>c.s && Math.abs(p.x-c.x)<c.m.w/2+.9){
       const d=p.s-c.s-c.m.len/2-4, safe=p.v+Math.sqrt(10*Math.max(0,d));
-      if (safe<target){ target=safe; brake=11; }
+      if (safe<target){
+        if (target-safe>5 && d<14 && !c.hornT && c.nerve>.4){ c.hornT=6; sound.horn(c, p); }
+        target=safe; brake=11;
+      }
     }
     c.braking = target < c.v-.8;
     c.v+=clamp(target-c.v,-brake*dt,2.5*dt);
@@ -673,6 +682,16 @@ function traffic(dt){
   const n=sections[secAt(p.s+300)].n, density=cars.filter(c=>c.s>p.s).length;
   if (density < 2+n) spawn(p.s+rnd(260,FAR));
   if (p.v>12 && p.v<20 && Math.random()<dt*.4) spawn(p.s-rnd(70,85));
+  // ktoś szybszy dogania i wyprzedza sąsiednim pasem (widać go najpierw w lusterkach)
+  if (state==='play' && p.v>8 && p.v<48 && Math.random()<dt*.09){
+    const s=p.s-rnd(60,85), m=sections[secAt(p.s)].n, mine=Math.round(p.x/LANE+(m-1)/2);
+    const free=[...Array(m).keys()].filter(l=>Math.abs(l-mine)>=1 && !cars.some(c=>c.lane===l && c.s>s-25 && c.s<p.s+30));
+    if (free.length){
+      const lane=free[Math.random()*free.length|0], type=Math.random()<.5?'sport':'sedan', v=p.v+rnd(8,16);
+      cars.push({s,lane,x:(lane-(m-1)/2)*LANE, m:MODELS[type], type, v, want:v, color:PAINT[Math.random()*PAINT.length|0],
+        blink:0, blinkT:0, braking:false, next:rnd(6,14), passed:true, nerve:.2, slowT:0, hornT:0});
+    }
+  }
 }
 
 function popup(text,pts,color){ popups.push({text,pts,color,t:0}); if (popups.length>3) popups.shift(); }
@@ -803,6 +822,7 @@ function update(dt){
         if (other){ stats.split++; popup('LANE SPLIT',pts,'#ff2f43'); }
         else { stats.near++; popup(gap<.4?'O WŁOS!':'CLOSE CALL',pts,gap<.4?'#ffd23f':'#eef0f8'); }
         sound.whoosh(dx<0?-1:1, close);
+        if (gap<.45 && c.nerve>.6 && !c.hornT){ c.hornT=6; sound.horn(c, p); }
       }
     } else if (ds>2) c.passed=false;
   }
@@ -828,7 +848,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.3';
+const VERSION='0.4';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -982,6 +1002,45 @@ const sound={
     n.connect(f); f.connect(gn);
     if (c.createStereoPanner){ const s=c.createStereoPanner(); s.pan.value=pan; gn.connect(s); s.connect(this.master); } else gn.connect(this.master);
     n.start(t); n.stop(t+dur);
+  },
+  // cztery „głosy” dla najbliższych aut: silnik, opony, efekt Dopplera
+  voices:null,
+  traffic(on){
+    if (!this.ctx || !this.layers) return;
+    const c=this.ctx, t=c.currentTime, p=player;
+    if (!this.voices) this.voices=[0,1,2,3].map(()=>{
+      const eng=c.createBufferSource(), tyre=c.createBufferSource(), ef=c.createBiquadFilter(), tf=c.createBiquadFilter(), tg=c.createGain(), gn=c.createGain();
+      eng.buffer=this.buffers.off_low; eng.loop=true; tyre.buffer=this.noise; tyre.loop=true;
+      ef.type='lowpass'; tf.type='bandpass'; tf.Q.value=.7; gn.gain.value=0;
+      eng.connect(ef); ef.connect(gn); tyre.connect(tf); tf.connect(tg); tg.connect(gn);
+      const pan=c.createStereoPanner?c.createStereoPanner():null;
+      if (pan){ gn.connect(pan); pan.connect(this.master); } else gn.connect(this.master);
+      eng.start(); tyre.start(0,Math.random());
+      return {eng,ef,tf,tg,gn,pan,car:null};
+    });
+    const near=on ? cars.map(o=>({o,r:Math.hypot(o.s-p.s,o.x-p.x)})).filter(q=>q.r<60).sort((a,b)=>a.r-b.r).slice(0,4) : [];
+    for (const v of this.voices) if (v.car && !near.some(q=>q.o===v.car)){ v.car=null; v.gn.gain.setTargetAtTime(0,t,.08); }
+    for (const {o,r} of near){
+      let v=this.voices.find(v=>v.car===o);
+      if (!v){ v=this.voices.find(v=>!v.car); if (!v) continue; v.car=o; v.gn.gain.value=0; }
+      const truck=o.type==='truck', sport=o.type==='sport';
+      const vr=(o.s-p.s)*(o.v-p.v)/(r+.1), dop=clamp(343/(343+vr*2.2),.75,1.35);   // Doppler lekko podbity
+      v.eng.playbackRate.setTargetAtTime((truck?.42:sport?1.05:.68)*(.75+o.v/90)*dop,t,.04);
+      v.ef.frequency.setTargetAtTime(truck?320:sport?2200:900,t,.1);
+      v.tf.frequency.setTargetAtTime((truck?420:900)*dop,t,.04); v.tg.gain.setTargetAtTime(truck?1.3:.5,t,.1);
+      v.gn.gain.setTargetAtTime((truck?.95:sport?.6:.38)/(1+Math.pow(r/(truck?11:6),2)),t,.04);
+      if (v.pan) v.pan.pan.setTargetAtTime(clamp((o.x-p.x)/(Math.abs(o.s-p.s)*.5+3),-1,1),t,.04);
+    }
+  },
+  horn(car,p){
+    if (!this.ctx) return;
+    const c=this.ctx, t=c.currentTime, truck=car.type==='truck'||car.type==='van', len=truck?.9:rnd(.25,.6);
+    const gn=c.createGain(), f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=truck?1100:2600;
+    gn.gain.setValueAtTime(.001,t); gn.gain.linearRampToValueAtTime(truck?.22:.15,t+.02);
+    gn.gain.setValueAtTime(truck?.22:.15,t+len); gn.gain.linearRampToValueAtTime(.001,t+len+.08);
+    for (const hz of truck?[175,220]:[415,523]){ const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=hz; o.connect(f); o.start(t); o.stop(t+len+.1); }
+    f.connect(gn);
+    if (c.createStereoPanner){ const s=c.createStereoPanner(); s.pan.value=clamp((car.x-p.x)/5,-.9,.9); gn.connect(s); s.connect(this.master); } else gn.connect(this.master);
   },
   whoosh(side,close){ this.burst(.32,2200,300,.25+close*.6,side*.8,'bandpass'); },
   crash(){ this.burst(1.1,3000,60,1,0,'lowpass'); this.burst(.35,180,40,1,0,'lowpass'); },
@@ -1465,10 +1524,15 @@ function drawWet(proj,vm){
   for (const a of [WA.p,WA.c,WA.t]) gl.disableVertexAttribArray(a);
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
-function drawGlows(proj,vm){
+function drawGlows(proj,vm,mirror){
   let n=0; const p=player;
   const add=(x,y,z,col,size)=>{ if (n<256) glowData.set([x,y,z,col[0],col[1],col[2],size], n++*7); };
-  for (const c of cars){
+  if (mirror) for (const c of cars){                    // reflektory aut z tyłu rażą w lusterkach
+    const ds=c.s-p.s; if (ds>-3 || ds<-BACK+6) continue;
+    const x=at(CX,ds)+c.x-p.x, y=at(CY,ds)+.72, z=ds+c.m.len/2+.1, near=clamp(1+ds/70,.35,1);
+    for (const side of [-1,1]) add(x+side*(c.m.w/2-.34),y,z,[1*near,.95*near,.8*near],2.6);
+  }
+  else for (const c of cars){
     const ds=c.s-p.s; if (ds<-3 || ds>FAR-30) continue;
     const x=at(CX,ds)+c.x-p.x, y=at(CY,ds)+(c.type==='truck'?1.1:.85), z=-ds+c.m.len/2+.08;
     for (const side of [-1,1]){
@@ -1483,7 +1547,7 @@ function drawGlows(proj,vm){
   gl.enableVertexAttribArray(GL_A.p); gl.vertexAttribPointer(GL_A.p,3,gl.FLOAT,false,28,0);
   gl.enableVertexAttribArray(GL_A.c); gl.vertexAttribPointer(GL_A.c,4,gl.FLOAT,false,28,12);
   gl.uniformMatrix4fv(GL_U.proj,false,proj); gl.uniformMatrix4fv(GL_U.view,false,vm);
-  gl.uniform1f(GL_U.px, glc.height*.85);
+  gl.uniform1f(GL_U.px, mirror?MH*.85:glc.height*.85);
   gl.drawArrays(gl.POINTS,0,n);
   gl.disableVertexAttribArray(GL_A.p); gl.disableVertexAttribArray(GL_A.c);
   gl.depthMask(true); gl.disable(gl.BLEND);
@@ -1512,7 +1576,7 @@ function render(){
       const mf=.5, asp=MW/MH;
       drawSky(asp,Math.tan(mf/2),0,.05,-1);
       const pm=mat(mf,asp); pm[8]=m.s*.13*pm[0]*2;
-      drawScene(pm,view(0,-.03,1.35),-1);
+      const mv=view(0,-.03,1.35); drawScene(pm,mv,-1); drawGlows(pm,mv,true);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
@@ -1550,6 +1614,7 @@ function loop(now){
   popups.forEach(q=>q.t+=dt); popups=popups.filter(q=>q.t<1.2);
   render();
   sound.update(state==='play');
+  sound.traffic(state==='play' && !paused);
   // gdy sprzęt nie wyrabia, zmniejsz rozdzielczość 3D
   if (state==='play' && real<.2){ frames++; if (real>1/48) slow++; if (frames>=90){ if (slow>45 && scale>.55){ scale-=.15; resize(); } frames=slow=0; } }
 }
