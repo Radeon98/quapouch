@@ -681,8 +681,9 @@ const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_m
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
 function makeEngine(sr){
   let seed=7; const rand=()=>(seed=(seed*16807)%2147483647)/2147483647*2-1;
-  //            rząd: .5    1    2    3    4    5    6    8    10   12
-  const ORD=[.5,1,2,3,4,5,6,8,10,12];
+  const TON=.68;                                   // wysokość dźwięku (mniej = niżej)
+  //       rzędy 2,4,6… to zapłony; połówki i nieparzyste dają warkot
+  const ORD=[.5,1,2,3,4,5,6,8,10,12,1.5,2.5,3.5,4.5];
   const reson=(x,freq,q,loop)=>{                    // filtr pasmowy (rezonans rury)
     const w=2*Math.PI*freq/sr, al=Math.sin(w)/(2*q), a0=1+al, b0=al/a0, a1=-2*Math.cos(w)/a0, a2=(1-al)/a0;
     const y=new Float32Array(x.length); let x1=0,x2=0,y1=0,y2=0;
@@ -691,11 +692,11 @@ function makeEngine(sr){
     return y;
   };
   const finish=(dry,level,loop)=>{                  // rezonanse, lekkie przesterowanie, stała głośność
-    const r1=reson(dry,140,2.5,loop), r2=reson(dry,480,3,loop), r3=reson(dry,1250,3,loop);
+    const r1=reson(dry,95,2,loop), r2=reson(dry,310,2.5,loop), r3=reson(dry,850,3,loop);
     const y=new Float32Array(dry.length); let e=0;
-    for (let i=0;i<y.length;i++){ y[i]=dry[i]*.55+r1[i]*.9+r2[i]*.8+r3[i]*.6; e+=y[i]*y[i]; }
+    for (let i=0;i<y.length;i++){ y[i]=dry[i]*.5+r1[i]*1.5+r2[i]*1.05+r3[i]*.45; e+=y[i]*y[i]; }
     const k=1/(Math.sqrt(e/y.length)+1e-6);
-    for (let i=0;i<y.length;i++) y[i]=Math.tanh(y[i]*k*.9)*level;
+    for (let i=0;i<y.length;i++) y[i]=Math.tanh(y[i]*k*1.5+.18)*level-level*.178;
     return y;
   };
   // jedna próbka silnika dla fazy wału rev (w obrotach)
@@ -703,10 +704,10 @@ function makeEngine(sr){
     let v=0; for (let k=0;k<ORD.length;k++) if (amps[k]) v+=amps[k]*Math.sin(2*Math.PI*ORD[k]*rev+k*k*1.7);
     const fire=(rev*2)%1, cyl=[1,.82,1.1,.9][Math.floor(rev*2)%4];
     const pulse=Math.exp(-fire*7);
-    return v*(1+rough*(cyl-1)*3) + rand()*noise*pulse + (pulse-.14)*rough*2.2*cyl;
+    return v*(1+rough*(cyl-1)*3)*(.78+.44*pulse) + rand()*noise*pulse + (pulse-.14)*rough*2.2*cyl;
   };
   const loop=(rpm,amps,noise,rough)=>{              // całkowita liczba cykli = pętla bez szwu
-    const cycles=Math.round(2*rpm/120), n=Math.round(cycles*120/rpm*sr), x=new Float32Array(n);
+    const f=rpm*TON, cycles=Math.round(2*f/120), n=Math.round(cycles*120/f*sr), x=new Float32Array(n);
     const wob=Array.from({length:cycles},()=>rand());   // drobna nierówność z cyklu na cykl
     for (let i=0;i<n;i++){
       const c=i/n*cycles, j=Math.floor(c), m=wob[j]+(wob[(j+1)%cycles]-wob[j])*(c-j);
@@ -714,11 +715,11 @@ function makeEngine(sr){
     }
     return finish(x,.5,true);
   };
-  const ON=[.04,.14,1,.12,.55,.06,.28,.16,.09,.05], OFF=[.06,.16,.75,.08,.22,.03,.08,.03,0,0];
+  const ON=[.22,.4,1,.3,.46,.14,.2,.09,.04,.02,.42,.34,.22,.12], OFF=[.24,.38,.75,.2,.18,.07,.05,.02,0,0,.34,.22,.1,.04];
   const out={
-    idle:loop(1400,[.12,.3,.8,.2,.35,.1,.15,.08,.04,0],.9,.45),
-    on_low:loop(4500,ON,.55,.16), on_mid:loop(8100,ON,.4,.07), on_high:loop(12900,ON,.3,.03),
-    off_low:loop(4500,OFF,.75,.22), off_mid:loop(8100,OFF,.6,.12), off_high:loop(12900,OFF,.45,.07),
+    idle:loop(1400,[.3,.55,.8,.35,.3,.16,.1,.05,.02,0,.5,.35,.2,.1],.9,.6),
+    on_low:loop(4500,ON,.6,.3), on_mid:loop(8100,ON,.48,.2), on_high:loop(12900,ON,.4,.14),
+    off_low:loop(4500,OFF,.8,.36), off_mid:loop(8100,OFF,.65,.25), off_high:loop(12900,OFF,.5,.18),
   };
   // odcięcie: zapłon przerywany ok. 22 razy na sekundę
   const lim=loop(16500,ON,.5,.05), per=lim.length/44;
@@ -734,7 +735,7 @@ function makeEngine(sr){
     }
     if (t>.8){
       const u=t-.8, rpm=u<.3 ? 900+u/.3*3900 : 1400+3400*Math.exp(-(u-.3)*3.2);
-      rev+=rpm/60/sr;
+      rev+=rpm*TON/60/sr;
       en[i]=voice(rev,ON,.6,.25)*Math.min(1,u*12)*Math.min(1,(2.3-t)*3);
     }
   }
@@ -751,7 +752,7 @@ const sound={
     const c=this.ctx=ctx||new AC();
     this.master=c.createGain(); this.master.gain.value=this.muted?0:.7; this.master.connect(c.destination);
     this.filter=c.createBiquadFilter(); this.filter.type='lowpass'; this.filter.Q.value=.8;
-    this.body=c.createBiquadFilter(); this.body.type='peaking'; this.body.frequency.value=1800; this.body.Q.value=.9;
+    this.body=c.createBiquadFilter(); this.body.type='peaking'; this.body.frequency.value=900; this.body.Q.value=.9;
     this.eng=c.createGain(); this.eng.gain.value=0;
     this.filter.connect(this.body); this.body.connect(this.eng); this.eng.connect(this.master);
     const buf=c.createBuffer(1,c.sampleRate*2,c.sampleRate), d=buf.getChannelData(0);
@@ -817,7 +818,7 @@ const sound={
     if (p.shift) vol*=.35;
     if (t-this.blipAt<.14) vol*=1.35;
     this.eng.gain.setTargetAtTime(running?vol:0,t,running?(p.shift?.012:.05):.04);
-    this.filter.frequency.setTargetAtTime(load?3500+rpm*.6:1100+rpm*.22,t,.06);
+    this.filter.frequency.setTargetAtTime(load?2200+rpm*.32:800+rpm*.15,t,.06);
     this.body.gain.setTargetAtTime(load?5:0,t,.08);
   },
   burst(dur,from,to,vol,pan,type){
