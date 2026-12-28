@@ -14,9 +14,9 @@
 
   header{text-align:center;padding:52px 20px 40px}
   .brand{display:inline-flex;align-items:center;gap:16px;text-align:left;padding:14px 26px 14px 16px;border-radius:24px;background:rgba(10,10,18,.66);border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 32px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
-  .logo{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--v),var(--c));animation:glow 3s ease-in-out infinite}
+  .logo{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#ff3b4b,#b50d1e);animation:glow 3s ease-in-out infinite}
   .logo svg{width:46px;height:46px}
-  @keyframes glow{0%,100%{box-shadow:0 0 18px rgba(167,139,250,.55),0 0 40px rgba(167,139,250,.25)}50%{box-shadow:0 0 28px rgba(94,234,212,.8),0 0 70px rgba(94,234,212,.35)}}
+  @keyframes glow{0%,100%{box-shadow:0 0 16px rgba(230,30,50,.5),0 0 36px rgba(230,30,50,.22)}50%{box-shadow:0 0 26px rgba(255,50,70,.8),0 0 60px rgba(230,30,50,.35)}}
   .brand h1{font-size:2rem;letter-spacing:-.02em;line-height:1.15}
 
   main{display:flex;justify-content:center;padding:0 20px 56px}
@@ -84,6 +84,15 @@
     return (body + edges + strands + haze)*(.45 + .75*light);
   }
 
+  // cienka czerwona smuga płynąca wewnątrz szala
+  float streak(float x, float y, float base, float amp, float k, float ph, float off, float px){
+    float mid = base + amp*sin(x*k + t*.21 + ph) + amp*.45*sin(x*k*2.1 - t*.16 + ph*1.7);
+    float w = .075*sin(x*k*1.35 + t*.27 + ph*2.3) + .035*sin(x*k*2.7 - t*.19 + ph);
+    float d = abs(y - mid - w*off);
+    float part = .15 + .85*pow(.5 + .5*sin(x*2.2 - t*.45 + ph + off*5.), 2.);
+    return (exp(-d/(px*1.8)) + exp(-d/.014)*.28)*part;
+  }
+
   void main(){
     float m = min(res.x, res.y);
     vec2 p = (gl_FragCoord.xy - .5*res)/m;
@@ -99,7 +108,12 @@
     v += ribbon(p.x, p.y, -.06, .16, 2.1, 2.4, px)*.75;
     v += ribbon(p.x, p.y,  .00, .10, 3.3, 4.1, px)*.5;
     v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9,78.2)))*43758.5) - .5)/255.;
-    gl_FragColor = vec4(v*.97, v, v*1.08, 1.);        // prawie neutralna szarość
+    vec3 col = vec3(v*.97, v, v*1.08);               // prawie neutralna szarość
+    float red = streak(p.x, p.y,  .03, .13, 2.6, 0.0,  .35, px)*.75
+              + streak(p.x, p.y, -.06, .16, 2.1, 2.4, -.55, px)*.55
+              + streak(p.x, p.y,  .03, .13, 2.6, 0.0, -.70, px)*.40;
+    col = mix(col, vec3(.95,.08,.13), clamp(red, 0., .9));
+    gl_FragColor = vec4(col, 1.);
   }`;
 
   const prog = gl.createProgram();
