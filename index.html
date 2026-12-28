@@ -20,7 +20,7 @@
   #flow{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 
   header{text-align:center;padding:52px 20px 40px}
-  .brand{display:inline-flex;align-items:center;gap:16px;text-align:left}
+  .brand{display:inline-flex;align-items:center;gap:16px;text-align:left;padding:14px 26px 14px 16px;border-radius:24px;background:rgba(10,10,18,.66);border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 32px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
   .logo{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--v),var(--c));animation:glow 3s ease-in-out infinite}
   .logo svg{width:46px;height:46px}
   @keyframes glow{0%,100%{box-shadow:0 0 18px rgba(167,139,250,.55),0 0 40px rgba(167,139,250,.25)}50%{box-shadow:0 0 28px rgba(94,234,212,.8),0 0 70px rgba(94,234,212,.35)}}
@@ -78,18 +78,26 @@
   #endif
   uniform vec2 res, mouse;
   uniform float t, push;
+  uniform vec4 balls[4];
+  uniform vec4 box;                 // środek i połowa rozmiaru ramki z nazwą
 
   vec3 rgb(float h){
     vec3 c = .5 + .5*cos(6.28318*(h + vec3(0.,.67,.33)));
     return pow(c, vec3(1.35))*1.15;
   }
 
-  vec3 blob(vec2 p, vec2 c, float R, float phase){
+  float wall(vec2 p){
+    float r = min(.045, box.w);
+    vec2 q = abs(p - box.xy) - box.zw + r;
+    return length(max(q,0.)) + min(max(q.x,q.y),0.) - r;
+  }
+
+  vec3 blob(vec2 p, vec2 c, float R, float phase, float side){
     vec2 v = p - c;
     float a = atan(v.y, v.x);
     float r = R*(1. + .13*sin(2.*a + t*.23 + phase) + .08*sin(3.*a - t*.31 + phase*2.) + .03*sin(5.*a + t*.4));
-    float d = length(v) - r;
-    float glow = d < 0. ? pow(exp(d/(R*.34)), 1.4) : exp(-d/.022);
+    float d = max(length(v) - r, .012 - side);   // ramka jest ścianą
+    float glow = d < 0. ? pow(exp(d/(R*.42)), 1.3) : exp(-d/.022);
     float h = a/6.28318 + phase*.13 + t*.028 + d*.35;
     vec3 col = rgb(h)*glow;
     float shine = exp(-abs(d + .012)/.03) * pow(.5 + .5*cos(a - t*.19 - phase), 6.);
@@ -99,18 +107,16 @@
   void main(){
     float m = min(res.x, res.y);
     vec2 p = (gl_FragCoord.xy - .5*res)/m;
-    vec2 half_ = .5*res/m;
 
     // ugięcie pod wskaźnikiem
     vec2 dm = p - mouse;
     float fall = exp(-dot(dm,dm)/.05);
     p -= dm*fall*push;
 
-    vec2 c1 = vec2(-half_.x*.85 + .07*sin(t*.11), half_.y*.45 + .07*cos(t*.09));
-    vec2 c2 = vec2( half_.x*.55 + .10*cos(t*.08), -half_.y*.95 + .06*sin(t*.13));
     vec3 col = vec3(.008,.004,.022);
-    col += blob(p, c1, .62, 0.);
-    col += blob(p, c2, .46, 2.4);
+    float side = wall(p);
+    for (int i = 0; i < 4; i++)
+      col += blob(p, balls[i].xy, balls[i].z, balls[i].w, side);
     col = 1. - exp(-col*1.5);
     col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9,78.2)))*43758.5) - .5)/255.;
     gl_FragColor = vec4(col,1.);
@@ -129,6 +135,42 @@
   gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   const U = n => gl.getUniformLocation(prog, n);
   const uRes = U('res'), uMouse = U('mouse'), uT = U('t'), uPush = U('push');
+  const uBalls = U('balls[0]'), uBox = U('box');
+  const brand = document.querySelector('.brand');
+
+  // kształty: pozycja w ułamku ekranu, prędkość, promień
+  const balls = [[-.36,.22,.050,.034,.31,0],[.34,.30,-.044,-.040,.25,1.7],[.28,-.30,-.052,.036,.29,2.9],[-.28,-.32,.040,.048,.21,4.3]]
+    .map(([fx,fy,vx,vy,r,ph]) => ({x:fx*innerWidth/Math.min(innerWidth,innerHeight), y:fy*innerHeight/Math.min(innerWidth,innerHeight), vx, vy, r, ph}));
+  const data = new Float32Array(16);
+  let wallBox = [0,0,0,0];
+
+  function measure(){                    // ramka w tych samych współrzędnych co shader
+    const b = brand.getBoundingClientRect(), m = Math.min(innerWidth, innerHeight);
+    wallBox = [(b.left + b.width/2 - innerWidth/2)/m, (innerHeight/2 - b.top - b.height/2)/m, b.width/2/m, b.height/2/m];
+  }
+
+  function move(dt){
+    const m = Math.min(innerWidth, innerHeight), hx = innerWidth/2/m, hy = innerHeight/2/m;
+    const [bx,by,bw,bh] = wallBox;
+    for (const o of balls) {
+      o.x += o.vx*dt; o.y += o.vy*dt;
+      const ex = hx - o.r*.3, ey = hy - o.r*.3;     // krawędzie ekranu
+      if (o.x > ex) o.vx = -Math.abs(o.vx); if (o.x < -ex) o.vx = Math.abs(o.vx);
+      if (o.y > ey) o.vy = -Math.abs(o.vy); if (o.y < -ey) o.vy = Math.abs(o.vy);
+      // odbicie od ramki z nazwą
+      let nx = o.x - Math.max(bx-bw, Math.min(bx+bw, o.x));
+      let ny = o.y - Math.max(by-bh, Math.min(by+bh, o.y));
+      let d = Math.hypot(nx, ny);
+      if (d < 1e-4) { nx = 0; ny = -1; d = 1; }
+      const overlap = o.r*.8 - d;
+      if (overlap > 0) {
+        nx /= d; ny /= d;
+        const vn = o.vx*nx + o.vy*ny;
+        if (vn < 0) { o.vx -= 2*vn*nx; o.vy -= 2*vn*ny; }
+        o.x += nx*overlap*Math.min(1, dt*3); o.y += ny*overlap*Math.min(1, dt*3);
+      }
+    }
+  }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let tx = 0, ty = 0, x = 0, y = 0, push = 0, vel = 0, moved = -1e9, down = false;
@@ -152,6 +194,9 @@
   document.documentElement.addEventListener('mouseleave', () => down = false);
 
   function draw(sec){
+    measure();
+    balls.forEach((o,i) => data.set([o.x, o.y, o.r, o.ph], i*4));
+    gl.uniform4fv(uBalls, data); gl.uniform4f(uBox, ...wallBox);
     gl.uniform1f(uT, sec); gl.uniform1f(uPush, push); gl.uniform2f(uMouse, x, y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -168,6 +213,7 @@
     vel += ((target - push)*55 - vel*6)*dt;
     push += vel*dt;
     x += (tx - x)*Math.min(1, dt*9); y += (ty - y)*Math.min(1, dt*9);
+    move(dt);
     draw(now/1000);
   }
   requestAnimationFrame(loop);
