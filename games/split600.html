@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Split 600</title>
+<title>SPLIT v0.1</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -38,7 +38,8 @@ button:disabled{opacity:.6;cursor:wait}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="panel">
-  <h1>SPLIT <b>600</b></h1>
+  <h1>SPLIT</h1>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.1</span></div>
   <p>Nocna autostrada w Teksasie. Przeciskaj się między autami: im bliżej i szybciej, tym więcej punktów.</p>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -667,6 +668,8 @@ function update(dt){
 }
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
+// Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
+const VERSION='0.1';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1050,6 +1053,7 @@ function hud(){
   text('WYNIK',22,30,11,'#9aa0b4'); text(Math.floor(stats.score).toLocaleString('pl-PL'),22,56,26,'#fff');
   text('REKORD '+Math.max(best,Math.floor(stats.score)).toLocaleString('pl-PL'),22,74,11,'#ffd23f');
   text('CLOSE '+stats.near+'  ·  SPLIT '+stats.split,22,92,11,'#9aa0b4');
+  text('v'+VERSION,22,108,10,'#6d7388');
   panel(w-148,10,138,92);
   const p=player;
   text(Math.round(p.v*3.6)+' km/h',w-22,36,22,'#fff','right');
