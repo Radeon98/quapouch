@@ -1,0 +1,4 @@
+Model: "Yamaha YZF-R6 RACE" by dragos12_ (https://sketchfab.com/dragos12_)
+Source: https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930
+License: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes: cropped to the rider's view, textures resized, logos replaced, rider arms added.

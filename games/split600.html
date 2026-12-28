@@ -20,6 +20,8 @@ td{padding:5px 8px;border-bottom:1px solid #222533}
 td+td{text-align:right}
 button,.back{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 30px;background:#e3192d;color:#fff;cursor:pointer}
 .back{display:inline-block;background:#222533;text-decoration:none;margin-left:8px}
+button:disabled{opacity:.6;cursor:wait}
+.credit{font-size:.75rem;margin:14px 0 0}.credit a{color:#c9cdda}
 .touch{position:fixed;bottom:12px;z-index:2;display:none;gap:10px}
 .touch button{width:66px;height:66px;padding:0;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:1.3rem}
 #tl{left:12px}#tr{right:12px}
@@ -40,7 +42,8 @@ button,.back{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12
     <tr><td>Hamulec awaryjny / szybkie złożenie</td><td>Spacja</td></tr>
     <tr><td>Restart · pora dnia · dźwięk</td><td>R · C · M</td></tr>
   </table>
-  <button id="go">Start</button><a class="back" href="../">Wróć</a>
+  <button id="go" disabled>Ładowanie…</button><a class="back" href="../">Wróć</a>
+  <p class="credit">Model motocykla: <a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930" target="_blank" rel="noopener">„Yamaha YZF-R6 RACE”</a>, autor <a href="https://sketchfab.com/dragos12_" target="_blank" rel="noopener">dragos12_</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pl" target="_blank" rel="noopener">CC BY 4.0</a>, zmodyfikowany. Projekt fanowski, niezwiązany z Yamaha.</p>
 </div></div>
 
 <div class="screen" id="end" hidden><div class="panel">
@@ -603,205 +606,208 @@ const sound={
 };
 
 /* ---------- ekran i kokpit ---------- */
-let W,H,u,pad=0,scale=1,mirrors=[],cockpit=document.createElement('canvas');
-/* ---------- kokpit ----------
-   Układ w jednostkach u: (0,0) to środek dolnej krawędzi. Świat stoi poziomo,
-   a motocykl z kierowcą pochyla się wokół punktu pod ekranem. */
-const BOX = {x:-700, y:-480, w:1400, h:760}, PIVOT = 120;
-const Q_PATH = new Path2D('M8 15 16 7l5 5-2 2v18l5 5-6 3-10-9zM16 7l9-4 6 6 9 7v17l-9 8-6-4 6-5V17l-9-7-4 2zM23.2 14h1.8v17l-.9 2-.9-2zM12 36l6-5c8 1 12 7 17 10 3 1.5 6 0 8-3-1 7-7 11-13 8-6-3-9-9-18-10z');
-let rig = {vx:0, vy:0, a:0};
-function toScreen(x,y){
-  const c=Math.cos(rig.a), s=Math.sin(rig.a), dy=y-PIVOT;
-  return [W/2+rig.vx + (c*x - s*dy)*u, H-pad+rig.vy + (PIVOT + s*x + c*dy)*u];
-}
+let W,H,pad=0,scale=1;
 function resize(){
   W=innerWidth; H=innerHeight;
   const dpr=Math.min(window.devicePixelRatio||1,1.25);
   ui.width=W*dpr; ui.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
   const rs=Math.min(1,1600/W)*scale;
   glc.width=Math.round(W*rs); glc.height=Math.round(H*rs);
-  u=Math.max(Math.min(W/1150,H/720), Math.min(W/820,H/720));
   pad=matchMedia('(pointer:coarse)').matches?82:0;
-  const mx=Math.min(430, W/2/u-106);
-  mirrors=[-1,1].map((s,i)=>({s,x:s*mx-95,y:-372,w:190,h:88,i}));
-  drawCockpit(u*dpr);
 }
-function shape(c,pts,fill,stroke,lw){
-  c.beginPath(); c.moveTo(pts[0],pts[1]);
-  for (let i=2;i<pts.length;){ if (pts[i]==='q'){ c.quadraticCurveTo(pts[i+1],pts[i+2],pts[i+3],pts[i+4]); i+=5; } else { c.lineTo(pts[i],pts[i+1]); i+=2; } }
-  c.closePath();
-  if (fill){ c.fillStyle=fill; c.fill(); }
-  if (stroke){ c.strokeStyle=stroke; c.lineWidth=lw||1; c.stroke(); }
-}
-function lin(c,x0,y0,x1,y1,...stops){ const gr=c.createLinearGradient(x0,y0,x1,y1); stops.forEach((s,i)=>gr.addColorStop(i/(stops.length-1),s)); return gr; }
-function disc(c,x,y,r,fill,stroke,lw){ c.beginPath(); c.arc(x,y,r,0,7); c.fillStyle=fill; c.fill(); if (stroke){ c.strokeStyle=stroke; c.lineWidth=lw||1; c.stroke(); } }
-function line(c,pts,color,w){ c.strokeStyle=color; c.lineWidth=w; c.lineCap='round'; c.lineJoin='round'; c.beginPath(); c.moveTo(pts[0],pts[1]); if (pts.length===6) c.quadraticCurveTo(pts[2],pts[3],pts[4],pts[5]); else c.lineTo(pts[2],pts[3]); c.stroke(); }
-function mirrorPath(c,m){
-  const {x,y,w,h,s}=m, o=s<0;
-  c.beginPath();
-  c.moveTo(x+(o?w*.06:w*.14),y+h*.1);
-  c.quadraticCurveTo(x+w/2,y-h*.06,x+(o?w*.86:w*.94),y+h*.1);
-  c.lineTo(x+(o?w*.99:w*.9),y+h*.82);
-  c.quadraticCurveTo(x+w/2,y+h*1.06,x+(o?w*.1:w*.01),y+h*.82);
-  c.closePath();
-}
-
-function drawCockpit(res){       // nieruchome części rysowane raz
-  cockpit.width=Math.ceil(BOX.w*res); cockpit.height=Math.ceil(BOX.h*res);
-  const c=cockpit.getContext('2d'); c.setTransform(res,0,0,res,-BOX.x*res,-BOX.y*res);
-  // ramiona lusterek
-  for (const m of mirrors) line(c,[m.x+95,m.y+70, m.x+95-m.s*45,m.y+150, m.s*215,-225],'#0d0e12',15);
-  // boczne skrzydełka owiewki: czarne z czerwoną krawędzią
-  for (const s of [-1,1]){
-    shape(c,[s*128,-262,s*258,-242,'q',s*272,-200,s*246,-168,s*200,-140,s*130,-130],lin(c,0,-260,0,-130,'#22242b','#08090c'),'#2c2f38',1.5);
-    shape(c,[s*232,-246,s*258,-242,'q',s*272,-200,s*246,-168,s*236,-176,'q',s*254,-206,s*232,-246],'#d5182a');
+/* ---------- motocykl 3D ----------
+   Model: "Yamaha YZF-R6 RACE" by dragos12_, CC BY 4.0 (models/r6/CREDITS.txt). */
+gl.getExtension('OES_element_index_uint'); gl.getExtension('OES_standard_derivatives');
+const bikeProg = program(`
+attribute vec3 aPos, aNor; attribute vec2 aUv; attribute vec4 aCol;
+uniform mat4 uProj, uView; uniform float uSteer;
+varying vec3 vPos, vNor, vCol; varying vec2 vUv;
+const vec3 PIV = vec3(0.,.9,-.56), AX = vec3(0.,.914,.406);
+vec3 rot(vec3 v, float a){ return v*cos(a) + cross(AX,v)*sin(a) + AX*dot(AX,v)*(1.-cos(a)); }
+void main(){
+  float a = uSteer*aCol.a;
+  vPos = rot(aPos-PIV, a) + PIV; vNor = rot(aNor, a); vCol = aCol.rgb; vUv = aUv;
+  gl_Position = uProj*uView*vec4(vPos,1.);
+}`, `
+#extension GL_OES_standard_derivatives : enable
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vPos, vNor, vCol; varying vec2 vUv;
+uniform sampler2D uBase, uOrm, uNm;
+uniform vec3 uEye, uSun, uSunCol, uAmb, uTop, uHor, uGround, uSunSky;
+uniform vec4 uMat;      // x: tryb, y: chropowatość, z: metal, w: przezroczystość
+uniform float uUseOrm, uUseNm;
+void main(){
+  vec4 tx = texture2D(uBase, vUv);
+  int mode = int(uMat.x + .5);
+  if (mode == 3) { gl_FragColor = vec4(tx.rgb*.82 + .03, 1.); return; }      // lusterko
+  vec3 N = normalize(vNor), V = normalize(uEye - vPos);
+  if (dot(N,V) < 0.) N = -N;
+  if (uUseNm > .5) {
+    vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv);
+    vec3 p2 = cross(dp2, N), p1 = cross(N, dp1);
+    vec3 T = p2*d1.x + p1*d2.x, B = p2*d1.y + p1*d2.y;
+    float m = max(dot(T,T), dot(B,B));
+    if (m > 1e-14) { vec3 n = texture2D(uNm, vUv).xyz*2. - 1.; N = normalize(mat3(T/sqrt(m), -B/sqrt(m), N)*n); }
   }
-  // przydymiona szyba
-  shape(c,[-168,-228,'q',-150,-372,-52,-402,'q',0,-414,52,-402,'q',150,-372,168,-228,'q',0,-262,-168,-228],lin(c,0,-405,0,-230,'rgba(38,30,24,.42)','rgba(20,17,15,.72)'),'rgba(12,12,14,.95)',4);
-  line(c,[-150,-262, -132,-360, -48,-394],'rgba(255,255,255,.22)',3);
-  line(c,[-44,-396, 0,-408, 44,-396],'#0b0c0f',7);
-  c.fillStyle='#14151a'; c.fillRect(-9,-398,18,22); disc(c,14,-387,6,'#22242b');
-  // wnętrze czaszy pod zegarami
-  shape(c,[-190,-105,-170,-232,'q',0,-270,170,-232,190,-105],lin(c,0,-260,0,-100,'#15161b','#060709'));
-  // przewody
-  line(c,[-150,-200, -205,-150, -150,-105],'rgba(200,210,190,.35)',7);
-  line(c,[150,-200, 205,-150, 150,-105],'#0c0d10',9);
-  // obudowa zegarów
-  shape(c,[-112,-214,'q',-118,-296,-48,-300,'q',-10,-300,4,-286,108,-280,'q',122,-276,118,-258,108,-182,'q',0,-166,-104,-182],lin(c,0,-300,0,-170,'#3a3d45','#14161b'),'#0a0b0e',3);
-  disc(c,0,-298,10,'#0c0d11','#4a4e58',2);
-  // tarcza obrotomierza
-  disc(c,-47,-236,57,'#777c86'); disc(c,-47,-236,53,lin(c,0,-290,0,-180,'#3b3f48','#181a20'));
-  c.textAlign='center'; c.textBaseline='middle'; c.font='italic 600 10px system-ui'; c.fillStyle='#e8ecf4';
-  for (let k=0;k<=18;k++){
-    const a=rpmAngle(k*1000), big=k%2===0;
-    line(c,[-47+Math.cos(a)*(big?43:46),-236+Math.sin(a)*(big?43:46), -47+Math.cos(a)*50,-236+Math.sin(a)*50], k>=16?'#ff2f43':'#c9ced9', big?2:1);
-    if (big && k>0) c.fillText(k,-47+Math.cos(a)*33,-236+Math.sin(a)*33);
+  vec3 alb = tx.rgb*vCol; alb *= alb;
+  float ao = 1., rough = uMat.y, metal = uMat.z;
+  if (uMat.x < .5 && uMat.w < .5) {                 // ziarno skóry na rękawicach i kurtce
+    float g1 = fract(sin(dot(floor(vPos*700.), vec3(12.99,78.23,37.72)))*43758.5453);
+    alb *= .82 + .36*g1; rough = clamp(rough + (g1-.5)*.25, .25, .9);
   }
-  c.font='600 7px system-ui'; c.fillStyle='#8a90a0'; c.fillText('x1000 obr/min',-47,-214);
-  // wyświetlacz LCD
-  shape(c,[12,-270,104,-266,102,-192,14,-188],lin(c,0,-270,0,-190,'#aab9a8','#8c9c8c'),'#0a0b0e',3);
-  ['#2fbf5b','#ffd23f','#2b6bff','#ff8a1f'].forEach((col,i)=>disc(c,24+i*23,-280,3.2,col));
-  // zbiorniczki płynu hamulcowego
-  for (const s of [-1,1]){
-    const x=s*152;
-    c.fillStyle='rgba(120,95,50,.75)'; c.fillRect(x-19,-204,38,38);
-    disc(c,x,-166,19,'rgba(70,55,30,.9)');
-    c.fillStyle='#101115'; c.fillRect(x-24,-222,48,20);
-    c.beginPath(); c.ellipse(x,-222,24,10,0,0,7); c.fillStyle='#24262d'; c.fill(); c.strokeStyle='#4a4e58'; c.lineWidth=1.5; c.stroke();
+  if (uUseOrm > .5) { vec3 o = texture2D(uOrm, vUv).rgb; ao = .35 + .65*o.r; rough = o.g; metal = o.b; }
+  float NV = max(dot(N,V), 0.001), NL = max(dot(N,uSun), 0.);
+  vec3 F0 = mix(vec3(.04), alb, metal);
+  vec3 F = F0 + (max(vec3(1.-rough), F0) - F0)*pow(1.-NV, 5.);
+  vec3 R = reflect(-V, N);
+  vec3 sky = mix(uHor, uTop, smoothstep(.05,.7,R.y));
+  vec3 envc = mix(uGround, sky, smoothstep(-.12-rough*.4, .06+rough*.4, R.y));
+  envc += uSunCol*.5*smoothstep(.5,1.,dot(R, normalize(vec3(-.6,.7,-.3))))*(1.-rough);
+  envc *= envc;
+  float sh = 2./max(rough*rough*rough*rough, .002);
+  float spec = pow(max(dot(N, normalize(uSun+V)), 0.), sh)*min(sh*.06, 6.);
+  vec3 diff = alb*(1.-metal)*(max(uAmb*uAmb*1.5, vec3(.13,.14,.18)) + uSunCol*NL*1.25 + .025);
+  vec3 refl = (envc*F*(1.-rough*.65) + uSunSky*uSunCol*spec*F*NL)*ao;
+  if (mode == 1) {                         // szyba
+    float a = clamp(uMat.w*tx.a*.28 + pow(1.-NV,4.)*.18, 0., .55);
+    gl_FragColor = vec4(sqrt(alb*.04)*a + refl*.55, a); return;
   }
-  // bak z włókna węglowego
-  const tank=[-96,-112,'q',0,-134,96,-112,'q',168,-78,188,20,'q',226,140,210,280,-210,280,'q',-226,140,-188,20,'q',-168,-78,-96,-112];
-  shape(c,tank,lin(c,-200,0,200,0,'#07080a','#23262d','#0e0f13','#1d2027','#060709'),'#05060a',3);
-  c.save(); shape(c,tank); c.clip();
-  for (let y=-136;y<280;y+=7) for (let x=-224;x<224;x+=7){ c.fillStyle=((x+y)/7&1)?'rgba(255,255,255,.035)':'rgba(0,0,0,.18)'; c.fillRect(x,y,7,7); }
-  shape(c,[-128,-60,'q',-70,-96,-40,-62,'q',-96,0,-122,150,-168,130,'q',-160,0,-128,-60],'rgba(220,232,255,.13)');
-  shape(c,[118,-66,'q',150,-40,160,20,140,110,'q',128,-4,118,-66],'rgba(220,232,255,.08)');
-  c.restore();
-  // Twoje logo: czerwone Q
-  c.save(); c.translate(-30,-86); c.scale(1.22,1.22);
-  c.shadowColor='rgba(255,40,60,.8)'; c.shadowBlur=10; c.fillStyle='#e3192d'; c.fill(Q_PATH); c.restore();
-  // korek wlewu
-  c.save(); c.translate(0,8); c.scale(.84,.55);
-  disc(c,0,0,50,'#07080a','#3a3e47',2); disc(c,0,0,42,lin(c,0,-42,0,42,'#34373f','#14151a')); disc(c,0,-4,17,'#0e0f13','#4b505b',2);
-  for (let i=0;i<5;i++){ const a=i/5*6.283+.6; disc(c,Math.cos(a)*31,Math.sin(a)*31,4.5,'#70757f','#0a0b0e',1.5); }
-  c.restore();
-  // nakładka na bak
-  shape(c,[-52,48,'q',0,84,52,48,30,118,22,230,-22,230,-30,118],'rgba(55,58,68,.92)','#777c88',1.5);
+  vec3 c = sqrt(diff*ao + refl);
+  if (mode == 2) c = tx.rgb*(.75 + .25*uAmb);           // wyświetlacz świeci własnym światłem
+  if (mode == 4) { gl_FragColor = vec4(c*tx.a, tx.a); return; }
+  gl_FragColor = vec4(c, 1.);
+}`);
+const BA = {}, BU = {};
+for (const n of ['aPos','aNor','aUv','aCol']) BA[n] = gl.getAttribLocation(bikeProg, n);
+for (const n of ['uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uMat','uUseOrm','uUseNm']) BU[n] = gl.getUniformLocation(bikeProg, n);
+const Q_PATH = new Path2D('M8 15 16 7l5 5-2 2v18l5 5-6 3-10-9zM16 7l9-4 6 6 9 7v17l-9 8-6-4 6-5V17l-9-7-4 2zM23.2 14h1.8v17l-.9 2-.9-2zM12 36l6-5c8 1 12 7 17 10 3 1.5 6 0 8-3-1 7-7 11-13 8-6-3-9-9-18-10z');
+const bike = {parts:null, dash:null, dashTex:null, gaugeImg:null};
+const canvasOf = (w,h) => Object.assign(document.createElement('canvas'), {width:w, height:h});
+function texture(src, mips){
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  const pot = n => (n & (n-1)) === 0, ok = mips && pot(src.width) && pot(src.height);
+  if (ok) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ok ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  if (!ok) for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (ok && an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  return t;
 }
-const rpmAngle = r => (135 + clamp(r/18000,0,1)*270)*Math.PI/180;
-
-/* rękawica prawa; lewa to jej lustrzane odbicie */
-function glove(c){
-  const out='#050507', leather=lin(c,240,-150,330,-60,'#3a3d46','#191a20','#0d0e12');
-  // rękaw kurtki
-  shape(c,[288,-88,'q',372,-84,420,-20,'q',500,90,560,260,386,280,'q',340,80,272,-44],lin(c,300,-40,470,40,'#0d0e12','#2c2f38','#101116'),out,3);
-  line(c,[352,-22, 396,4, 428,-4],'rgba(0,0,0,.55)',6);
-  line(c,[378,40, 424,68, 462,56],'rgba(0,0,0,.45)',7);
-  line(c,[322,-62, 420,40, 488,220],'#c5182a',11); line(c,[336,-68, 436,34, 506,214],'#e9ebf0',3);
-  // mankiet z paskiem
-  shape(c,[268,-86,'q',312,-100,340,-70,'q',352,-48,336,-30,'q',300,-24,264,-52],lin(c,270,-90,335,-35,'#2a2d35','#0c0d11'),out,3);
-  shape(c,[270,-72,'q',310,-72,343,-50,338,-37,'q',308,-58,266,-60],'#c5182a',out,1.5);
-  // kciuk obejmuje manetkę od dołu
-  line(c,[260,-84, 232,-72, 224,-98],out,26); line(c,[260,-84, 232,-72, 224,-98],'#1c1e25',21);
-  // grzbiet dłoni
-  shape(c,[236,-128,'q',272,-146,330,-116,'q',346,-98,330,-78,'q',302,-62,270,-68,'q',244,-86,236,-128],leather,out,3);
-  // palce zawinięte za manetkę
-  [[247,-124],[269,-124],[291,-117],[312,-107]].forEach(([x,y],i)=>{
-    const len=i===3?18:24;
-    line(c,[x+4,y+6, x-3,y-10, x-10,y-len+4],out,21);
-    line(c,[x+4,y+6, x-3,y-10, x-10,y-len+4],'#20222a',17);
-    line(c,[x,y+2, x-5,y-9, x-10,y-len+6],'rgba(255,255,255,.16)',3);
-    line(c,[x-8,y-6, x+4,y-10],'rgba(0,0,0,.6)',2);
+function drawQ(c, x, y, size, glow){       // czerwone Q wpisane w kwadrat o boku size
+  c.save(); c.translate(x - size/2, y - size/2); c.scale(size/48, size/48);
+  if (glow){ c.shadowColor='rgba(255,40,60,.7)'; c.shadowBlur=12; }
+  c.fillStyle='#e3192d'; c.fill(Q_PATH); c.restore();
+}
+function relivery(img){     // znaki producenta -> Twoje Q
+  const cv = canvasOf(img.width, img.height), c = cv.getContext('2d'), k = img.width/1024;
+  c.drawImage(img,0,0); c.scale(k,k);
+  const cover = (x,y,w,h,col) => { c.fillStyle=col; c.fillRect(x,y,w,h); };
+  cover(600,201,104,29,'#2d2d2d'); drawQ(c,652,215,46);
+  cover(258,468,104,48,'#202020'); cover(562,448,118,48,'#202020');
+  for (const [x,y] of [[339,204],[405,748]]){ c.fillStyle='#1c1c1c'; c.beginPath(); c.arc(x,y,22,0,7); c.fill(); drawQ(c,x,y,40); }
+  return cv;
+}
+function qDecal(){
+  const cv = canvasOf(256,256), c = cv.getContext('2d');
+  drawQ(c,128,128,210,true); return cv;
+}
+async function loadBike(progress){
+  const dir = '../models/r6/';
+  const [list, bin] = await Promise.all([
+    fetch(dir+'r6.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch(dir+'r6.bin').then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); })]);
+  const names = [...new Set(list.flatMap(c=>[c.base,c.orm,c.nm]).filter(Boolean))];
+  let done = 0; const images = {};
+  await Promise.all(names.map(n=>new Promise((ok,fail)=>{
+    const im = new Image(); im.onload=()=>{ images[n]=im; progress(++done/names.length); ok(); }; im.onerror=fail; im.src=dir+n;
+  })));
+  const cache = {}, tex = n => cache[n] || (cache[n]=texture(images[n], true));
+  const white = canvasOf(1,1); { const c=white.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,1,1); }
+  const whiteTex = texture(white), decalTex = texture(qDecal(), true);
+  bike.dash = canvasOf(512,512); bike.dashTex = texture(bike.dash);
+  bike.parts = list.map(c=>{
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, c.vo, c.vn*28), gl.STATIC_DRAW);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(bin, c.io, c.in), gl.STATIC_DRAW);
+    const p = {kind:c.kind, vb, ib, n:c.in, base:whiteTex, orm:null, nm:null, mat:[0,.55,0,1]};
+    if (c.kind==='solid'){ p.base = c.logo ? texture(relivery(images[c.base]), true) : tex(c.base); p.orm = c.orm && tex(c.orm); p.nm = c.nm && tex(c.nm); }
+    else if (c.kind==='glass'){ p.base = tex(c.base); p.mat = [1,.06,0,c.alpha]; }
+    else if (c.kind==='gauge'){ bike.gaugeImg = images[c.base]; p.base = bike.dashTex; p.mat=[2,.1,0,1]; }
+    else if (c.kind==='decal'){ p.base = decalTex; p.mat=[4,.18,0,1]; }
+    else if (c.kind==='rider'){ p.mat=[0,.62,0,0]; }
+    else p.mat=[3,0,0,1];
+    return p;
   });
-  // ochraniacz kostek z włókna
-  shape(c,[240,-127,'q',250,-141,262,-130,'q',272,-143,285,-128,'q',297,-137,307,-118,'q',320,-122,328,-108,'q',300,-98,276,-108,'q',254,-112,240,-127],lin(c,250,-142,292,-100,'#8b909c','#2a2d35','#0b0c10'),out,2);
-  line(c,[250,-130, 258,-135, 264,-128],'rgba(255,255,255,.55)',2);
-  // przeszycia i wstawka
-  c.setLineDash([4,3]); line(c,[258,-94, 300,-78, 326,-92],'rgba(220,224,232,.45)',1.4); c.setLineDash([]);
-  shape(c,[274,-96,'q',304,-102,324,-92,'q',300,-80,278,-84],'#c5182a',out,1.5);
 }
-function mirrorFrames(){
-  for (const m of mirrors){
-    g.beginPath(); mirrorPath(g,m); g.rect(m.x-4,m.y-4,m.w+8,m.h+8); g.fillStyle='#0e0f14';
-    // obudowa: prostokąt z wyciętym szkłem
-    const ring=new Path2D(); ring.rect(m.x-4,m.y-4,m.w+8,m.h+8);
-    const {x,y,w,h,s}=m, o=s<0;
-    ring.moveTo(x+(o?w*.06:w*.14),y+h*.1); ring.quadraticCurveTo(x+w/2,y-h*.06,x+(o?w*.86:w*.94),y+h*.1);
-    ring.lineTo(x+(o?w*.99:w*.9),y+h*.82); ring.quadraticCurveTo(x+w/2,y+h*1.06,x+(o?w*.1:w*.01),y+h*.82); ring.closePath();
-    g.fill(ring,'evenodd');
-    g.strokeStyle='#2a2d36'; g.lineWidth=2; g.strokeRect(m.x-4,m.y-4,m.w+8,m.h+8);
-    mirrorPath(g,m); g.strokeStyle='#4a4f5c'; g.lineWidth=2; g.stroke();
+function drawDash(){       // żywe zegary malowane na tarczy modelu
+  const c = bike.dash.getContext('2d'), p = player, k = p.rpm;
+  c.setTransform(.5,0,0,.5,0,0); c.drawImage(bike.gaugeImg,0,0,1024,1024);
+  c.fillStyle='#232323'; c.fillRect(84,562,128,36); drawQ(c,150,566,82);
+  const pts=[[0,90],[2000,111],[4000,134],[6000,166],[8000,198],[18000,378]];
+  let i=1; while (i<pts.length-1 && k>pts[i][0]) i++;
+  const a = lerp(pts[i-1][1], pts[i][1], clamp((k-pts[i-1][0])/(pts[i][0]-pts[i-1][0]),0,1))*Math.PI/180;
+  c.strokeStyle='#ff2f43'; c.lineWidth=11; c.lineCap='round';
+  c.beginPath(); c.moveTo(309-Math.cos(a)*40,527-Math.sin(a)*40); c.lineTo(309+Math.cos(a)*262,527+Math.sin(a)*262); c.stroke();
+  c.fillStyle='#d7dbe4'; c.beginPath(); c.arc(309,527,30,0,7); c.fill();
+  c.fillStyle='#10160e'; c.textAlign='right'; c.font='italic 800 150px ui-monospace,monospace'; c.fillText(Math.round(p.v*3.6),950,660);
+  c.font='700 44px system-ui,sans-serif'; c.fillText('km/h',945,718);
+  c.textAlign='center'; c.font='800 96px ui-monospace,monospace'; c.fillText(p.v<1?'N':p.gear,500,722);
+  c.font='700 46px ui-monospace,monospace'; c.fillText((stats.dist/1000).toFixed(2)+' km',760,840);
+  if (k>14200){                              // shift light
+    const flash = k>15200 && (time*14|0)%2;
+    c.fillStyle = flash?'#fff':'#ff2f43'; c.shadowColor='#ff2f43'; c.shadowBlur=40;
+    for (let j=0;j<5;j++){ c.beginPath(); c.arc(420+j*92,170,30,0,7); c.fill(); }
+    c.shadowBlur=0;
   }
+  gl.bindTexture(gl.TEXTURE_2D, bike.dashTex); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bike.dash);
 }
-function drawBike(){
-  g.save(); g.translate(W/2+rig.vx,H-pad+rig.vy); g.scale(u,u); g.translate(0,PIVOT); g.rotate(rig.a); g.translate(0,-PIVOT);
-  g.drawImage(cockpit,BOX.x,BOX.y,BOX.w,BOX.h);
-  mirrorFrames();
-  drawDash();
-  // kierownica, półka i dłonie skręcają razem
-  g.save(); g.translate(0,-105); g.rotate(player.bar*.3); g.translate(0,105);
-  for (const s of [-1,1]){
-    g.save(); g.scale(s,1);
-    line(g,[120,-118, 222,-112],'#1b1c22',19); line(g,[122,-123, 218,-117],'#5a606c',3);   // clip-on
-    line(g,[222,-112, 356,-84],'#0c0d10',31);                                              // manetka
-    for (let i=0;i<9;i++) line(g,[234+i*13,-122+i*2.7, 231+i*13,-96+i*2.7],'#24262e',2);
-    disc(g,360,-83,13,'#2b2e36','#6a707c',2);
-    line(g,[196,-132, 280,-166, 366,-128],'#090a0d',11); line(g,[200,-135, 280,-168, 360,-132],'#565c68',3); // klamka
-    shape(g,[180,-134,214,-130,216,-92,182,-94],lin(g,180,-134,216,-92,'#3a3e47','#101116'),'#07080a',2);       // przełączniki
-    if (s<0){ disc(g,191,-124,5.5,'#2b7bff'); disc(g,206,-112,5.5,'#ffc21f'); disc(g,194,-101,5.5,'#e3192d'); }
-    else { shape(g,[188,-127,208,-125,207,-111,187,-113],'#e3192d','#ff8a92',1); disc(g,198,-100,5.5,'#ffc21f'); }
-    glove(g);
-    g.restore();
-  }
-  // górna półka widelca
-  const yoke=[-160,-140,-102,-142,-44,-126,'q',0,-142,44,-126,102,-142,160,-140,'q',172,-118,158,-98,104,-94,38,-84,'q',0,-72,-38,-84,-104,-94,-158,-98,'q',-172,-118,-160,-140];
-  shape(g,yoke,lin(g,0,-145,0,-75,'#3b3f49','#15161c','#0b0c10'),'#656b78',1.5);
-  for (const s of [-1,1]){
-    shape(g,[s*42,-112,s*88,-126,s*84,-100],'#07080a','#3a3e47',1);
-    disc(g,s*128,-119,25,'#0c0d11','#5d636f',2); disc(g,s*128,-119,17,'#1b1d23','#000',2);
-    disc(g,s*128,-126,6,'#e0a825','#fff1c2',1); disc(g,s*119,-114,3.8,'#e0a825'); disc(g,s*138,-114,3.8,'#e0a825');
-  }
-  disc(g,0,-105,22,lin(g,-20,-125,20,-85,'#d9a6ff','#7a2fd0','#3c1178'),'#2a0c55',2); disc(g,0,-105,11,'#c9ccd4'); disc(g,0,-105,6,'#14151a');
-  // licznik okrążeń pod zegarami
-  shape(g,[-64,-178,44,-176,42,-143,-62,-145],'#14151b','#2b6bff',2.5);
-  g.fillStyle='#9fb4a4'; g.fillRect(-42,-171,64,19);
-  g.fillStyle='#16201a'; g.textAlign='center'; g.font='700 14px ui-monospace,monospace'; g.fillText((stats.dist/1000).toFixed(2)+' km',-10,-157);
-  g.fillStyle='#2b6bff'; for (const x of [-55,31]) for (const y of [-168,-156]) g.fillRect(x,y,7,7);
-  g.restore();
-  g.restore();
-}
-function drawDash(){
-  const p=player, a=rpmAngle(p.rpm);
-  line(g,[-47-Math.cos(a)*10,-236-Math.sin(a)*10, -47+Math.cos(a)*47,-236+Math.sin(a)*47],'#ff3b4b',3);
-  disc(g,-47,-236,7,'#d7dbe4','#14151a',2);
-  g.fillStyle='#12180f'; g.textAlign='right'; g.font='italic 700 30px ui-monospace,monospace'; g.fillText(Math.round(p.v*3.6),90,-228);
-  g.font='700 9px system-ui'; g.fillText('km/h',92,-216);
-  g.textAlign='left'; g.fillText('BIEG',22,-208);
-  g.font='800 24px ui-monospace,monospace'; g.fillText(p.v<1?'N':p.gear,52,-198);
-  // shift light nad zegarami
-  const on=p.rpm>14200, flash=p.rpm>15200 && (time*14|0)%2;
-  disc(g,0,-298,6.5,flash?'#fff':on?'#ff2f43':'#2a1216');
-  if (on){ g.globalAlpha=.35; disc(g,0,-298,17,'#ff2f43'); g.globalAlpha=1; }
+const mul = (a,b) => { const o=new Array(16); for (let c=0;c<4;c++) for (let r=0;r<4;r++) o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; };
+let dashTick = 0;
+function drawBike(aspect){
+  if (!bike.parts) return;
+  if (dashTick++%2===0) drawDash();
+  const p = player, portrait = aspect<1;
+  // ekran: ile motocykla widać w poziomie (pion telefonu -> większy kąt w pionie)
+  const fov = clamp(2*Math.atan(.93/aspect), 1.08, 1.5);
+  const proj = mat(fov,aspect); proj[10]=-1.002; proj[14]=-.04004;       // bliska płaszczyzna 2 cm
+  proj[9] = (portrait?.34:-.13) - (pad? pad*2/H : 0) + p.pitch*.5;
+  const vib=(p.rpm/RED_RPM)*.0016;
+  const eye=[rnd(-vib,vib), 1.385+rnd(-vib,vib), .02];
+  const tilt=.43, ct=Math.cos(tilt), st=Math.sin(tilt);
+  const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
+  const shift=[1,0,0,0, 0,1,0,0, 0,0,1,0, -eye[0],-eye[1],-eye[2],1];
+  // motocykl kładzie się w zakręcie, horyzont zostaje poziomy
+  const a=-p.lean*.42, c=Math.cos(a), s=Math.sin(a), py=-.55, pz=-.6;
+  const roll=[c,s,0,0, -s,c,0,0, 0,0,1,0, s*py, py-c*py, 0,1];
+  const vm = mul(roll, mul(look, shift));
+  gl.useProgram(bikeProg); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(BU.uProj,false,proj); gl.uniformMatrix4fv(BU.uView,false,vm);
+  gl.uniform1f(BU.uSteer, -p.bar*.3);
+  gl.uniform3fv(BU.uEye,eye); gl.uniform3f(BU.uSun,.35,.85,.39); gl.uniform3fv(BU.uSunCol,env.sun); gl.uniform3fv(BU.uAmb,env.amb);
+  gl.uniform3fv(BU.uTop,env.top); gl.uniform3fv(BU.uHor,env.hor); gl.uniform3f(BU.uGround,env.fog[0]*.28,env.fog[1]*.28,env.fog[2]*.28); gl.uniform3fv(BU.uSunSky,env.sunSky);
+  gl.uniform1i(BU.uBase,0); gl.uniform1i(BU.uOrm,1); gl.uniform1i(BU.uNm,2);
+  for (const n in BA) gl.enableVertexAttribArray(BA[n]);
+  const draw = q => {
+    if (q.kind==='mirrorL' || q.kind==='mirrorR') { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets[q.kind==='mirrorL'?0:1].tex); }
+    else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.base); }
+    if (q.orm){ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, q.orm); }
+    if (q.nm){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, q.nm); }
+    gl.uniform1f(BU.uUseOrm, q.orm?1:0); gl.uniform1f(BU.uUseNm, q.nm?1:0); gl.uniform4fv(BU.uMat, q.mat);
+    gl.bindBuffer(gl.ARRAY_BUFFER, q.vb);
+    gl.vertexAttribPointer(BA.aPos,3,gl.FLOAT,false,28,0); gl.vertexAttribPointer(BA.aNor,3,gl.BYTE,true,28,12);
+    gl.vertexAttribPointer(BA.aUv,2,gl.FLOAT,false,28,16); gl.vertexAttribPointer(BA.aCol,4,gl.UNSIGNED_BYTE,true,28,24);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_INT, 0);
+  };
+  for (const q of bike.parts) if (q.kind!=='glass' && q.kind!=='decal') draw(q);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  for (const q of bike.parts) if (q.kind==='decal') draw(q);
+  for (const q of bike.parts) if (q.kind==='glass') draw(q);
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0);
+  for (const n in BA) gl.disableVertexAttribArray(BA[n]);
 }
 function text(str,x,y,size,color,align='left',weight=700){
   g.font=`${weight} ${size}px system-ui,sans-serif`; g.textAlign=align;
@@ -847,7 +853,7 @@ function hud(){
 function speedLines(){
   const f=clamp((player.v-38)/34,0,1); if (f<=0) return;
   g.strokeStyle=`rgba(220,235,255,${.2*f})`; g.lineWidth=1.5; g.beginPath();
-  const cx=W/2, cy=H*.44, R=Math.hypot(W,H)/2;
+  const cx=W/2, cy=H*.39, R=Math.hypot(W,H)/2;
   for (let i=0;i<34;i++){
     const a=Math.random()*6.283, r=R*rnd(.52,.95), l=R*rnd(.06,.16)*f;
     g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r); g.lineTo(cx+Math.cos(a)*(r+l),cy+Math.sin(a)*(r+l));
@@ -901,24 +907,6 @@ function drawScene(proj,vm,mir){
     if (c.blink && blink) (c.blink<0?M.left:M.right).draw();
   }
 }
-function drawMirrors(){
-  gl.disable(gl.DEPTH_TEST); gl.useProgram(quad);
-  for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
-  gl.enableVertexAttribArray(qa); gl.enableVertexAttribArray(qt);
-  gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);
-  for (const m of mirrors){
-    [[0,1],[1,1],[0,0],[1,0]].forEach(([tx,ty],i)=>{
-      const [x,y]=toScreen(m.x+m.w*tx, m.y+m.h*(1-ty));
-      quadData.set([x/W*2-1, 1-y/H*2, tx, ty], i*4);
-    });
-    gl.bufferData(gl.ARRAY_BUFFER,quadData,gl.DYNAMIC_DRAW);
-    gl.vertexAttribPointer(qa,2,gl.FLOAT,false,16,0); gl.vertexAttribPointer(qt,2,gl.FLOAT,false,16,8);
-    gl.bindTexture(gl.TEXTURE_2D,targets[m.i].tex);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  }
-  for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
-  gl.enable(gl.DEPTH_TEST);
-}
 function render(){
   const p=player, cw=glc.width, ch=glc.height;
   path(p.s); buildRoad(p.s,p.x,env.night);
@@ -928,12 +916,10 @@ function render(){
   // horyzont zostaje poziomy; pochyla się motocykl z kierowcą
   const roll=shake?rnd(-shake,shake)*.04:0;
   const pitch=p.pitch - .03 + (shake?rnd(-shake,shake)*.03:0);
-  const vib=(p.rpm/RED_RPM)*1.2*u;
-  rig={vx:rnd(-vib,vib)*.6, vy:rnd(-vib,vib) - p.pitch*180*u - 34*u, a:p.lean*.42};
   const headX=Math.sin(p.lean)*.45;            // głowa kierowcy schodzi do zakrętu
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   if (state!=='crash'){                        // widok do tyłu dla obu lusterek
-    for (const m of mirrors){
+    for (const m of [{s:-1,i:0},{s:1,i:1}]){
       gl.bindFramebuffer(gl.FRAMEBUFFER,targets[m.i].fb); gl.viewport(0,0,MW,MH); gl.clear(gl.DEPTH_BUFFER_BIT);
       const mf=.5, asp=MW/MH;
       drawSky(asp,Math.tan(mf/2),0,.05,-1);
@@ -944,13 +930,15 @@ function render(){
   }
   gl.viewport(0,0,cw,ch); gl.clear(gl.DEPTH_BUFFER_BIT);
   const tan=Math.tan(fov/2);
-  drawSky(aspect,tan,roll,Math.tan(-pitch)/tan,1);
-  drawScene(mat(fov,aspect),view(roll,pitch,state==='crash'?1.28-.8*(1-shake):1.28-.12*(1-Math.cos(p.lean)),state==='crash'?0:headX),1);
-  if (state!=='crash') drawMirrors();
+  const lift=aspect<1?.08:.19;                 // horyzont wyżej, żeby auta było widać nad zegarami
+  const main=mat(fov,aspect); main[9]=-lift;
+  drawSky(aspect,tan,roll,Math.tan(-pitch)/tan+lift,1);
+  drawScene(main,view(roll,pitch,state==='crash'?1.28-.8*(1-shake):1.28-.12*(1-Math.cos(p.lean)),state==='crash'?0:headX),1);
+  if (state!=='crash') drawBike(aspect);
   // nakładka 2D
   g.clearRect(0,0,W,H);
   g.save();
-  if (state!=='crash'){ speedLines(); drawBike(); }
+  if (state!=='crash') speedLines();
   g.restore();
   if (state!=='menu') hud();
   if (state==='crash'){ g.fillStyle=`rgba(120,0,8,${.25+shake*.4})`; g.fillRect(0,0,W,H); }
@@ -983,7 +971,7 @@ addEventListener('keydown',e=>{
   if (MAP[e.code]){ keys[MAP[e.code]]=true; e.preventDefault(); }
   if (e.repeat) return;
   if (e.code==='KeyR' && state!=='menu') start();
-  if (e.code==='Enter' && state==='menu') start();
+  if (e.code==='Enter' && state==='menu' && bike.parts) start();
   if (e.code==='KeyC'){ tod=(tod+1)%3; todTimer=0; }
   if (e.code==='KeyM') sound.mute();
 });
@@ -997,6 +985,9 @@ for (const b of document.querySelectorAll('[data-k]')){
 $('go').onclick=start; $('again').onclick=start;
 addEventListener('resize',resize);
 player={s:0,x:0,v:0}; reset(); resize(); requestAnimationFrame(loop);
+loadBike(f=>{ $('go').textContent='Ładowanie… '+Math.round(f*100)+'%'; })
+  .then(()=>{ $('go').textContent='Start'; $('go').disabled=false; })
+  .catch(e=>{ console.error(e); $('go').textContent='Nie udało się wczytać modelu – odśwież stronę'; });
 </script>
 </body>
 </html>
