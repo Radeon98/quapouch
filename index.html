@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Quapouch.pl — gry w przeglądarce</title>
-<meta name="description" content="Lekkie gry w pikselowym stylu. Bez instalacji, prosto w przeglądarce.">
+<meta name="description" content="Gry z różnych kategorii, prosto w przeglądarce. Bez instalacji.">
 <style>
   :root{--bg:#0b0c11;--panel:rgba(21,23,32,.88);--line:#262938;--text:#eef0f8;--muted:#9096ab;--v:#a78bfa;--c:#5eead4}
   *{box-sizing:border-box;margin:0;padding:0}
@@ -19,20 +19,18 @@
   @keyframes drift{to{transform:translate3d(14vw,10vh,0) scale(1.18)}}
   #stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
 
-  header{text-align:center;padding:56px 20px 44px}
-  .brand{display:inline-flex;align-items:center;gap:16px;margin-bottom:34px;text-align:left}
+  header{text-align:center;padding:52px 20px 40px}
+  .brand{display:inline-flex;align-items:center;gap:16px;text-align:left}
   .logo{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--v),var(--c));animation:glow 3s ease-in-out infinite}
-  .logo svg{width:36px;height:36px}
+  .logo svg{width:46px;height:46px}
   @keyframes glow{0%,100%{box-shadow:0 0 18px rgba(167,139,250,.55),0 0 40px rgba(167,139,250,.25)}50%{box-shadow:0 0 28px rgba(94,234,212,.8),0 0 70px rgba(94,234,212,.35)}}
-  .brand b{display:block;font-size:1.7rem;letter-spacing:-.02em}
+  .brand h1{font-size:2rem;letter-spacing:-.02em;line-height:1.15}
   .brand small{color:var(--muted);letter-spacing:.22em;font-size:.72rem}
-  h1{font-size:clamp(2rem,5.5vw,3.3rem);letter-spacing:-.035em;line-height:1.1;margin-bottom:16px}
-  header p{color:var(--muted);font-size:1.08rem;line-height:1.6}
 
   main{max-width:1000px;margin:0 auto;padding:0 20px 60px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,border-color .2s,box-shadow .2s}
   .card:hover{transform:translateY(-5px);border-color:var(--v);box-shadow:0 10px 36px rgba(167,139,250,.25)}
-  .card canvas{width:100%;aspect-ratio:16/10;display:block;image-rendering:pixelated;background:#10121b}
+  .card .art{width:100%;aspect-ratio:16/10;display:block}
   .info{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
   h2{font-size:1rem;letter-spacing:.04em;text-transform:uppercase}
   .info p{color:var(--muted);font-size:.9rem;line-height:1.45}
@@ -40,14 +38,19 @@
   .tags span{font-size:.72rem;color:var(--muted);background:#1f2230;border-radius:6px;padding:4px 8px}
   .tags .soon{color:var(--c)}
   .big{grid-column:span 2;grid-row:span 2}
-  .big canvas{flex:1;min-height:0;object-fit:cover}
+  .big .art{flex:1;min-height:0}
   .big .info{flex:0}
   .big h2{font-size:1.35rem}
 
+  .flow{stroke-dasharray:14 10;animation:flow 1.6s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-48}}
+  .spin{transform-origin:160px 100px;animation:spin 14s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
   footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 20px 32px}
-  @media (max-width:860px){main{grid-template-columns:repeat(2,1fr)}.big{grid-row:auto}.big canvas{flex:none}}
+  @media (max-width:860px){main{grid-template-columns:repeat(2,1fr)}.big{grid-row:auto}.big .art{flex:none}}
   @media (max-width:520px){main{grid-template-columns:1fr}.big{grid-column:auto}}
-  @media (prefers-reduced-motion:reduce){.aurora i,.logo{animation:none}.card{transition:none}}
+  @media (prefers-reduced-motion:reduce){.aurora i,.logo,.flow,.spin{animation:none}.card{transition:none}}
 </style>
 </head>
 <body>
@@ -57,108 +60,61 @@
 <header>
   <div class="brand">
     <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="#0b0c11"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v1H5zM0 2h2v3H0zM6 2h2v3H6zM1 5h2v1H1zM4 4h2v2H4zM2 6h3v1H2zM5 6h2v2H5z"/></svg>
+      <svg viewBox="0 0 48 48" fill="#0b0c11">
+        <path d="M8 15 16 7l5 5-2 2v18l5 5-6 3-10-9z"/>
+        <path d="M16 7l9-4 6 6 9 7v17l-9 8-6-4 6-5V17l-9-7-4 2z"/>
+        <path d="M23.2 14h1.8v17l-.9 2-.9-2z"/>
+        <path d="M12 36l6-5c8 1 12 7 17 10 3 1.5 6 0 8-3-1 7-7 11-13 8-6-3-9-9-18-10z"/>
+      </svg>
     </div>
-    <div><b>Quapouch.pl</b><small>BROWSER GAMES</small></div>
+    <div><h1>Quapouch.pl</h1><small>BROWSER GAMES</small></div>
   </div>
-  <h1>Graj od razu w przeglądarce.</h1>
-  <p>Lekkie gry w pikselowym stylu.<br>Bez reklam, bez instalacji, prosto w karcie.</p>
 </header>
 
 <main>
   <article class="card big">
-    <canvas width="64" height="44" data-art="snake"></canvas>
-    <div class="info">
-      <h2>Snake</h2><p>Zbieraj jedzenie, rośnij i nie wpadnij na własny ogon.</p>
-      <div class="tags"><span class="soon">Wkrótce</span><span>Zręcznościowa</span><span>Retro</span></div>
-    </div>
+    <svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#10272a"/><stop offset="1" stop-color="#0d1418"/></linearGradient></defs><rect width="320" height="200" fill="url(#g0)"/><path d="M30 140C70 40 120 40 150 100S230 170 285 70" fill="none" stroke="#2dd4bf" stroke-opacity=".18" stroke-width="34" stroke-linecap="round"/><path d="M30 140C70 40 120 40 150 100S230 170 285 70" fill="none" stroke="#5eead4" stroke-width="18" stroke-linecap="round"/><path class="flow" d="M30 140C70 40 120 40 150 100S230 170 285 70" fill="none" stroke="#10272a" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"/><circle cx="285" cy="70" r="13" fill="#aaffea"/><circle cx="240" cy="40" r="9" fill="#ff6b81"/></svg>
+    <div class="info"><h2>Snake</h2><p>Zbieraj, rośnij i nie wpadnij na własny ogon.</p><div class="tags"><span class="soon">Wkrótce</span><span>Zręcznościowa</span></div></div>
   </article>
   <article class="card">
-    <canvas width="64" height="40" data-art="breakout"></canvas>
-    <div class="info"><h2>Breakout</h2><p>Odbijaj piłkę i rozbijaj bloki.</p><div class="tags"><span class="soon">Wkrótce</span><span>Retro</span></div></div>
+    <svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3b2257"/><stop offset="1" stop-color="#c4527a"/></linearGradient></defs><rect width="320" height="200" fill="url(#g1)"/><circle cx="160" cy="92" r="34" fill="#ff9d5c"/><path d="M0 112h320v88H0z" fill="#12101f"/><path d="M150 112h20l80 88H70z" fill="#23213a"/><path class="flow" d="M160 112v88" stroke="#ffd9a0" stroke-width="4"/></svg>
+    <div class="info"><h2>Nocny rajd</h2><p>Realistyczne wyścigi po drodze o zachodzie słońca.</p><div class="tags"><span class="soon">Wkrótce</span><span>Wyścigi</span></div></div>
   </article>
   <article class="card">
-    <canvas width="64" height="40" data-art="space"></canvas>
-    <div class="info"><h2>Kosmiczny atak</h2><p>Zestrzel nadlatujących kosmitów.</p><div class="tags"><span class="soon">Wkrótce</span><span>Strzelanka</span></div></div>
+    <svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2a2d3a"/><stop offset="1" stop-color="#101118"/></linearGradient></defs><rect width="320" height="200" fill="url(#g2)"/><path d="M40 20h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M40 60h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M40 100h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M40 140h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M100 20h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M100 60h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M100 100h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M100 140h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M160 20h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M160 60h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M160 100h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M160 140h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M220 20h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M220 60h60v40h-60z" fill="#fff" fill-opacity="0.09"/><path d="M220 100h60v40h-60z" fill="#fff" fill-opacity="0.02"/><path d="M220 140h60v40h-60z" fill="#fff" fill-opacity="0.09"/><g fill="#eef0f8" transform="translate(160 108)"><circle cy="-48" r="17"/><path d="M-13-34h26l9 62h-44z"/><rect x="-32" y="28" width="64" height="14" rx="5"/></g></svg>
+    <div class="info"><h2>Szachy</h2><p>Klasyczna partia przeciwko komputerowi.</p><div class="tags"><span class="soon">Wkrótce</span><span>Strategia</span></div></div>
   </article>
   <article class="card">
-    <canvas width="64" height="40" data-art="jump"></canvas>
-    <div class="info"><h2>Skoczek</h2><p>Skacz po blokach i zbieraj monety.</p><div class="tags"><span class="soon">Wkrótce</span><span>Platformówka</span></div></div>
+    <svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b1836"/><stop offset="1" stop-color="#0e0f1a"/></linearGradient></defs><rect width="320" height="200" fill="url(#g3)"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"><path d="M30 60h70v80h80" stroke="#a78bfa"/><path d="M290 50h-80v55h-55V40H90" stroke="#38bdf8"/><path class="flow" d="M30 60h70v80h80" stroke="#fff" stroke-opacity=".5" stroke-width="3"/></g><g fill="#eef0f8"><circle cx="30" cy="60" r="10"/><circle cx="180" cy="140" r="10"/><circle cx="290" cy="50" r="10"/><circle cx="90" cy="40" r="10"/></g></svg>
+    <div class="info"><h2>Rury</h2><p>Połącz przewody tak, by wszystko płynęło.</p><div class="tags"><span class="soon">Wkrótce</span><span>Logiczna</span></div></div>
   </article>
   <article class="card">
-    <canvas width="64" height="40" data-art="blocks"></canvas>
-    <div class="info"><h2>Układanka</h2><p>Układaj spadające klocki w pełne rzędy.</p><div class="tags"><span class="soon">Wkrótce</span><span>Logiczna</span></div></div>
+    <svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#151a3a"/><stop offset="1" stop-color="#0a0b16"/></linearGradient></defs><rect width="320" height="200" fill="url(#g4)"/><circle cx="160" cy="100" r="28" fill="#ffd166"/><g fill="none" stroke="#fff" stroke-opacity=".18"><circle cx="160" cy="100" r="55"/><circle cx="160" cy="100" r="85"/></g><g class="spin"><circle cx="215" cy="100" r="9" fill="#5eead4"/><circle cx="100" cy="40" r="13" fill="#ff8fab"/></g></svg>
+    <div class="info"><h2>Orbita</h2><p>Steruj planetami i baw się grawitacją.</p><div class="tags"><span class="soon">Wkrótce</span><span>Symulacja</span></div></div>
   </article>
 </main>
 <footer>© Quapouch.pl</footer>
 
 <script>
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const box = (g,c,x,y,w,h) => { g.fillStyle = c; g.fillRect(x,y,w,h); };
-const sprite = (g,rows,c,x,y,s=1) => rows.forEach((r,j)=>[...r].forEach((p,i)=>{ if(p==='#') box(g,c,x+i*s,y+j*s,s,s); }));
-
-const art = {
-  snake(g,t){
-    const w=g.canvas.width,h=g.canvas.height;
-    box(g,'#0f1a1c',0,0,w,h);
-    for(let y=0;y<h;y+=4) for(let x=(y/4%2)*4;x<w;x+=8) box(g,'#122023',x,y,4,4);
-    // wąż chodzi w kółko po prostokącie
-    const path=[];
-    for(let x=12;x<48;x+=4) path.push([x,12]);
-    for(let y=12;y<28;y+=4) path.push([48,y]);
-    for(let x=48;x>12;x-=4) path.push([x,28]);
-    for(let y=28;y>12;y-=4) path.push([12,y]);
-    const head=Math.floor(t/140);
-    for(let i=11;i>=0;i--){const [x,y]=path[(head-i+path.length*2)%path.length];box(g,i?'#3fbfa6':'#aaffea',x,y,3,3);}
-    box(g,'#ff6b6b',30,20,3,3);
-  },
-  breakout(g){
-    box(g,'#161226',0,0,64,40);
-    ['#ff6b8b','#ffb86b','#ffe66b','#5eead4'].forEach((c,r)=>{for(let i=0;i<8;i++) box(g,c,2+i*8,4+r*4,6,2);});
-    box(g,'#fff',34,27,2,2); box(g,'#a78bfa',24,35,16,2);
-  },
-  space(g){
-    box(g,'#090b1a',0,0,64,40);
-    for(let i=0;i<30;i++) box(g,'#4b5478',(i*37)%64,(i*i*7+i*3)%40,1,1);
-    const a=['..#..#..','...##...','..####..','.#.##.#.','########','#.####.#','..#..#..'];
-    [8,28,48].forEach((x,i)=>sprite(g,a,['#ff8fab','#a78bfa','#5eead4'][i],x,6));
-    box(g,'#ffe66b',32,19,1,5); sprite(g,['...#...','..###..','#######','#######'],'#e8edf7',29,32);
-  },
-  jump(g){
-    box(g,'#1c2450',0,0,64,40); box(g,'#ffe0a3',50,5,7,7);
-    for(const [x,y,w] of [[0,34,64],[10,25,14],[32,18,14]]){box(g,'#c2703d',x,y,w,6);box(g,'#6ddc7a',x,y,w,2);}
-    sprite(g,['.###.','#.#.#','#####','.###.','.#.#.'],'#ff8fab',15,20);
-    [[37,13],[43,13],[52,29]].forEach(([x,y])=>box(g,'#ffd166',x,y,3,3));
-  },
-  blocks(g){
-    box(g,'#11131f',0,0,64,40);
-    const c={a:'#5b8cff',b:'#ffd166',c:'#c792ff',d:'#5eead4',e:'#ff6b8b'};
-    ['....cc....','.....c....','..........','..........','aa.....dd.','abbe..edd.','abbeeceeaa','dddcccbbaa']
-      .forEach((r,j)=>[...r].forEach((p,i)=>{ if(c[p]) box(g,c[p],12+i*4,6+j*4,3,3); }));
-  }
-};
-
-const cards=[...document.querySelectorAll('canvas[data-art]')];
-cards.forEach(c=>art[c.dataset.art](c.getContext('2d'),0));
-
-// unoszące się piksele w tle
+// unoszące się drobinki w tle
 const stars=document.getElementById('stars'), sg=stars.getContext('2d');
 let dots=[];
 function resize(){
   stars.width=innerWidth; stars.height=innerHeight;
-  dots=Array.from({length:Math.min(70,innerWidth/18|0)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,s:Math.random()<.2?4:2,v:.2+Math.random()*.6,a:.15+Math.random()*.45,c:Math.random()<.5?'167,139,250':'94,234,212'}));
+  dots=Array.from({length:Math.min(70,innerWidth/18|0)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,s:Math.random()<.2?2:1,v:.2+Math.random()*.6,a:.15+Math.random()*.45,c:Math.random()<.5?'167,139,250':'94,234,212'}));
   paint(0);
 }
 function paint(k){
   sg.clearRect(0,0,stars.width,stars.height);
-  for(const d of dots){ d.y-=d.v*k; if(d.y<-4){d.y=stars.height;d.x=Math.random()*stars.width;} box(sg,`rgba(${d.c},${d.a})`,d.x|0,d.y|0,d.s,d.s); }
+  for(const d of dots){ d.y-=d.v*k; if(d.y<-4){d.y=stars.height;d.x=Math.random()*stars.width;} sg.fillStyle=`rgba(${d.c},${d.a})`; sg.beginPath(); sg.arc(d.x,d.y,d.s,0,7); sg.fill(); }
 }
 addEventListener('resize',resize); resize();
 
 // ok. 30 klatek na sekundę, żeby nie męczyć laptopa
 let last=0;
 function loop(t){
-  if(t-last>33){ last=t; paint(1); art.snake(cards[0].getContext('2d'),t); }
+  if(t-last>33){ last=t; paint(1); }
   requestAnimationFrame(loop);
 }
 if(!still) requestAnimationFrame(loop);
