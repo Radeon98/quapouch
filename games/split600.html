@@ -64,6 +64,7 @@ button:disabled{opacity:.6;cursor:wait}
   <label>Czułość kamery<input type="range" name="sens" min="0" max="2" step="0.1"><span></span></label>
   <label>Siła przechyłu<input type="range" name="lean" min="0" max="1.6" step="0.1"><span></span></label>
   <label>Tłumienie drgań<input type="range" name="damp" min="0" max="1" step="0.05"><span></span></label>
+  <label>Rozmycie prędkości<input type="range" name="blur" min="0" max="1.5" step="0.1"><span></span></label>
   <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
@@ -453,7 +454,7 @@ function cone(m,x,y,z){
 const env = {top:[.02,.03,.075], hor:[.115,.1,.135], fog:[.085,.075,.098], amb:[.27,.27,.34], sun:[.17,.2,.29], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, fov:62};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, fov:62};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -580,7 +581,7 @@ function update(dt){
   p.vis=p.lean + Math.atan(p.v*p.v*k/9.81)*.6;   // przechył = skręt kierowcy + łuk drogi
   spring(p,'head', p.vis, 7.5, .74, dt);         // głowa dogania motocykl
   // chowanie się za szybę: im szybciej i na gazie, tym niżej; hamowanie podnosi
-  const fast=smooth((p.v-20)/38);
+  const fast=smooth((p.v-18)/32);              // pełne schowanie ok. 180 km/h
   const tuckT=(keys.brake||keys.space) ? -.7*clamp(p.v/25,0,1) : keys.gas ? fast : fast*.45;
   spring(p,'tuck', tuckT, 4.2, .85, dt);
   // wzrok: w zakręt, przy zmianie pasa zerka w tę stronę, na postoju lekko się rozgląda
@@ -1011,8 +1012,8 @@ function drawBike(aspect){
   proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6;
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
-  const eye=[side*.14-CAM.jx*.35, 1.33 - .055*p.tuck*sens - .03*Math.abs(side) - CAM.jy*.3, -.05 - .085*p.tuck*sens];
-  const tilt=.40 - .04*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
+  const eye=[side*.14-CAM.jx*.35, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) - CAM.jy*.3, -.05 - .16*p.tuck*sens];
+  const tilt=.40 - .085*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
   const by=p.look*.6*sens, cy=Math.cos(by), sy=Math.sin(by);
   const turn=[cy,0,sy,0, 0,1,0,0, -sy,0,cy,0, 0,0,0,1];                   // obrót głowy w zakręt
@@ -1096,6 +1097,41 @@ function vignette(){
   }
   return vig;
 }
+const blurProg=program(`
+attribute vec2 a; varying vec2 vUv;
+void main(){ vUv=a*.5+.5; gl_Position=vec4(a,0.,1.); }`, `
+precision mediump float;
+uniform sampler2D uTex; uniform vec2 uCenter; uniform float uAmt; varying vec2 vUv;
+void main(){
+  vec2 d=vUv-uCenter;
+  float r=length(d*vec2(1.25,1.));
+  float k=uAmt*smoothstep(.08,.62,r);                 // środek ostry, brzegi uciekają
+  k*=1.-.85*smoothstep(.03,.3,d.y);                  // niebo jest daleko, prawie się nie rozmywa
+  vec2 step=d*k/11.;
+  vec3 c=vec3(0.);
+  for (int i=0;i<12;i++) c+=texture2D(uTex, vUv-step*float(i)).rgb;
+  gl_FragColor=vec4(c/12.,1.);
+}`);
+const blurA=gl.getAttribLocation(blurProg,'a'), uBlurTex=gl.getUniformLocation(blurProg,'uTex'),
+      uBlurC=gl.getUniformLocation(blurProg,'uCenter'), uBlurAmt=gl.getUniformLocation(blurProg,'uAmt');
+const blurTex=gl.createTexture();
+gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,blurTex);
+for (const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+for (const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+gl.activeTexture(gl.TEXTURE0);
+function speedBlur(cw,ch,lift,yaw){
+  const amt=.18*cfg.blur*Math.pow(clamp((player.v-22)/56,0,1),1.3);
+  if (amt<.004) return;
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,blurTex);
+  gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,cw,ch,0);
+  gl.useProgram(blurProg); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  for (let i=0;i<4;i++) if (i!==blurA) gl.disableVertexAttribArray(i);
+  gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.enableVertexAttribArray(blurA); gl.vertexAttribPointer(blurA,2,gl.FLOAT,false,0,0);
+  gl.uniform1i(uBlurTex,5); gl.uniform2f(uBlurC, clamp(.5-yaw*.5,.3,.7), .5+lift*.5); gl.uniform1f(uBlurAmt,amt);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
+}
+
 function speedLines(){
   const f=clamp((player.v-45)/34,0,1); if (f<=0) return;
   g.strokeStyle=`rgba(220,235,255,${.13*f})`; g.lineWidth=1.5; g.beginPath();
@@ -1186,17 +1222,17 @@ function render(){
   path(p.s); buildRoad(p.s,p.x);
   const aspect=cw/ch;
   // FOV rośnie nieliniowo z prędkością
-  const fov=(aspect<1?cfg.fov*1.38:cfg.fov)*Math.PI/180 + .27*Math.pow(clamp(p.v/82,0,1),2.2);
+  const fov=(aspect<1?cfg.fov*1.38:cfg.fov)*Math.PI/180 + .36*Math.pow(clamp(p.v/82,0,1),2);
   // horyzont zostaje poziomy; drgania zależą od obrotów, nawierzchni i podmuchów
   const noise=(f,o)=>Math.sin(time*f+o)*Math.sin(time*f*.61+o*2.3);
   const calm=1-cfg.damp;
   const jx=(noise(83,1)*(p.rpm/RED_RPM)**2*.0022 + noise(47,2)*p.rough*.006 + noise(29,3)*p.buffet*.006)*calm;
-  const jy=(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
+  const jy=(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(71,7)*smooth((p.v-40)/40)*.0035 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
   const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*HEAD_ROLL*cfg.sens + jx;    // horyzont przechyla się z głową
   const pitch=p.pitch*cfg.sens - .025 + jy + (shake?rnd(-shake,shake)*.03:0);
   const headX=Math.sin(p.head)*.72*cfg.sens;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
-  const eyeY=1.22 - .08*p.tuck*cfg.sens;            // schowany za szybą jest niżej
+  const eyeY=1.22 - .17*p.tuck*cfg.sens;            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   if (state!=='crash'){                        // widok do tyłu dla obu lusterek
@@ -1217,7 +1253,7 @@ function render(){
   const vm=view(roll,pitch,state==='crash'?1.22-.75*(1-shake):eyeY-.2*(1-Math.cos(p.head)),state==='crash'?0:headX,state==='crash'?0:yaw);
   drawScene(main,vm,1);
   drawGlows(main,vm);
-  if (state!=='crash') drawBike(aspect);
+  if (state!=='crash'){ speedBlur(cw,ch,lift,yaw); drawBike(aspect); }
   // nakładka 2D
   g.clearRect(0,0,W,H);
   g.save();
