@@ -131,33 +131,23 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;
-uniform vec3 uTop, uHor, uFog, uSea, uHill;
-uniform float uAspect, uTan, uRoll, uHorizon, uPitch, uHeading, uMir, uTime;
-uniform sampler2D uStars, uMoon;
-float hash(vec2 p){ p = mod(p, 517.); return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
-float fold(float x){ return 1. - abs(mod(x, 2.) - 1.); }
+uniform vec3 uTop, uFog, uSea;
+uniform float uAspect, uTan, uRoll, uHorizon, uPitch, uMir;
+uniform sampler2D uMoon;
 void main(){
   vec2 p = vec2(v.x*uAspect, v.y - uHorizon)*uTan;      // uHorizon: środek rzutowania
   float c = cos(uRoll), s = sin(uRoll);
   p = vec2(c*p.x + s*p.y, -s*p.x + c*p.y);
   p.y -= uPitch;
-  float az = atan(p.x*uMir) + uHeading;
   float e = p.y;
-  vec2 uv = vec2(fold(az/2.3 + .35), 1. - fold(e/1.05 + .04));
-  vec3 tex = texture2D(uStars, uv).rgb;
-  float lum = dot(tex, vec3(.33));
-  vec2 cell = floor(uv*vec2(336., 189.));
-  float tw = 1. + smoothstep(.3,.7,lum)*(.15 + .4*sin(uTime*(1.2 + 2.5*hash(cell)) + 6.28*hash(cell+3.)));
-  vec3 col = pow(tex, vec3(1.12))*tw*.95;
-  col = mix(uHor, col + uTop*.25, smoothstep(.005, .2, e));
-  vec2 d = (vec2(az, e) - vec2(.42, .34))/.062;          // księżyc
-  vec3 moon = texture2D(uMoon, clamp(d*vec2(.5,-.5)*.72 + .5, 0., 1.)).rgb;
-  float r = length(d);
-  col = mix(col, max(col, moon), 1. - smoothstep(.95, 1.25, r));
-  col += vec3(.55,.62,.8)*.16*exp(-r*r*.22)*(1. + .08*sin(uTime*.7));
-  float m1 = smoothstep(.55,.75,sin(az*3.1+.6)*.6 + sin(az*7.7)*.4), m2 = smoothstep(.3,.6,sin(az*5.3+2.));
-  float h = .008 + .034*m1 + .014*m2 + .003*sin(az*31.);
-  if (e < h) col = mix(uHill, uFog, .45 + .4*smoothstep(h, 0., e));
+  vec3 col = mix(uFog, uTop*.7, smoothstep(.0, .14, e));
+  if (uMir > 0.) {                                      // księżyc stoi w miejscu na ekranie
+    vec2 d = (v - vec2(.64, .5))*vec2(uAspect, 1.)/.085;
+    float r = length(d);
+    vec3 moon = texture2D(uMoon, clamp(d*vec2(.5,-.5)*.72 + .5, 0., 1.)).rgb;
+    col = mix(col, max(col, moon), 1. - smoothstep(.95, 1.25, r));
+    col += vec3(.55,.62,.8)*.09*exp(-r*r*.3);
+  }
   if (e < 0.) col = mix(uFog, uSea, smoothstep(0., -.09, e));
   gl_FragColor = vec4(col, 1.);
 }`);
@@ -1106,7 +1096,7 @@ void main(){
   vec2 d=vUv-uCenter;
   float r=length(d*vec2(1.25,1.));
   float k=uAmt*smoothstep(.08,.62,r);                 // środek ostry, brzegi uciekają
-  k*=1.-.85*smoothstep(.03,.3,d.y);                  // niebo jest daleko, prawie się nie rozmywa
+  k*=1.-smoothstep(-.02,.07,d.y);                     // niebo stoi w miejscu
   vec2 step=d*k/11.;
   vec3 c=vec3(0.);
   for (int i=0;i<12;i++) c+=texture2D(uTex, vUv-step*float(i)).rgb;
@@ -1137,7 +1127,7 @@ function speedLines(){
   g.strokeStyle=`rgba(220,235,255,${.13*f})`; g.lineWidth=1.5; g.beginPath();
   const cx=W/2, cy=H*.39, R=Math.hypot(W,H)/2;
   for (let i=0;i<34;i++){
-    const a=Math.random()*6.283, r=R*rnd(.52,.95), l=R*rnd(.06,.16)*f;
+    const a=rnd(.12,3.02), r=R*rnd(.52,.95), l=R*rnd(.06,.16)*f;
     g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r); g.lineTo(cx+Math.cos(a)*(r+l),cy+Math.sin(a)*(r+l));
   }
   g.stroke();
@@ -1318,7 +1308,7 @@ $('go').onclick=start; $('again').onclick=start;
 addEventListener('resize',resize);
 player={s:0,x:0,v:0}; reset(); resize(); requestAnimationFrame(loop);
 function loadSky(){
-  [['../models/sky/stars.jpg',3],['../models/sky/moon.jpg',4]].forEach(([src,unit])=>{
+  [['../models/sky/moon.jpg',4]].forEach(([src,unit])=>{
     const set=img=>{ gl.activeTexture(gl.TEXTURE0+unit); const t=texture(img||black); gl.activeTexture(gl.TEXTURE0); };
     const black=canvasOf(2,2); black.getContext('2d').fillRect(0,0,2,2); set();
     const im=new Image(); im.onload=()=>set(im); im.src=src;
