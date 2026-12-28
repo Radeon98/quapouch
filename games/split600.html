@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.1</title>
+<title>SPLIT v0.2</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -39,7 +39,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.1</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.2</span></div>
   <p>Nocna autostrada w Teksasie. Przeciskaj się między autami: im bliżej i szybciej, tym więcej punktów.</p>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -66,6 +66,7 @@ button:disabled{opacity:.6;cursor:wait}
   <label>Siła przechyłu<input type="range" name="lean" min="0" max="1.6" step="0.1"><span></span></label>
   <label>Tłumienie drgań<input type="range" name="damp" min="0" max="1" step="0.05"><span></span></label>
   <label>Rozmycie prędkości<input type="range" name="blur" min="0" max="1.5" step="0.1"><span></span></label>
+  <label>Poświata świateł<input type="range" name="glow" min="0" max="1.5" step="0.1"><span></span></label>
   <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
@@ -98,8 +99,8 @@ function program(vs, fs){
 // scena: pozycja, kolor (a=1 → kolor nadwozia z uTint), normalna, świecenie
 const scene = program(`
 attribute vec3 aPos; attribute vec4 aCol; attribute vec3 aNor; attribute float aEm;
-uniform mat4 uProj, uView; uniform vec3 uOff, uTint, uSun, uSunCol, uAmb; uniform float uMir, uHead, uGlow, uYaw;
-varying vec3 vCol, vBase, vPos; varying float vDist;
+uniform mat4 uProj, uView; uniform vec3 uOff, uTint, uSun, uSunCol, uAmb; uniform float uMir, uHead, uGlow, uYaw, uRoad;
+varying vec3 vCol, vBase, vPos; varying float vDist, vAsphalt;
 void main(){
   float c = cos(uYaw), s = sin(uYaw);
   vec3 q = vec3(aPos.x*c - aPos.z*s, aPos.y, aPos.x*s + aPos.z*c);
@@ -110,18 +111,38 @@ void main(){
   vCol = mix(lit, aCol.rgb*uGlow, aEm);
   vDist = length(w.xz)*(1. - aEm*.55);
   vBase = base*(1. - aEm)*uHead; vPos = w;
+  vAsphalt = uRoad*step(.08, aCol.r)*step(aCol.r, .1)*step(.99, aNor.y);
   vec4 v = uView*vec4(w.x, w.y, w.z*uMir, 1.);
   gl_Position = uProj*v;
 }`, `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
-uniform vec3 uFog; uniform float uDensity;
-varying vec3 vCol, vBase, vPos; varying float vDist;
+#endif
+uniform vec3 uFog; uniform float uDensity; uniform vec2 uScroll;
+varying vec3 vCol, vBase, vPos; varying float vDist, vAsphalt;
+float hash(vec2 p){ return fract(sin(dot(mod(p, 289.), vec2(12.9898,78.233)))*43758.5453); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+1.), f.x), f.y);
+}
 void main(){
   // reflektor motocykla
   float ahead = -vPos.z;
   float cone = smoothstep(80., 6., ahead)*step(0., ahead)*(1. - smoothstep(1.5 + ahead*.1, 4.5 + ahead*.2, abs(vPos.x)));
   float f = 1. - exp(-pow(vDist*uDensity, 2.));
-  gl_FragColor = vec4(mix(vCol + vBase*cone*vec3(1.,.95,.85), uFog, clamp(f,0.,1.)), 1.);
+  vec3 col = vCol + vBase*cone*vec3(1.,.95,.85);
+  if (vAsphalt > .5) {                                   // mokry asfalt: kałuże, ziarno i odbicie nieba
+    vec2 g = vec2(vPos.x + uScroll.y, -vPos.z + uScroll.x);
+    float wet = smoothstep(.38, .72, vnoise(g*vec2(.35,.09))*.7 + vnoise(g*vec2(1.3,.4))*.3);
+    float fade = 1. - smoothstep(8., 45., ahead);        // drobne ziarno tylko blisko, dalej migotałoby
+    col *= 1. - .42*wet + (vnoise(g*14.) - .5)*.35*fade*(1. - wet);
+    float graze = pow(1. - clamp(1.15/(length(vPos.xz) + 1.15), 0., 1.), 6.);   // im płaszczej, tym bardziej lustro
+    col += vec3(.10,.115,.18)*graze*(.35 + .65*wet);
+    col += vec3(1.,.93,.8)*cone*(.05 + .13*wet)*(.7 + .6*vnoise(g*vec2(6.,.7)));  // smugi od reflektora
+  }
+  gl_FragColor = vec4(mix(col, uFog, clamp(f,0.,1.)), 1.);
 }`);
 // niebo: gwiazdy i księżyc ze zdjęcia, płaskie mesy na horyzoncie, pustynia
 const sky = program(`
@@ -163,7 +184,7 @@ const GL_U = {proj:gl.getUniformLocation(glow,'uProj'), view:gl.getUniformLocati
 const glowBuf = gl.createBuffer(), glowData = new Float32Array(7*256);
 const A = {}, U = {}, S = {};
 for (const n of ['aPos','aCol','aNor','aEm']) A[n] = gl.getAttribLocation(scene, n);
-for (const n of ['uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
+for (const n of ['uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
 for (const n of ['uTop','uHor','uFog','uSea','uHill','uAspect','uTan','uRoll','uHorizon','uPitch','uHeading','uMir','uTime','uStars','uMoon']) S[n] = gl.getUniformLocation(sky, n);
 const skyA = gl.getAttribLocation(sky, 'a');
 const skyBuf = gl.createBuffer();
@@ -445,7 +466,7 @@ function cone(m,x,y,z){
 const env = {top:[.02,.03,.075], hor:[.115,.1,.135], fog:[.085,.075,.098], amb:[.27,.27,.34], sun:[.17,.2,.29], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, fov:62};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, fov:62};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -669,7 +690,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.1';
+const VERSION='0.2';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -863,7 +884,7 @@ precision mediump float;
 #endif
 varying vec3 vPos, vNor, vCol; varying vec2 vUv;
 uniform sampler2D uBase, uOrm, uNm;
-uniform vec3 uEye, uSun, uSunCol, uAmb, uTop, uHor, uGround, uSunSky;
+uniform vec3 uEye, uSun, uSunCol, uAmb, uTop, uHor, uGround, uSunSky, uGlare;
 uniform vec4 uMat;      // x: tryb, y: chropowatość, z: metal, w: przezroczystość
 uniform float uUseOrm, uUseNm;
 void main(){
@@ -893,6 +914,7 @@ void main(){
   vec3 sky = mix(uHor, uTop, smoothstep(.05,.7,R.y));
   vec3 envc = mix(uGround, sky, smoothstep(-.12-rough*.4, .06+rough*.4, R.y));
   envc += uSunCol*.5*smoothstep(.5,1.,dot(R, normalize(vec3(-.6,.7,-.3))))*(1.-rough);
+  envc += uGlare*smoothstep(.15,.85,dot(R, vec3(0.,.24,-.97)))*(1.-rough*.7);
   envc *= envc;
   float sh = 2./max(rough*rough*rough*rough, .002);
   float spec = pow(max(dot(N, normalize(uSun+V)), 0.), sh)*min(sh*.06, 6.);
@@ -909,7 +931,7 @@ void main(){
 }`);
 const BA = {}, BU = {};
 for (const n of ['aPos','aNor','aUv','aCol']) BA[n] = gl.getAttribLocation(bikeProg, n);
-for (const n of ['uWind','uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uMat','uUseOrm','uUseNm']) BU[n] = gl.getUniformLocation(bikeProg, n);
+for (const n of ['uWind','uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uGlare','uMat','uUseOrm','uUseNm']) BU[n] = gl.getUniformLocation(bikeProg, n);
 const Q_PATH = new Path2D('M8 15 16 7l5 5-2 2v18l5 5-6 3-10-9zM16 7l9-4 6 6 9 7v17l-9 8-6-4 6-5V17l-9-7-4 2zM23.2 14h1.8v17l-.9 2-.9-2zM12 36l6-5c8 1 12 7 17 10 3 1.5 6 0 8-3-1 7-7 11-13 8-6-3-9-9-18-10z');
 const CAM = {jx:0, jy:0};
 const HEAD_ROLL = .42;            // jaką część przechyłu motocykla przejmuje głowa
@@ -1021,6 +1043,8 @@ function drawBike(aspect){
   gl.uniform2f(BU.uWind, .016*Math.pow(clamp(p.v/82,0,1),3)*(1-cfg.damp) + p.buffet*.012, time%600);
   gl.uniform3fv(BU.uEye,eye); gl.uniform3f(BU.uSun,.35,.85,.39); gl.uniform3fv(BU.uSunCol,env.sun); gl.uniform3fv(BU.uAmb,env.amb);
   gl.uniform3fv(BU.uTop,env.top); gl.uniform3fv(BU.uHor,env.hor); gl.uniform3f(BU.uGround,env.fog[0]*.28,env.fog[1]*.28,env.fog[2]*.28); gl.uniform3fv(BU.uSunSky,env.sunSky);
+  let glare=0; for (const c of cars){ const d=c.s-player.s; if (d>0 && d<40) glare+=(c.braking?1:.35)*(1-d/40)*Math.max(0,1-Math.abs(c.x-player.x)/6); }
+  glare=Math.min(glare,1); gl.uniform3f(BU.uGlare, .75*glare, .04*glare, .03*glare);
   gl.uniform1i(BU.uBase,0); gl.uniform1i(BU.uOrm,1); gl.uniform1i(BU.uNm,2);
   for (const n in BA) gl.enableVertexAttribArray(BA[n]);
   const draw = q => {
@@ -1095,7 +1119,7 @@ const blurProg=program(`
 attribute vec2 a; varying vec2 vUv;
 void main(){ vUv=a*.5+.5; gl_Position=vec4(a,0.,1.); }`, `
 precision mediump float;
-uniform sampler2D uTex; uniform vec2 uCenter; uniform float uAmt; varying vec2 vUv;
+uniform sampler2D uTex, uGlowTex; uniform vec2 uCenter; uniform float uAmt, uBloom; varying vec2 vUv;
 void main(){
   vec2 d=vUv-uCenter;
   float r=length(d*vec2(1.25,1.));
@@ -1104,24 +1128,82 @@ void main(){
   vec2 step=d*k/11.;
   vec3 c=vec3(0.);
   for (int i=0;i<12;i++) c+=texture2D(uTex, vUv-step*float(i)).rgb;
-  gl_FragColor=vec4(c/12.,1.);
+  gl_FragColor=vec4(c/12. + texture2D(uGlowTex,vUv).rgb*uBloom, 1.);
 }`);
-const blurA=gl.getAttribLocation(blurProg,'a'), uBlurTex=gl.getUniformLocation(blurProg,'uTex'),
+const uBlurTex=gl.getUniformLocation(blurProg,'uTex'),
       uBlurC=gl.getUniformLocation(blurProg,'uCenter'), uBlurAmt=gl.getUniformLocation(blurProg,'uAmt');
 const blurTex=gl.createTexture();
 gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,blurTex);
 for (const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
 for (const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
 gl.activeTexture(gl.TEXTURE0);
-function speedBlur(cw,ch,lift,yaw){
+/* Rozmycie gaussowskie: wagi i przesunięcia z glsl-fast-gaussian-blur (blur9).
+   The MIT License (MIT), Copyright (c) 2015 Jam3
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+   documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+   the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+   to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+   The above copyright notice and this permission notice shall be included in all copies or substantial portions
+   of the Software.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+   THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE. */
+const passVS=`attribute vec2 a; varying vec2 vUv; void main(){ vUv=a*.5+.5; gl_Position=vec4(a,0.,1.); }`;
+const brightProg=program(passVS,`
+precision mediump float; uniform sampler2D uTex; varying vec2 vUv;
+void main(){
+  vec3 c=texture2D(uTex,vUv).rgb;
+  float hi=max(c.r,max(c.g,c.b)), sat=hi-min(c.r,min(c.g,c.b));
+  gl_FragColor=vec4(c*smoothstep(.66,1.,hi)*mix(.12,1.,smoothstep(.15,.6,sat)),1.);   // świecą głównie kolorowe światła
+}`);
+const gaussProg=program(passVS,`
+precision mediump float; uniform sampler2D uTex; uniform vec2 uDir; varying vec2 vUv;
+void main(){
+  vec2 o1=vec2(1.3846153846)*uDir, o2=vec2(3.2307692308)*uDir;
+  vec3 c=texture2D(uTex,vUv).rgb*.2270270270;
+  c+=(texture2D(uTex,vUv+o1).rgb+texture2D(uTex,vUv-o1).rgb)*.3162162162;
+  c+=(texture2D(uTex,vUv+o2).rgb+texture2D(uTex,vUv-o2).rgb)*.0702702703;
+  gl_FragColor=vec4(c,1.);
+}`);
+const uGaussDir=gl.getUniformLocation(gaussProg,'uDir'), uGlowTex=gl.getUniformLocation(blurProg,'uGlowTex'), uBloomAmt=gl.getUniformLocation(blurProg,'uBloom');
+const bloom={w:0,h:0,t:[0,1].map(()=>({tex:gl.createTexture(), fb:gl.createFramebuffer()}))};
+function bloomSize(w,h){
+  if (bloom.w===w && bloom.h===h) return;
+  bloom.w=w; bloom.h=h; gl.activeTexture(gl.TEXTURE6);
+  for (const t of bloom.t){
+    gl.bindTexture(gl.TEXTURE_2D,t.tex); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    for (const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+function postFx(cw,ch,lift,yaw){
   const amt=.18*cfg.blur*Math.pow(clamp((player.v-22)/56,0,1),1.3);
-  if (amt<.004) return;
+  if (amt<.004 && cfg.glow<=0) return;
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,blurTex);
   gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,cw,ch,0);
-  gl.useProgram(blurProg); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-  for (let i=0;i<4;i++) if (i!==blurA) gl.disableVertexAttribArray(i);
-  gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.enableVertexAttribArray(blurA); gl.vertexAttribPointer(blurA,2,gl.FLOAT,false,0,0);
-  gl.uniform1i(uBlurTex,5); gl.uniform2f(uBlurC, clamp(.5-yaw*.5,.3,.7), .5+lift*.5); gl.uniform1f(uBlurAmt,amt);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
+  gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  if (cfg.glow>0){                       // jasne punkty w 1/4 rozdzielczości, rozmyte w dwóch kierunkach
+    const w=Math.max(1,cw>>2), h=Math.max(1,ch>>2);
+    bloomSize(w,h); gl.viewport(0,0,w,h); gl.activeTexture(gl.TEXTURE6);
+    const pass=(prog,dst,unit)=>{ gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER,bloom.t[dst].fb); gl.uniform1i(gl.getUniformLocation(prog,'uTex'),unit); gl.drawArrays(gl.TRIANGLES,0,3); };
+    gl.bindTexture(gl.TEXTURE_2D,null); pass(brightProg,0,5);
+    for (const spread of [1,2.2]){
+      gl.useProgram(gaussProg);
+      gl.bindTexture(gl.TEXTURE_2D,bloom.t[0].tex); gl.uniform2f(uGaussDir,spread/w,0); pass(gaussProg,1,6);
+      gl.bindTexture(gl.TEXTURE_2D,bloom.t[1].tex); gl.uniform2f(uGaussDir,0,spread/h); pass(gaussProg,0,6);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,cw,ch);
+    gl.bindTexture(gl.TEXTURE_2D,bloom.t[0].tex);
+  }
+  gl.useProgram(blurProg);
+  gl.uniform1i(uBlurTex,5); gl.uniform1i(uGlowTex,6); gl.uniform1f(uBloomAmt,.95*cfg.glow);
+  gl.uniform2f(uBlurC, clamp(.5-yaw*.5,.3,.7), .5+lift*.5); gl.uniform1f(uBlurAmt,amt);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
 }
@@ -1171,7 +1253,7 @@ function drawScene(proj,vm,mir){
   gl.uniform3fv(U.uFog,env.fog); gl.uniform1f(U.uDensity,env.density);
   gl.uniform1f(U.uMir,mir); gl.uniform1f(U.uHead,env.night*1.5); gl.uniform1f(U.uGlow,env.glow);
   gl.uniform3f(U.uTint,1,1,1); gl.uniform1f(U.uYaw,0); gl.uniform3f(U.uOff,0,0,0);
-  roadMesh.draw();
+  gl.uniform2f(U.uScroll, player.s%2890, player.x); gl.uniform1f(U.uRoad,1); roadMesh.draw(); gl.uniform1f(U.uRoad,0);
   const p=player, blink=(time*2.8|0)%2===0;
   for (const c of cars){
     const ds=c.s-p.s;
@@ -1187,6 +1269,63 @@ function drawScene(proj,vm,mir){
     } else if (env.night>.1) M.head.draw();
     if (c.blink && blink) (c.blink<0?M.left:M.right).draw();
   }
+}
+const wetProg=program(`
+attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUv; uniform mat4 uProj, uView;
+varying vec4 vCol; varying vec2 vUv; varying vec3 vP;
+void main(){ vCol=aCol; vUv=aUv; vP=aPos; gl_Position=uProj*uView*vec4(aPos,1.); }`, `
+precision mediump float; varying vec4 vCol; varying vec2 vUv; varying vec3 vP;
+uniform float uShadow, uScroll;
+void main(){
+  if (uShadow > .5) {                      // miękki cień (okluzja) pod nadwoziem
+    vec2 q = abs(vUv);
+    gl_FragColor = vec4(0.,0.,0., vCol.a*(1.-smoothstep(.45,1.,q.x))*(1.-smoothstep(.6,1.,q.y)));
+    return;
+  }
+  float across = max(1. - abs(vUv.x), 0.);
+  float z = mod(uScroll - vP.z, 289.);
+  float ripple = .62 + .38*sin(z*5.3 + sin(z*1.7)*3. + vP.x*9.);   // woda łamie odbicie
+  float k = across*across*smoothstep(0.,.07,vUv.y)*pow(max(1.-vUv.y,0.),1.6)*ripple;
+  gl_FragColor = vec4(vCol.rgb*vCol.a*k, 1.);
+}`);
+const WA={p:gl.getAttribLocation(wetProg,'aPos'), c:gl.getAttribLocation(wetProg,'aCol'), t:gl.getAttribLocation(wetProg,'aUv')};
+const WU={}; for (const n of ['uProj','uView','uShadow','uScroll']) WU[n]=gl.getUniformLocation(wetProg,n);
+const wetBuf=gl.createBuffer(), wetData=new Float32Array(9*6*200);
+function drawWet(proj,vm){
+  const p=player; let n=0;
+  const quad4=(P,uv,col,a)=>{ for (const i of [0,1,2,0,2,3]) wetData.set([P[i][0],P[i][1],P[i][2],col[0],col[1],col[2],a,uv[i][0],uv[i][1]], n++*9); };
+  const vis=cars.filter(c=>c.s-p.s>-BACK+6 && c.s-p.s<FAR-40);
+  const pt=(ds,x,y)=>[at(CX,ds)+x-p.x, at(CY,ds)+y, -ds];
+  for (const c of vis){                    // cienie
+    const ds=c.s-p.s, w=c.m.w/2+.35, l=c.m.len/2+.45;
+    quad4([pt(ds-l,c.x-w,.02),pt(ds-l,c.x+w,.02),pt(ds+l,c.x+w,.02),pt(ds+l,c.x-w,.02)], [[-1,-1],[1,-1],[1,1],[-1,1]], [0,0,0], .8);
+  }
+  const shadows=n;
+  for (const c of vis){                    // odbicia: od auta w stronę patrzącego
+    const rear=c.s-p.s-c.m.len/2;
+    if (rear<-2) continue;
+    const len=Math.min(6+rear*.6, 32)*(c.braking?1.25:1);
+    const streak=(x,width,col,a)=>{
+      const d0=rear-.05, dm=rear-len*.5, d1=rear-len;
+      quad4([pt(d0,x-width,.025),pt(d0,x+width,.025),pt(dm,x+width*1.3,.025),pt(dm,x-width*1.3,.025)], [[-1,0],[1,0],[1,.5],[-1,.5]], col, a);
+      quad4([pt(dm,x-width*1.3,.025),pt(dm,x+width*1.3,.025),pt(d1,x+width*1.6,.025),pt(d1,x-width*1.6,.025)], [[-1,.5],[1,.5],[1,1],[-1,1]], col, a);
+    };
+    for (const side of [-1,1]){
+      streak(c.x+side*(c.m.w/2-.22), .2, c.braking?[1,.07,.04]:[.85,.03,.03], c.braking?1.4:.95);
+      if (c.blink===side && (time*2.8|0)%2===0) streak(c.x+side*(c.m.w/2-.08), .24, [1,.55,.05], .6);
+    }
+  }
+  if (!n) return;
+  gl.useProgram(wetProg);
+  for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
+  gl.bindBuffer(gl.ARRAY_BUFFER,wetBuf); gl.bufferData(gl.ARRAY_BUFFER,wetData.subarray(0,n*9),gl.DYNAMIC_DRAW);
+  for (const [a,size,off] of [[WA.p,3,0],[WA.c,4,12],[WA.t,2,28]]){ gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a,size,gl.FLOAT,false,36,off); }
+  gl.uniformMatrix4fv(WU.uProj,false,proj); gl.uniformMatrix4fv(WU.uView,false,vm); gl.uniform1f(WU.uScroll,p.s%2890);
+  gl.enable(gl.BLEND); gl.depthMask(false);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(WU.uShadow,1); gl.drawArrays(gl.TRIANGLES,0,shadows);
+  gl.blendFunc(gl.ONE,gl.ONE); gl.uniform1f(WU.uShadow,0); gl.drawArrays(gl.TRIANGLES,shadows,n-shadows);
+  for (const a of [WA.p,WA.c,WA.t]) gl.disableVertexAttribArray(a);
+  gl.depthMask(true); gl.disable(gl.BLEND);
 }
 function drawGlows(proj,vm){
   let n=0; const p=player;
@@ -1246,8 +1385,9 @@ function render(){
   drawSky(aspect,tan,roll,lift,1,Math.tan(-pitch),yaw);
   const vm=view(roll,pitch,state==='crash'?1.22-.75*(1-shake):eyeY-.2*(1-Math.cos(p.head)),state==='crash'?0:headX,state==='crash'?0:yaw);
   drawScene(main,vm,1);
+  drawWet(main,vm);
   drawGlows(main,vm);
-  if (state!=='crash'){ speedBlur(cw,ch,lift,yaw); drawBike(aspect); }
+  if (state!=='crash'){ postFx(cw,ch,lift,yaw); drawBike(aspect); }
   // nakładka 2D
   g.clearRect(0,0,W,H);
   g.save();
