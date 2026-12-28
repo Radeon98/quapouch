@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.2</title>
+<title>SPLIT v0.3</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -39,7 +39,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.2</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.3</span></div>
   <p>Nocna autostrada w Teksasie. Przeciskaj się między autami: im bliżej i szybciej, tym więcej punktów.</p>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -99,8 +99,8 @@ function program(vs, fs){
 // scena: pozycja, kolor (a=1 → kolor nadwozia z uTint), normalna, świecenie
 const scene = program(`
 attribute vec3 aPos; attribute vec4 aCol; attribute vec3 aNor; attribute float aEm;
-uniform mat4 uProj, uView; uniform vec3 uOff, uTint, uSun, uSunCol, uAmb; uniform float uMir, uHead, uGlow, uYaw, uRoad;
-varying vec3 vCol, vBase, vPos; varying float vDist, vAsphalt;
+uniform mat4 uProj, uView; uniform vec3 uOff, uTint, uSun, uSunCol, uAmb; uniform float uMir, uHead, uGlow, uYaw, uRoad, uCar;
+varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar;
 void main(){
   float c = cos(uYaw), s = sin(uYaw);
   vec3 q = vec3(aPos.x*c - aPos.z*s, aPos.y, aPos.x*s + aPos.z*c);
@@ -112,6 +112,9 @@ void main(){
   vDist = length(w.xz)*(1. - aEm*.55);
   vBase = base*(1. - aEm)*uHead; vPos = w;
   vAsphalt = uRoad*step(.08, aCol.r)*step(aCol.r, .1)*step(.99, aNor.y);
+  float glass = (1. - aCol.a)*step(abs(aCol.r - .07), .004)*step(abs(aCol.b - .15), .004);
+  vN = n; vCar = uCar*(1. - aEm);
+  vGloss = max(max(aCol.a*.75, glass), step(.45, aCol.r)*step(aCol.r, .56)*(1. - aCol.a)*.5);   // lakier, szyba, felga
   vec4 v = uView*vec4(w.x, w.y, w.z*uMir, 1.);
   gl_Position = uProj*v;
 }`, `
@@ -121,7 +124,7 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec3 uFog; uniform float uDensity; uniform vec2 uScroll;
-varying vec3 vCol, vBase, vPos; varying float vDist, vAsphalt;
+varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar;
 float hash(vec2 p){ return fract(sin(dot(mod(p, 289.), vec2(12.9898,78.233)))*43758.5453); }
 float vnoise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
@@ -133,6 +136,20 @@ void main(){
   float cone = smoothstep(80., 6., ahead)*step(0., ahead)*(1. - smoothstep(1.5 + ahead*.1, 4.5 + ahead*.2, abs(vPos.x)));
   float f = 1. - exp(-pow(vDist*uDensity, 2.));
   vec3 col = vCol + vBase*cone*vec3(1.,.95,.85);
+  if (vCar > .5) {                                       // auta: reflektor rzeźbi kształt, lakier odbija otoczenie
+    vec3 N = normalize(vN), V = normalize(vec3(0., 1.2, 0.) - vPos);
+    if (dot(N, V) < 0.) N = -N;
+    float NV = max(dot(N, V), 0.);
+    col = vCol + vBase*cone*vec3(1.,.95,.85)*(.08 + .55*NV*NV);
+    vec3 R = reflect(-V, N);
+    vec3 env = mix(uFog*1.3, vec3(.03,.045,.11), smoothstep(.05, .6, R.y));
+    env += vec3(.32,.34,.48)*exp(-pow((R.y - .09)/.09, 2.));                 // łuna nad horyzontem
+    env = mix(vec3(.012,.012,.018), env, smoothstep(-.18, .02, R.y));
+    float fres = .09 + .91*pow(1. - NV, 4.);
+    col += env*fres*vGloss*1.6;
+    col += vec3(.75,.82,1.)*pow(max(dot(R, vec3(.5,.55,-.67)), 0.), 40.)*.8*vGloss;      // księżyc
+    col += vec3(1.,.95,.85)*cone*pow(NV, 60.)*.35*vGloss;                                // błysk reflektora
+  }
   if (vAsphalt > .5) {                                   // mokry asfalt: kałuże, ziarno i odbicie nieba
     vec2 g = vec2(vPos.x + uScroll.y, -vPos.z + uScroll.x);
     float wet = smoothstep(.38, .72, vnoise(g*vec2(.35,.09))*.7 + vnoise(g*vec2(1.3,.4))*.3);
@@ -184,7 +201,7 @@ const GL_U = {proj:gl.getUniformLocation(glow,'uProj'), view:gl.getUniformLocati
 const glowBuf = gl.createBuffer(), glowData = new Float32Array(7*256);
 const A = {}, U = {}, S = {};
 for (const n of ['aPos','aCol','aNor','aEm']) A[n] = gl.getAttribLocation(scene, n);
-for (const n of ['uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
+for (const n of ['uCar','uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
 for (const n of ['uTop','uHor','uFog','uSea','uHill','uAspect','uTan','uRoll','uHorizon','uPitch','uHeading','uMir','uTime','uStars','uMoon']) S[n] = gl.getUniformLocation(sky, n);
 const skyA = gl.getAttribLocation(sky, 'a');
 const skyBuf = gl.createBuffer();
@@ -256,56 +273,177 @@ class Mesh {
   }
 }
 const WHITE=[1,1,1], GLASS=[.07,.1,.15], DARK=[.05,.05,.06], RED=[1,.06,.08], AMBER=[1,.62,.05];
-// przód auta = -z (kierunek jazdy), tył = +z
+/* Nadwozia: przekrój przeciągany wzdłuż auta według profilu (maska, szyby, dach, bagażnik),
+   z wycięciami na koła i wygładzonymi normalnymi. Przód = -z. */
+const lerpAt = (pts,z) => {
+  if (z<=pts[0][0]) return pts[0][1];
+  for (let i=1;i<pts.length;i++) if (z<=pts[i][0]){ const [a,va]=pts[i-1], [b,vb]=pts[i]; return va+(vb-va)*(z-a)/(b-a); }
+  return pts[pts.length-1][1];
+};
+const PILLAR=[.03,.035,.045], TRIM=[.045,.047,.055];
+function loft(m, S){
+  const zs=new Set(); for (let z=S.z0; z<S.z1; z+=.11) zs.add(+z.toFixed(3));
+  zs.add(S.z1); [...S.top,...S.belt].forEach(q=>{ if (q[0]>=S.z0 && q[0]<=S.z1) zs.add(q[0]); });
+  const Z=[...zs].sort((a,b)=>a-b);
+  const rows=Z.map(z=>{
+    const w=S.hw*lerpAt(S.width,z), belt=lerpAt(S.belt,z), top=Math.max(lerpAt(S.top,z),belt+.02);
+    let yb=S.base;
+    for (const a of S.axles){ const R=S.wr+.075, d=z-a; if (Math.abs(d)<R) yb=Math.max(yb, S.wr+Math.sqrt(R*R-d*d)); }
+    yb=Math.min(yb,belt-.1);
+    const g=clamp((top-belt)/.42,0,1), rw=w*(.93-.2*g);
+    const half=[[w*.9,yb],[w*.99,yb+.09],[w,(yb+belt)/2+.05],[w*.975,belt-.06],[w*.93,belt],
+                [rw,Math.max(belt+.01,top-.08)],[rw*.8,top],[0,top+.035]];
+    const ring=half.concat(half.slice(0,7).reverse().map(p=>[-p[0],p[1]]));
+    return {z,g,ring:ring.map(p=>[p[0],p[1],z]), cy:(yb+top)/2};
+  });
+  const N=rows[0].ring.length, sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const nor=rows.map((r,i)=>r.ring.map((p,j)=>{
+    const a=sub(rows[Math.min(i+1,rows.length-1)].ring[j], rows[Math.max(i-1,0)].ring[j]);
+    const b=sub(r.ring[Math.min(j+1,N-1)], r.ring[Math.max(j-1,0)]);
+    let n=[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const l=Math.hypot(...n)||1; n=n.map(v=>v/l);
+    if (n[0]*p[0]+n[1]*(p[1]-r.cy)<0) n=n.map(v=>-v);
+    return n;
+  }));
+  const inside=(list,z)=>list.some(([a,b])=>z>a && z<b);
+  for (let i=0;i<rows.length-1;i++){
+    const zm=(rows[i].z+rows[i+1].z)/2, g=(rows[i].g+rows[i+1].g)/2;
+    for (let j=0;j<N-1;j++){
+      const k=j<7?j:13-j;                                  // 0..6 od progu do środka dachu
+      let col=S.paint, tint=1;
+      if (k===0){ col=TRIM; tint=0; }
+      else if (k===4 && g>.3 && inside(S.side,zm)){ col=GLASS; tint=0; }
+      else if (k===4 && g>.3 && inside(S.pillar||[],zm)){ col=PILLAR; tint=0; }
+      else if (k>=5 && inside(S.screen,zm)){ col=GLASS; tint=0; }
+      else if (k>=5 && inside(S.open||[],zm)){ col=DARK; tint=0; }
+      for (const [a,b] of [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]) m.v(rows[a].ring[b],col,nor[a][b],0,tint);
+    }
+    m.quad(rows[i].ring[0],rows[i+1].ring[0],rows[i+1].ring[N-1],rows[i].ring[N-1],DARK);   // podwozie
+  }
+  for (const [r,nz] of [[rows[0],-1],[rows[rows.length-1],1]]){     // przód i tył
+    const c=[0,r.cy,r.z+nz*.02];
+    for (let j=0;j<N;j++){ const a=r.ring[j], b=r.ring[(j+1)%N]; for (const p of [c,a,b]) m.v(p,S.paint,[0,.12,nz*.99],0,1); }
+  }
+}
+function wheel(m,x,z,r,w){
+  const s=Math.sign(x), n=20;
+  const P=(an,dx,rr)=>[x+s*dx, r+Math.sin(an)*rr, z+Math.cos(an)*rr];
+  const ring=(i,a,b,col,nr)=>{                       // pierścień między (dx,promień) a i b
+    const a0=i/n*6.2832, a1=(i+1)/n*6.2832;
+    for (const [an,q] of [[a0,a],[a1,a],[a1,b],[a0,a],[a1,b],[a0,b]])
+      m.v(P(an,q[0],q[1]), col, [s*nr[0], Math.sin(an)*nr[1], Math.cos(an)*nr[1]], 0, 0);
+  };
+  const TYRE=[.032,.033,.038], ALLOY=[.5,.52,.57], HUB=[.13,.14,.16];
+  for (let i=0;i<n;i++){
+    ring(i,[-w/2,r*.93],[-w*.3,r],TYRE,[-.5,.85]); ring(i,[-w*.3,r],[w*.3,r],TYRE,[0,1]);
+    ring(i,[w*.3,r],[w/2,r*.92],TYRE,[.5,.85]);    ring(i,[w/2,r*.92],[w/2,r*.66],TYRE,[1,0]);
+    ring(i,[w/2+.012,r*.66],[w/2,r*.57],ALLOY,[.8,.6]);
+    ring(i,[w/2-.05,r*.57],[w/2-.05,r*.16],(i%4<2)?ALLOY:HUB,[1,0]);     // pięć ramion
+    ring(i,[w/2+.02,r*.16],[w/2+.02,0],ALLOY,[1,0]);
+  }
+}
+// wymiary i sylwetki: top = linia dachu/maski, belt = linia okien (z liczone od środka auta)
+const CARS = {
+  hatch: {w:1.74, len:3.9, wr:.32, base:.26, light:.86, mirror:[-.72,1.04],
+    top:[[-1.95,.62],[-1.84,.78],[-1.3,.9],[-.85,1.0],[-.2,1.5],[.3,1.55],[1.3,1.5],[1.8,1.2],[1.95,.95]],
+    belt:[[-1.95,.58],[-1.3,.84],[-.85,.97],[1.95,1.02]],
+    screen:[[-.85,-.2],[1.35,1.85]], side:[[-.55,.2],[.32,1.2]], pillar:[[.2,.32]]},
+  sedan: {w:1.82, len:4.6, wr:.34, base:.25, light:.78, mirror:[-.82,1.0],
+    top:[[-2.3,.6],[-2.18,.73],[-1.7,.85],[-.95,.96],[-.55,1.22],[-.15,1.42],[.3,1.48],[.8,1.41],[1.2,1.22],[1.6,1.04],[2.2,1.0],[2.3,.85]],
+    belt:[[-2.3,.56],[-1.7,.79],[-.95,.9],[1.55,.99],[2.3,.82]],
+    screen:[[-.95,-.15],[.8,1.6]], side:[[-.62,.18],[.3,1.02]], pillar:[[.18,.3]]},
+  wagon: {w:1.84, len:4.75, wr:.34, base:.26, light:.9, mirror:[-.85,1.02],
+    top:[[-2.375,.6],[-2.25,.74],[-1.75,.86],[-1.0,.98],[-.2,1.46],[.4,1.52],[1.7,1.5],[2.2,1.36],[2.375,.98]],
+    belt:[[-2.375,.56],[-1.75,.8],[-1.0,.93],[2.375,1.02]],
+    screen:[[-1.0,-.2],[2.02,2.375]], side:[[-.68,.14],[.26,1.1],[1.22,1.95]], pillar:[[.14,.26],[1.1,1.22]]},
+  cabrio: {w:1.82, len:4.4, wr:.34, base:.24, light:.74, mirror:[-.62,.98],
+    top:[[-2.2,.56],[-2.05,.72],[-1.4,.85],[-.65,.92],[1.0,.95],[1.3,1.02],[2.05,.96],[2.2,.8]],
+    belt:[[-2.2,.52],[-1.4,.78],[-.65,.88],[1.3,.94],[2.2,.78]],
+    screen:[], side:[], pillar:[], open:[[-.55,.95]]},
+  sport: {w:1.94, len:4.4, wr:.36, base:.2, light:.74, mirror:[-.55,.94],
+    top:[[-2.2,.46],[-2.0,.6],[-1.5,.72],[-.75,.82],[.05,1.2],[.45,1.23],[.95,1.12],[1.6,.96],[2.1,.93],[2.2,.8]],
+    belt:[[-2.2,.42],[-1.5,.68],[-.75,.78],[1.6,.9],[2.2,.76]],
+    screen:[[-.75,.05],[.6,1.4]], side:[[-.3,.75]], pillar:[]},
+  suv: {w:1.96, len:4.7, wr:.4, base:.34, light:1.02, mirror:[-.95,1.18],
+    top:[[-2.35,.74],[-2.22,.94],[-1.6,1.04],[-1.1,1.12],[-.45,1.72],[0,1.82],[1.6,1.8],[2.12,1.7],[2.35,1.16]],
+    belt:[[-2.35,.7],[-2.0,.96],[-1.1,1.08],[2.35,1.1]],
+    screen:[[-1.1,-.45],[2.12,2.35]], side:[[-.7,.2],[.32,1.15],[1.27,1.9]], pillar:[[.2,.32],[1.15,1.27]]},
+  van: {w:1.98, len:4.8, wr:.36, base:.34, light:.98, mirror:[-1.45,1.36],
+    top:[[-2.4,.76],[-2.27,1.04],[-1.7,1.28],[-1.05,2.02],[-.65,2.22],[2.25,2.22],[2.4,2.06]],
+    belt:[[-2.4,.72],[-1.7,1.2],[2.4,1.22]],
+    screen:[[-1.7,-1.05]], side:[[-1.3,-.4]], pillar:[]},
+  truck: {w:2.45, len:12, wr:.52, light:.82},
+};
 function makeCar(type){
-  const T = {
-    sedan:{w:1.82,len:4.6}, suv:{w:1.96,len:4.7}, van:{w:2.05,len:5.4}, truck:{w:2.45,len:12}
-  }[type];
-  const hw=T.w/2, L=T.len/2, m=new Mesh(1400);
-  let rear = L, lightY = .78;
-  if (type==='sedan'){
-    m.slab([hw,-L+.05,L-.05,.3],[hw,-L,L,.62],WHITE,1);
-    m.slab([hw,-L,L,.62],[hw-.08,-L+.3,L-.1,.93],WHITE,1);
-    m.slab([hw-.12,-.95,1.55,.92],[hw-.34,-.25,.95,1.42],GLASS);
-    m.slab([hw-.33,-.25,.95,1.42],[hw-.42,-.12,.8,1.47],WHITE,1);
-  } else if (type==='suv'){
-    m.slab([hw,-L+.05,L-.05,.38],[hw,-L,L,.95],WHITE,1);
-    m.slab([hw,-L,L,.95],[hw-.07,-L+.35,L-.05,1.15],WHITE,1);
-    m.slab([hw-.1,-1.05,L-.08,1.15],[hw-.28,-.45,L-.25,1.72],GLASS);
-    m.slab([hw-.26,-.45,L-.25,1.72],[hw-.34,-.3,L-.4,1.82],WHITE,1);
-    lightY = 1.02;
-  } else if (type==='van'){
-    m.slab([hw,-L+.1,L,.4],[hw,-L,L,1.1],WHITE,1);
-    m.slab([hw,-L,L,1.1],[hw-.08,-L+.9,L,1.55],GLASS);
-    m.slab([hw,-L+.95,L+.001,1.1],[hw-.08,-L+1.5,L,2.35],WHITE,1);
-    m.box(0,1.2,L+.02,.03,1.7,.02,DARK); lightY=1.0;
-  } else {
-    m.box(0,.75,0,T.w*.7,.3,T.len,DARK);
-    m.slab([hw,-L,-L+2.3,.7],[hw,-L+.15,-L+2.3,2.0],WHITE,1);
-    m.slab([hw,-L+.15,-L+2.3,2.0],[hw-.15,-L+.6,-L+2.3,2.9],GLASS);
-    m.box(0,2.3,(-L+2.6+L)/2,T.w+.05,2.5,L-(-L+2.6),[.72,.74,.78]);
-    m.box(0,2.3,L+.02,.04,2.4,.02,[.3,.31,.34]);
-    m.box(0,.62,L+.03,T.w,.14,.06,[.7,.1,.1]);
-    lightY=.82;
+  const T=CARS[type], hw=T.w/2, L=T.len/2, m=new Mesh(type==='truck'?16000:12000);
+  const wr=T.wr, rear=L, lightY=T.light;
+  const axles = type==='truck'?[-L+1.15,L-1.1,L-2.4]:[-L+(T.len<4.2?.68:.85),L-(T.len<4.2?.68:.85)];
+  const base={hw, wr, axles, paint:WHITE, z0:-L, z1:L, width:[[-L,.8],[-L+.12,.91],[-L+.45,.99],[-L+1,1],[L-.8,1],[L-.25,.97],[L,.88]]};
+  if (type!=='truck'){
+    loft(m,{...base, ...T});
+    if (type==='van') m.box(0,1.4,L+.025,.02,1.3,.01,DARK);              // tylne drzwi
+    if (type==='wagon') for (const s of [-1,1]) m.box(s*.58,1.55,.75,.05,.05,1.7,DARK);   // relingi
+    if (type==='sport'){                                                  // spojler i dyfuzor
+      for (const s of [-1,1]) m.box(s*.55,1.0,L-.22,.07,.14,.12,DARK);
+      m.box(0,1.09,L-.2,T.w*.84,.045,.3,WHITE,0,1); m.box(0,.3,L+.01,T.w*.6,.14,.08,DARK);
+    }
+    if (type==='cabrio'){                                                 // rama szyby, fotele, kierowca, pałąki
+      const a=[-.72,.9,-.72], b=[.72,.9,-.72], c=[.62,1.34,-.38], d=[-.62,1.34,-.38];
+      m.quad(a,b,c,d,GLASS);
+      for (const [p,q] of [[a,d],[b,c]]) m.quad(p,q,[q[0]*1.08,q[1],q[2]+.03],[p[0]*1.08,p[1],p[2]+.03],PILLAR);
+      m.box(0,1.36,-.38,1.34,.05,.06,PILLAR);
+      for (const s of [-1,1]){
+        m.box(s*.38,1.02,.55,.46,.42,.14,[.09,.06,.05]); m.box(s*.38,1.3,.57,.24,.16,.1,[.09,.06,.05]);
+        m.slab([.2,.82,.98,1.05],[.16,.86,.94,1.22],PILLAR,0,0,s*.38);
+      }
+      m.slab([.22,.2,.46,.92],[.17,.24,.42,1.26],[.16,.17,.22],0,0,-.38);       // kierowca: tułów
+      m.slab([.11,.2,.42,1.27],[.09,.22,.4,1.52],[.42,.29,.22],0,0,-.38);       // głowa
+    }
   }
-  const wr = type==='truck'?.52:type==='sedan'?.34:.4;
-  const axles = type==='truck'?[-L+1,L-1.1,L-2.4]:[-L+.85,L-.85];
-  for (const z of axles) for (const x of [-hw+.16, hw-.16]) m.wheel(x,z,wr,.28);
-  m.box(0,.46,rear+.01,T.w*.96,.16,.04,DARK);
-  m.box(0,lightY-.18,rear+.04,.52,.13,.03,[.85,.86,.88]);
-  const tail=new Mesh(100), brake=new Mesh(150), left=new Mesh(100), right=new Mesh(100), head=new Mesh(100);
+  else {
+    m.box(0,.75,0,T.w*.55,.3,T.len-.4,DARK);
+    loft(m,{...base, z0:-L, z1:-L+2.35, base:.55, axles:[-L+1.15],
+      width:[[-L,.86],[-L+.2,.97],[-L+2.35,1]],
+      top:[[-L,1.5],[-L+.12,2.05],[-L+.55,2.85],[-L+.95,3.05],[-L+2.35,3.1]],
+      belt:[[-L,1.4],[-L+.3,1.9],[-L+2.35,1.9]],
+      screen:[[-L+.12,-L+.62]], side:[[-L+.65,-L+1.45]], pillar:[]});
+    const z0=-L+2.65, ALU=[.55,.57,.62];
+    m.box(0,2.3,(z0+L)/2,T.w+.02,2.5,L-z0,[.66,.68,.73]);
+    for (let z=z0+.5; z<L-.2; z+=.95) for (const s of [-1,1]) m.box(s*(hw+.02),2.3,z,.025,2.44,.06,ALU);   // żebra naczepy
+    for (let z=z0+.2; z<L-.2; z+=.55) for (const s of [-1,1]) m.box(s*(hw+.035),1.13,z,.012,.07,.3,(Math.round(z*2)&1)?[.8,.06,.05]:[.85,.86,.9],.55);  // taśma odblaskowa
+    m.box(0,2.3,L+.015,.035,2.42,.012,ALU); for (const x of [-.35,.35]) m.box(x,1.7,L+.02,.04,1.1,.012,DARK);
+    m.box(0,.62,L+.03,T.w,.14,.06,[.7,.1,.1]); for (const s of [-1,1]) m.box(s*(hw-.3),.36,L-.55,.5,.55,.03,DARK);
+  }
+  for (const z of axles) for (const x of [-hw+.15, hw-.15]){
+    wheel(m,x,z,wr,type==='truck'?.34:.25);
+    m.box(x-Math.sign(x)*.24,wr+.05,z,.08,wr*1.7,wr*2.1,[.012,.012,.015]);      // ciemne nadkole
+  }
+  if (type!=='truck'){
+    const [mz,my]=T.mirror;
+    for (const s of [-1,1]){ m.box(s*(hw+.1),my,mz,.2,.13,.12,WHITE,0,1); m.box(s*(hw-.02),my-.04,mz,.1,.05,.07,TRIM); }
+    m.box(0,.44,rear+.015,T.w*.8,.17,.05,TRIM);                          // zderzaki
+    m.box(0,.44,-rear-.015,T.w*.66,.17,.05,TRIM);
+    m.box(0,.64,-rear-.035,.8,.15,.02,[.02,.022,.028]);                  // grill
+    for (const s of [-1,1]) m.box(s*(hw*.45),.3,rear-.02,.16,.08,.1,[.28,.29,.32]);   // wydechy
+  }
+  m.box(0,lightY-.18,rear+.045,.52,.13,.02,[.85,.86,.88],.45);           // tablica (podświetlona)
+  const tail=new Mesh(150), brake=new Mesh(150), left=new Mesh(100), right=new Mesh(100), head=new Mesh(150);
   for (const s of [-1,1]){
-    tail.box(s*(hw-.27),lightY,rear+.035,.34,.12,.04,[.55,.02,.03],1);
-    brake.box(s*(hw-.27),lightY,rear+.055,.4,.17,.04,RED,1);
-    (s<0?left:right).box(s*(hw-.06),lightY,rear+.06,.14,.2,.05,AMBER,1);
-    (s<0?left:right).box(s*(hw-.06),.72,-L-.02,.14,.14,.05,AMBER,1);
-    head.box(s*(hw-.3),.72,-L-.03,.34,.14,.04,[1,.96,.82],1);
+    tail.box(s*(hw-.3),lightY,rear+.04,.36,.1,.03,[.6,.02,.03],1);
+    tail.box(s*(hw-.14),lightY-.04,rear+.02,.07,.2,.06,[.6,.02,.03],1);
+    brake.box(s*(hw-.3),lightY,rear+.058,.38,.13,.02,RED,1);
+    (s<0?left:right).box(s*(hw-.09),lightY+.01,rear+.065,.11,.14,.03,AMBER,1);
+    (s<0?left:right).box(s*(hw-.14),.66,-L-.045,.12,.12,.03,AMBER,1);
+    head.box(s*(hw-.36),.7,-L-.045,.34,.1,.03,[1,.96,.82],1);
   }
-  brake.box(0,lightY+(type==='truck'?0:.14),rear+.05,.3,.05,.03,RED,1);
+  brake.box(0,lightY+(type==='truck'?0:.14),rear+.05,.3,.035,.02,RED,1);
   [m,tail,brake,left,right,head].forEach(x=>x.upload());
   return {body:m,tail,brake,left,right,head,w:T.w,len:T.len};
 }
-const MODELS = {sedan:makeCar('sedan'), suv:makeCar('suv'), van:makeCar('van'), truck:makeCar('truck')};
+const MODELS = Object.fromEntries(Object.keys(CARS).map(k=>[k,makeCar(k)]));
+// jak często który typ pojawia się na drodze
+const TRAFFIC = [['hatch',.16],['sedan',.2],['wagon',.12],['cabrio',.07],['sport',.08],['suv',.17],['van',.09],['truck',.11]];
+function pickType(){ let r=Math.random(); for (const [k,w] of TRAFFIC){ if ((r-=w)<0) return k; } return 'sedan'; }
 const PAINT = [[.75,.77,.8],[.12,.13,.15],[.62,.04,.07],[.07,.2,.5],[.9,.9,.92],[.35,.38,.42],[.8,.55,.08],[.06,.35,.3]];
 const roadMesh = new Mesh(120000);
 
@@ -489,8 +627,8 @@ function spawn(s){
   if (cars.some(c=>c.lane===lane && Math.abs(c.s-s)<c.m.len/2+16)) return;
   // nie stawiaj pełnej ściany aut: w każdym miejscu zostaje luka
   if (n>1 && new Set(cars.filter(c=>Math.abs(c.s-s)<12).map(c=>c.lane)).size>=n-1 && n<4) return;
-  const r=Math.random(), type=r<.44?'sedan':r<.7?'suv':r<.86?'van':'truck';
-  const v = type==='truck'?rnd(20,24):rnd(23,33);
+  const type=pickType();
+  const v = type==='truck'?rnd(20,24):type==='sport'?rnd(29,38):rnd(23,33);
   cars.push({s,lane,x:(lane-(n-1)/2)*LANE, m:MODELS[type], type, v, want:v, color:PAINT[Math.random()*PAINT.length|0],
     blink:0, blinkT:0, braking:false, next:rnd(3,14), passed:s<player.s});
 }
@@ -690,7 +828,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.2';
+const VERSION='0.3';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1262,7 +1400,7 @@ function drawScene(proj,vm,mir){
     gl.uniform3f(U.uOff, at(CX,ds)+c.x-p.x, at(CY,ds), -ds);
     gl.uniform1f(U.uYaw, clamp((at(CX,ds+4)-at(CX,ds-4))/8,-.5,.5));
     gl.uniform3fv(U.uTint,c.color);
-    const M=c.m; M.body.draw();
+    const M=c.m; gl.uniform1f(U.uCar,1); M.body.draw(); gl.uniform1f(U.uCar,0);
     if (mir>0){
       if (env.night>.1) M.tail.draw();
       if (c.braking) M.brake.draw();
