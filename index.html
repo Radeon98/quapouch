@@ -78,12 +78,13 @@
   #endif
   uniform vec2 res, mouse;
   uniform float t, push;
-  uniform vec4 balls[4];
+  uniform vec4 balls[2];
   uniform vec4 box;                 // środek i połowa rozmiaru ramki z nazwą
 
   vec3 rgb(float h){
     vec3 c = .5 + .5*cos(6.28318*(h + vec3(0.,.67,.33)));
-    return pow(c, vec3(1.35))*1.15;
+    c = pow(c, vec3(1.2));
+    return mix(vec3(dot(c, vec3(.3,.59,.11))), c, .62)*1.08;
   }
 
   float wall(vec2 p){
@@ -115,7 +116,7 @@
 
     vec3 col = vec3(.008,.004,.022);
     float side = wall(p);
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 2; i++)
       col += blob(p, balls[i].xy, balls[i].z, balls[i].w, side);
     col = 1. - exp(-col*1.5);
     col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9,78.2)))*43758.5) - .5)/255.;
@@ -139,9 +140,9 @@
   const brand = document.querySelector('.brand');
 
   // kształty: pozycja w ułamku ekranu, prędkość, promień
-  const balls = [[-.36,.22,.050,.034,.31,0],[.34,.30,-.044,-.040,.25,1.7],[.28,-.30,-.052,.036,.29,2.9],[-.28,-.32,.040,.048,.21,4.3]]
-    .map(([fx,fy,vx,vy,r,ph]) => ({x:fx*innerWidth/Math.min(innerWidth,innerHeight), y:fy*innerHeight/Math.min(innerWidth,innerHeight), vx, vy, r, ph}));
-  const data = new Float32Array(16);
+  const balls = [[-.36,.28,.038,.028,.38,0],[.36,-.28,-.040,-.030,.36,2.4]]
+    .map(([fx,fy,vx,vy,r,ph]) => ({x:fx*innerWidth/Math.min(innerWidth,innerHeight), y:fy*innerHeight/Math.min(innerWidth,innerHeight), vx, vy, r, ph, home:[Math.sign(fx), Math.sign(fy)]}));
+  const data = new Float32Array(8);
   let wallBox = [0,0,0,0];
 
   function measure(){                    // ramka w tych samych współrzędnych co shader
@@ -154,6 +155,9 @@
     const [bx,by,bw,bh] = wallBox;
     for (const o of balls) {
       o.x += o.vx*dt; o.y += o.vy*dt;
+      const sx = o.home[0], sy = o.home[1];          // nie przekraczaj środka ekranu
+      if (o.x*sx < .10) o.vx = sx*Math.abs(o.vx);
+      if (o.y*sy < .06) o.vy = sy*Math.abs(o.vy);
       const ex = hx - o.r*.3, ey = hy - o.r*.3;     // krawędzie ekranu
       if (o.x > ex) o.vx = -Math.abs(o.vx); if (o.x < -ex) o.vx = Math.abs(o.vx);
       if (o.y > ey) o.vy = -Math.abs(o.vy); if (o.y < -ey) o.vy = Math.abs(o.vy);
