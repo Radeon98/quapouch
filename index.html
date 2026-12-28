@@ -28,6 +28,14 @@
   .soon-card img{width:100%;max-width:300px;height:auto;border-radius:12px}
 
   @media (prefers-reduced-motion:reduce){.logo{animation:none}}
+  main{flex-direction:column;align-items:center;gap:16px}
+  .game-bar{width:min(420px,100%);display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:14px;background:rgba(22,25,32,.82);border:1px solid rgba(255,59,75,.45);color:#eef0f8;text-decoration:none;transition:transform .2s,box-shadow .2s}
+  .game-bar:hover,.game-bar:focus-visible{transform:translateY(-3px);box-shadow:0 0 28px rgba(230,30,50,.45)}
+  .game-bar svg{color:#ff3b4b;flex:none}
+  .game-bar span{flex:1;display:flex;flex-direction:column;text-align:left}
+  .game-bar b{font-style:italic;letter-spacing:.05em}
+  .game-bar small{color:var(--muted);font-size:.78rem}
+  .game-bar em{font-style:normal;font-weight:700;background:#e3192d;border-radius:8px;padding:7px 14px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -52,6 +60,11 @@
     <h2>Już wkrótce</h2>
     <img src="soon.gif" width="220" height="220" alt="Kot szybko piszący na laptopie">
   </article>
+  <a class="game-bar" href="games/split600.html">
+    <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="17" r="3.2"/><circle cx="19" cy="17" r="3.2"/><path d="M5 17l4-6h6l4 6M9 11l3 6h3M14 8h3l1 3"/></svg>
+    <span><b>SPLIT 600</b><small>Motocykl z kokpitu · lane splitting</small></span>
+    <em>Graj ▶</em>
+  </a>
 </main>
 
 <script>
