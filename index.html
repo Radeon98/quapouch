@@ -6,17 +6,10 @@
 <title>Quapouch.pl — gry w przeglądarce</title>
 <meta name="description" content="Gry z różnych kategorii, prosto w przeglądarce. Bez instalacji.">
 <style>
-  :root{--bg:#030207;--panel:rgba(21,23,32,.88);--line:#262938;--text:#eef0f8;--muted:#9096ab;--v:#a78bfa;--c:#5eead4}
+  :root{--bg:#0b0c0f;--panel:rgba(22,25,32,.62);--line:#262938;--text:#eef0f8;--muted:#9096ab;--v:#a78bfa;--c:#5eead4}
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;overflow-x:hidden}
 
-  /* ruchome tło */
-  .aurora{position:fixed;inset:0;overflow:hidden;z-index:-2}
-  .aurora i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;opacity:.3;will-change:transform;animation:drift 22s ease-in-out infinite alternate}
-  .aurora i:nth-child(1){left:-25vmax;top:-20vmax;background:radial-gradient(circle,#6d4bd8 0,transparent 65%)}
-  .aurora i:nth-child(2){right:-30vmax;top:0;background:radial-gradient(circle,#12806f 0,transparent 65%);animation-duration:28s;animation-delay:-9s}
-  .aurora i:nth-child(3){left:15vw;bottom:-45vmax;background:radial-gradient(circle,#2b4fb8 0,transparent 65%);animation-duration:34s;animation-delay:-4s}
-  @keyframes drift{to{transform:translate3d(14vw,10vh,0) scale(1.18)}}
   #flow{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 
   header{text-align:center;padding:52px 20px 40px}
@@ -27,16 +20,15 @@
   .brand h1{font-size:2rem;letter-spacing:-.02em;line-height:1.15}
 
   main{display:flex;justify-content:center;padding:0 20px 56px}
-  .soon-card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;text-align:center;box-shadow:0 0 40px rgba(167,139,250,.18)}
+  .soon-card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;text-align:center;box-shadow:0 12px 44px rgba(0,0,0,.45)}
   .soon-card h2{font-size:1.5rem;margin-bottom:20px}
   .soon-card img{width:100%;max-width:300px;height:auto;border-radius:12px}
 
   footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 20px 32px}
-  @media (prefers-reduced-motion:reduce){.aurora i,.logo{animation:none}}
+  @media (prefers-reduced-motion:reduce){.logo{animation:none}}
 </style>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <canvas id="flow" aria-hidden="true"></canvas>
 
 <header>
@@ -62,12 +54,11 @@
 <footer>© Quapouch.pl</footer>
 
 <script>
-/* płynne tło RGB; kształty uginają się pod myszką lub palcem */
+/* czarno-białe fale w tle; uginają się pod myszką lub palcem */
 (() => {
   const cv = document.getElementById('flow');
   const gl = cv.getContext('webgl', {antialias:false, alpha:false, powerPreference:'low-power'});
-  if (!gl) return;                       // bez WebGL zostaje proste tło CSS
-  document.querySelector('.aurora').remove();
+  if (!gl) return;                       // bez WebGL zostaje ciemne tło
 
   const vs = 'attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }';
   const fs = `
@@ -78,49 +69,37 @@
   #endif
   uniform vec2 res, mouse;
   uniform float t, push;
-  uniform vec4 balls[2];
-  uniform vec4 box;                 // środek i połowa rozmiaru ramki z nazwą
 
-  vec3 rgb(float h){
-    vec3 c = .5 + .5*cos(6.28318*(h + vec3(0.,.67,.33)));
-    c = pow(c, vec3(1.2));
-    return mix(vec3(dot(c, vec3(.3,.59,.11))), c, .62)*1.08;
-  }
-
-  float wall(vec2 p){
-    float r = min(.045, box.w);
-    vec2 q = abs(p - box.xy) - box.zw + r;
-    return length(max(q,0.)) + min(max(q.x,q.y),0.) - r;
-  }
-
-  vec3 blob(vec2 p, vec2 c, float R, float phase, float side){
-    vec2 v = p - c;
-    float a = atan(v.y, v.x);
-    float r = R*(1. + .13*sin(2.*a + t*.23 + phase) + .08*sin(3.*a - t*.31 + phase*2.) + .03*sin(5.*a + t*.4));
-    float d = max(length(v) - r, .012 - side);   // ramka jest ścianą
-    float glow = d < 0. ? pow(exp(d/(R*.42)), 1.3) : exp(-d/.022);
-    float h = a/6.28318 + phase*.13 + t*.028 + d*.35;
-    vec3 col = rgb(h)*glow;
-    float shine = exp(-abs(d + .012)/.03) * pow(.5 + .5*cos(a - t*.19 - phase), 6.);
-    return (col + vec3(.85)*shine) * smoothstep(0., R*.75, length(v));
+  // jedna wstęga: dwie krawędzie, które się przeplatają, i cienkie pasma między nimi
+  float ribbon(float x, float y, float base, float amp, float k, float ph, float px){
+    float mid = base + amp*sin(x*k + t*.21 + ph) + amp*.45*sin(x*k*2.1 - t*.16 + ph*1.7);
+    float w = .075*sin(x*k*1.35 + t*.27 + ph*2.3) + .035*sin(x*k*2.7 - t*.19 + ph);
+    float u = (y - mid)/(abs(w) + .004);            // -1..1 wewnątrz wstęgi
+    float inside = 1. - smoothstep(.75, 1.25, abs(u));
+    float body = inside*(.035 + .11*pow(abs(u), 3.));
+    float edges = exp(-abs(y - mid - w)/(px*2.2))*.20 + exp(-abs(y - mid + w)/(px*3.5))*.10;
+    float strands = inside*pow(.5 + .5*sin(u*11. + x*3. + t*.3), 8.)*.045;
+    float haze = exp(-abs(y - mid)/.09)*.025;
+    float light = .55 + .45*sin(x*1.9 - t*.13 + ph);  // światło wędrujące po fali
+    return (body + edges + strands + haze)*(.45 + .75*light);
   }
 
   void main(){
     float m = min(res.x, res.y);
     vec2 p = (gl_FragCoord.xy - .5*res)/m;
+    vec2 uv = gl_FragCoord.xy/res;
 
     // ugięcie pod wskaźnikiem
     vec2 dm = p - mouse;
-    float fall = exp(-dot(dm,dm)/.05);
-    p -= dm*fall*push;
+    p.y -= dm.y*exp(-dot(dm,dm)/.05)*push;
 
-    vec3 col = vec3(.008,.004,.022);
-    float side = wall(p);
-    for (int i = 0; i < 2; i++)
-      col += blob(p, balls[i].xy, balls[i].z, balls[i].w, side);
-    col = 1. - exp(-col*1.5);
-    col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9,78.2)))*43758.5) - .5)/255.;
-    gl_FragColor = vec4(col,1.);
+    float v = mix(.038, .075, smoothstep(.2, 1.1, distance(uv, vec2(1.,0.))));  // tło
+    float px = 1./m;
+    v += ribbon(p.x, p.y,  .03, .13, 2.6, 0.0, px);
+    v += ribbon(p.x, p.y, -.06, .16, 2.1, 2.4, px)*.75;
+    v += ribbon(p.x, p.y,  .00, .10, 3.3, 4.1, px)*.5;
+    v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9,78.2)))*43758.5) - .5)/255.;
+    gl_FragColor = vec4(v*.97, v, v*1.08, 1.);        // prawie neutralna szarość
   }`;
 
   const prog = gl.createProgram();
@@ -136,51 +115,12 @@
   gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   const U = n => gl.getUniformLocation(prog, n);
   const uRes = U('res'), uMouse = U('mouse'), uT = U('t'), uPush = U('push');
-  const uBalls = U('balls[0]'), uBox = U('box');
-  const brand = document.querySelector('.brand');
-
-  // kształty: pozycja w ułamku ekranu, prędkość, promień
-  const balls = [[-.36,.28,.038,.028,.38,0],[.36,-.28,-.040,-.030,.36,2.4]]
-    .map(([fx,fy,vx,vy,r,ph]) => ({x:fx*innerWidth/Math.min(innerWidth,innerHeight), y:fy*innerHeight/Math.min(innerWidth,innerHeight), vx, vy, r, ph, home:[Math.sign(fx), Math.sign(fy)]}));
-  const data = new Float32Array(8);
-  let wallBox = [0,0,0,0];
-
-  function measure(){                    // ramka w tych samych współrzędnych co shader
-    const b = brand.getBoundingClientRect(), m = Math.min(innerWidth, innerHeight);
-    wallBox = [(b.left + b.width/2 - innerWidth/2)/m, (innerHeight/2 - b.top - b.height/2)/m, b.width/2/m, b.height/2/m];
-  }
-
-  function move(dt){
-    const m = Math.min(innerWidth, innerHeight), hx = innerWidth/2/m, hy = innerHeight/2/m;
-    const [bx,by,bw,bh] = wallBox;
-    for (const o of balls) {
-      o.x += o.vx*dt; o.y += o.vy*dt;
-      const sx = o.home[0], sy = o.home[1];          // nie przekraczaj środka ekranu
-      if (o.x*sx < .10) o.vx = sx*Math.abs(o.vx);
-      if (o.y*sy < .06) o.vy = sy*Math.abs(o.vy);
-      const ex = hx - o.r*.3, ey = hy - o.r*.3;     // krawędzie ekranu
-      if (o.x > ex) o.vx = -Math.abs(o.vx); if (o.x < -ex) o.vx = Math.abs(o.vx);
-      if (o.y > ey) o.vy = -Math.abs(o.vy); if (o.y < -ey) o.vy = Math.abs(o.vy);
-      // odbicie od ramki z nazwą
-      let nx = o.x - Math.max(bx-bw, Math.min(bx+bw, o.x));
-      let ny = o.y - Math.max(by-bh, Math.min(by+bh, o.y));
-      let d = Math.hypot(nx, ny);
-      if (d < 1e-4) { nx = 0; ny = -1; d = 1; }
-      const overlap = o.r*.8 - d;
-      if (overlap > 0) {
-        nx /= d; ny /= d;
-        const vn = o.vx*nx + o.vy*ny;
-        if (vn < 0) { o.vx -= 2*vn*nx; o.vy -= 2*vn*ny; }
-        o.x += nx*overlap*Math.min(1, dt*3); o.y += ny*overlap*Math.min(1, dt*3);
-      }
-    }
-  }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let tx = 0, ty = 0, x = 0, y = 0, push = 0, vel = 0, moved = -1e9, down = false;
 
-  function resize(){                     // połowa rozdzielczości: lekko dla laptopa
-    cv.width = Math.round(innerWidth*.5); cv.height = Math.round(innerHeight*.5);
+  function resize(){
+    cv.width = Math.round(innerWidth*.75); cv.height = Math.round(innerHeight*.75);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform2f(uRes, cv.width, cv.height);
     if (still) draw(8);
@@ -198,9 +138,6 @@
   document.documentElement.addEventListener('mouseleave', () => down = false);
 
   function draw(sec){
-    measure();
-    balls.forEach((o,i) => data.set([o.x, o.y, o.r, o.ph], i*4));
-    gl.uniform4fv(uBalls, data); gl.uniform4f(uBox, ...wallBox);
     gl.uniform1f(uT, sec); gl.uniform1f(uPush, push); gl.uniform2f(uMouse, x, y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -212,12 +149,10 @@
     requestAnimationFrame(loop);
     if (now - last < 32) return;         // ok. 30 klatek na sekundę
     const dt = Math.min(.05, (now - last)/1000); last = now;
-    // po chwili bez ruchu puszcza i sprężyście wraca
     const target = down && now - moved < 1200 ? .8 : 0;
     vel += ((target - push)*55 - vel*6)*dt;
     push += vel*dt;
     x += (tx - x)*Math.min(1, dt*9); y += (ty - y)*Math.min(1, dt*9);
-    move(dt);
     draw(now/1000);
   }
   requestAnimationFrame(loop);
