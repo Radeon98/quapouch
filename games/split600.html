@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.27</title>
+<title>SPLIT v0.28</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -29,6 +29,18 @@ button:disabled{opacity:.6;cursor:wait}
 #cfg label{display:grid;grid-template-columns:1fr 110px 34px;gap:8px;align-items:center;margin:10px 0}
 #cfg input{width:100%;accent-color:#ff2f43}
 #cfg button{padding:8px 14px;width:100%}
+#cfg{width:min(340px,calc(100vw - 24px))}
+#cfg .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0}
+#cfg .tabs button{padding:6px 0;background:#222533;font-size:.66rem;border-radius:8px}
+#cfg .tabs button em{display:block;font-style:normal;font-size:1.05rem}
+#cfg .tabs button.on{background:#e3192d}
+#cfg .page{min-height:150px}
+#cfg .page[hidden]{display:none}
+#cfg .page>button{background:#2a2d3a;margin-top:6px}
+#cfg input[type=number]{width:100%;background:#10131b;color:#fff;border:1px solid #3a3e4e;border-radius:6px;padding:3px 2px;font:inherit;text-align:center;user-select:text;-webkit-user-select:text;-moz-appearance:textfield}
+#cfg input[type=number]::-webkit-inner-spin-button{display:none}
+#cfg label:has(#hpNum){grid-template-columns:1fr 100px 44px}
+#cfg .hint{color:#9aa0b4;font-size:.76rem;line-height:1.45;margin:-4px 0 8px}
 .touch{position:fixed;bottom:12px;z-index:2;display:none;gap:10px}
 .touch button{width:66px;height:66px;padding:0;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:1.3rem}
 #tl{left:12px}#tr{right:12px}
@@ -60,7 +72,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.27</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.28</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -86,20 +98,39 @@ button.alt{background:#2a2d3a}
 
 <div id="cfg" hidden>
   <b>Ustawienia (F)</b>
-  <label>Czułość kamery<input type="range" name="sens" min="0" max="2" step="0.1"><span></span></label>
-  <label>Siła przechyłu<input type="range" name="lean" min="0" max="1.6" step="0.1"><span></span></label>
-  <label>Tłumienie drgań<input type="range" name="damp" min="0" max="1" step="0.05"><span></span></label>
-  <label>Rozmycie prędkości<input type="range" name="blur" min="0" max="1.5" step="0.1"><span></span></label>
-  <label>Poświata świateł<input type="range" name="glow" min="0" max="1.5" step="0.1"><span></span></label>
-  <label>Ręczne biegi (Q / E)<input type="range" name="manual" min="0" max="1" step="1"><span></span></label>
-  <label>Uślizg na mokrym<input type="range" name="slip" min="0" max="1" step="1"><span></span></label>
-  <label>Wibracje<input type="range" name="vibe" min="0" max="1" step="1"><span></span></label>
-  <button id="tilt" type="button" style="margin-bottom:8px">Sterowanie przechyłem telefonu: WYŁ.</button>
-  <label>Deszcz na szybce<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
-  <label>Waga motocykla<input type="range" name="weight" min="0.5" max="1.6" step="0.1"><span></span></label>
-  <label>Asysta w zakrętach (Canyon)<input type="range" name="assist" min="0" max="1" step="1"><span></span></label>
-  <label>Drgania i przeciążenia<input type="range" name="fx" min="0" max="1.6" step="0.1"><span></span></label>
-  <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
+  <div class="tabs">
+    <button type="button" data-tab="1" class="on"><em>1</em>Motocykl</button>
+    <button type="button" data-tab="2"><em>2</em>Sterowanie</button>
+    <button type="button" data-tab="3"><em>3</em>Kamera</button>
+    <button type="button" data-tab="4"><em>4</em>Obraz</button>
+    <button type="button" data-tab="5"><em>5</em>Drgania</button>
+  </div>
+  <div class="page" data-page="1">
+    <label>Moc silnika (KM)<input type="range" name="hp" min="50" max="200" step="1"><input type="number" id="hpNum" min="50" max="200" step="1" inputmode="numeric" aria-label="Moc w koniach mechanicznych"></label>
+    <div class="hint" id="hpInfo"></div>
+    <label>Waga motocykla<input type="range" name="weight" min="0.5" max="1.6" step="0.1"><span></span></label>
+    <label>Ręczne biegi (Q / E)<input type="range" name="manual" min="0" max="1" step="1"><span></span></label>
+  </div>
+  <div class="page" data-page="2" hidden>
+    <label>Asysta w zakrętach (Canyon)<input type="range" name="assist" min="0" max="1" step="1"><span></span></label>
+    <label>Uślizg na mokrym (autostrada)<input type="range" name="slip" min="0" max="1" step="1"><span></span></label>
+    <button id="tilt" type="button">Sterowanie przechyłem telefonu: WYŁ.</button>
+  </div>
+  <div class="page" data-page="3" hidden>
+    <label>Czułość kamery<input type="range" name="sens" min="0" max="2" step="0.1"><span></span></label>
+    <label>Siła przechyłu<input type="range" name="lean" min="0" max="1.6" step="0.1"><span></span></label>
+    <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
+  </div>
+  <div class="page" data-page="4" hidden>
+    <label>Rozmycie prędkości<input type="range" name="blur" min="0" max="1.5" step="0.1"><span></span></label>
+    <label>Poświata świateł<input type="range" name="glow" min="0" max="1.5" step="0.1"><span></span></label>
+    <label>Deszcz na szybce<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
+  </div>
+  <div class="page" data-page="5" hidden>
+    <label>Tłumienie drgań<input type="range" name="damp" min="0" max="1" step="0.05"><span></span></label>
+    <label>Drgania i przeciążenia<input type="range" name="fx" min="0" max="1.6" step="0.1"><span></span></label>
+    <label>Wibracje telefonu<input type="range" name="vibe" min="0" max="1" step="1"><span></span></label>
+  </div>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
 
@@ -1207,11 +1238,16 @@ function cone(m,x,y,z){
 const env = {top:[.02,.03,.075], hor:[.115,.1,.135], fog:[.085,.075,.098], amb:[.27,.27,.34], sun:[.17,.2,.29], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, assist:1, slip:1, vibe:1, rain:.5, weight:1, fx:1, fov:62};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, assist:1, slip:1, vibe:1, rain:.5, weight:1, fx:1, fov:62, hp:120};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
-const GEARS=[0,118,157,190,222,256,296], RED_RPM=16500;
+const STOCK_HP=120, BASE_GEARS=[0,118,157,190,222,256,296], RED_RPM=16500;
+let GEARS=BASE_GEARS, POWER=1;                 // POWER: skala prędkości z mocy (opór powietrza rośnie z v², więc Vmax ~ ∛mocy)
+function setPower(hp){
+  cfg.hp=Math.round(clamp(+hp||STOCK_HP,50,200)); POWER=Math.cbrt(cfg.hp/STOCK_HP); GEARS=BASE_GEARS.map(g=>Math.round(g*POWER));
+}
+setPower(cfg.hp);
 let player, cars, state='menu', stats, mult, popups=[], shake=0, time=0;
 let best=0; try{ best=+localStorage.getItem('split600.best')||0; }catch(e){}
 const keys={gas:false,brake:false,left:false,right:false,space:false};
@@ -1438,7 +1474,7 @@ function update(dt){
   let a = -(.00042*p.v*p.v) - .35;
   if (p.ign||p.revving) a = -.35;
   else if (gas>.05 && !p.shift){
-    let pull=[0,11,9.2,7.4,6,4.8,3.9][p.gear]*torque;
+    let pull=Math.min(13, [0,11,9.2,7.4,6,4.8,3.9][p.gear]*POWER*POWER)*torque;      // dłuższe biegi × więcej mocy
     if (cfg.manual){                                     // ręczne biegi: odcięcie na biegu i „muł” z wysokiego biegu
       if (p.v*3.6 >= GEARS[p.gear]*.985) pull=0;
       else if (p.gear>2) pull*=clamp(.25+p.v*3.6/GEARS[p.gear]*1.6,.25,1);
@@ -1448,7 +1484,7 @@ function update(dt){
   else if (gas<=.05) a -= (.9 + p.rpm/6500)*ENGINE_BRAKE[p.gear];
   a -= 9*brk;
   if (hard) a -= 13;
-  p.v=clamp(p.v+a*dt, 0, 82);
+  p.v=clamp(p.v+a*dt, 0, 82*POWER);
   p.accel=lerp(p.accel,(p.v-before)/dt, ease(9,dt));
   // zawieszenie: nurkowanie przodu i przysiad tyłu, mocniej przy małej prędkości
   spring(p,'susp', clamp(p.accel*lerp(.0058,.0028,hs),-.06,.04) - Math.abs(p.lean)*.022*clamp(p.v/25,0,1), 12, .42, dt);
@@ -1627,7 +1663,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.27';
+const VERSION='0.28';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2980,9 +3016,24 @@ function togglePanel(){
   for (const k in keys) keys[k]=false;
   document.activeElement.blur();
 }
-for (const i of document.querySelectorAll('#cfg input')){
-  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=i.value; }; show();
-  i.oninput=()=>{ cfg[i.name]=+i.value; show(); try{ localStorage.setItem('split600.cfg',JSON.stringify(cfg)); }catch(e){} };
+const saveCfg=()=>{ try{ localStorage.setItem('split600.cfg',JSON.stringify(cfg)); }catch(e){} };
+function showPower(){
+  $('cfg').querySelector('[name=hp]').value=cfg.hp; $('hpNum').value=cfg.hp;
+  $('hpInfo').textContent='Seryjnie '+STOCK_HP+' KM · Vmax ok. '+GEARS[6]+' km/h · biegi do: '+GEARS.slice(1).join(' / ');
+}
+const applyPower=v=>{ setPower(v); showPower(); saveCfg(); };
+$('cfg').querySelector('[name=hp]').oninput=e=>applyPower(e.target.value);
+$('hpNum').onchange=e=>applyPower(e.target.value);
+showPower();
+function showTab(n){
+  for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on',+b.dataset.tab===n);
+  for (const d of document.querySelectorAll('[data-page]')) d.hidden=+d.dataset.page!==n;
+}
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>showTab(+b.dataset.tab);
+const SWITCHES=['manual','assist','slip','vibe'];
+for (const i of document.querySelectorAll('#cfg input[type=range]:not([name=hp])')){
+  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):i.value; }; show();
+  i.oninput=()=>{ cfg[i.name]=+i.value; show(); saveCfg(); };
 }
 $('cfgClose').onclick=togglePanel;
 $('qCfg').onclick=$('startCfg').onclick=togglePanel;
@@ -2996,6 +3047,8 @@ function start(){
 }
 const MAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'space'};
 addEventListener('keydown',e=>{
+  if (e.target.id==='hpNum'){ if (e.key==='Enter') e.target.blur(); return; }          // wpisywanie mocy
+  const tab=!$('cfg').hidden && /^(Digit|Numpad)([1-5])$/.exec(e.code); if (tab) showTab(+tab[2]);
   if (MAP[e.code]){ keys[MAP[e.code]]=true; e.preventDefault(); }
   if (e.repeat) return;
   if (e.code==='KeyR' && state!=='menu') start();
