@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.34</title>
+<title>SPLIT v0.35</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -72,7 +72,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.34</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.35</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button><button type="button" class="alt" data-map="test">Tor testowy<small>szeroka pętla do testów</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -1504,8 +1504,8 @@ function speedFeel(dt, prev){
 // Fizyka (wszystkie mapy): motocykl na dwóch punktach styku (rozstaw osi WB), przód skręca, tył idzie po śladzie.
 const WB=1.375;
 // TUNE: autostrada ma szybsze przełożenie ciała (przeciskanie między autami), canyon i tor spokojniejsze
-const TUNE={road:{full:[.7,1], start:.6, rate:[3,2.2], wn:[5,4.2], range:[.27,.21], manual:.46, fix:1.1, roll:.85, rollFast:.75, fast:1, back:.15, hang:.08, hr:[.22,1], move:.45, screen:.65, peek:.03},
-            bends:{full:[1.1,1.6], start:.4, rate:[2.4,1.9], wn:[5.6,4.6], range:[.65,.35], manual:.92, fix:1.1, roll:1.8, fast:.8, back:.4, hang:.65, hr:[.45,1], rollFast:1, move:1, screen:1, peek:.11}};
+const TUNE={road:{full:[.3,.45], start:.75, rate:[6,4.5], wn:[8,7], range:[.3,.24], manual:.46, fix:1.6, roll:1.3, rollFast:.8, fast:1, back:.2, hang:.08, hr:[.4,1], hrW:8, move:.45, screen:.8, peek:0},
+            bends:{full:[1.1,1.6], start:.4, rate:[2.4,1.9], wn:[5.6,4.6], range:[.65,.35], manual:.92, fix:1.1, roll:1.8, fast:.8, back:.4, hang:.65, hr:[.45,1], rollFast:1, move:1, screen:1, peek:.11, hrW:4.6}};
 // Kierowca jako „ludzik z kresek”: punkty masy w układzie motocykla (wysokość nad asfaltem, wysunięcie w bok przy pełnym przełożeniu).
 // Z nich liczy się wspólny środek ciężkości: przełożone ciało naprawdę przewraca motocykl w tę stronę.
 //            nazwa,   kg, wysokość m, w bok m, jak szybko reaguje
@@ -1564,7 +1564,7 @@ function bikePhysics(p,input,dt,brk){
   p.phase=big ? (rising?1:3) : Math.abs(p.lean)>.08 ? 2 : 0;
   p.trace.push(p.delta); if (p.trace.length>360) p.trace.shift();
   // kierowca jako osobna bryła: wzrok idzie pierwszy, biodra za nim, motocykl toczy się pod kaskiem, głowa dogania
-  spring(p,'hr', p.lean*T.hr[0], 4.6, T.hr[1], dt);                    // na autostradzie głowa nie buja się po skręcie
+  spring(p,'hr', p.lean*T.hr[0], T.hrW, T.hr[1], dt);                    // na autostradzie głowa nie buja się po skręcie
   p.hv=p.hang*T.hang;                                                 // ile zwieszenia widać w kamerze i na motocyklu
   spring(p,'hx', p.hv*.66+p.lean*.14, 5.2, 1, dt);
   // kierunek jazdy wynika z obu kół: kąt przodu i rozstaw osi
@@ -1754,7 +1754,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.34';
+const VERSION='0.35';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -3135,7 +3135,7 @@ function render(){
   const roll=(shake?rnd(-shake,shake)*.04:0) + p.hr*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
   const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
   const headX=p.hx*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
-  const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
+  const yaw=p.look*cfg.sens + p.psi;                // patrzy tam, gdzie celuje motocykl (kierunek z obu kół), plus zerknięcie w zakręt
   const eyeY=1.22 - .17*p.tuck*cfg.sens + .1*Math.abs(p.hv)*cfg.sens;            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
