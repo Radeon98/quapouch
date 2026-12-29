@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.69</title>
+<title>SPLIT v0.70</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.69</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.70</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.69';
+const VERSION='0.70';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2932,31 +2932,28 @@ function paintPhone(){
   }
   c.restore();
 }
-const PHONE_MAXW=.175;                                    // najwyżej tyle szerokości ekranu
 function drawPhone(){
   phoneOn=false;
   if (!bike.parts || !bike.M || (state==='crash' && player.fall && player.fall.t>.25)) return;
   const M=bike.M, pr=q=>{ const w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
     return w>0 ? [((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, (.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H] : null; };
-  if (H>W){ phoneOn=false; return; }                                  // telefon w pionie: bez nawigacji na baku, wynik zostaje u góry
-  const C=[.118,.905,-.43], hw=.09, hh=.046, UP=[0,.5,-.87];          // na baku, obok breloka (po prawej), ekranem do kierowcy
+  if (H>W || !bike.gaugeC){ phoneOn=false; return; }                  // telefon w pionie: bez nawigacji w kokpicie, wynik zostaje u góry
+  const G=bike.gaugeC, C=[G[0]-.003, G[1]-.09, G[2]+.068], hw=.068, hh=.034, UP=[0,.8,-.6];   // na sztywno pod zegarami, w tej samej płaszczyźnie
   const at_=(u,v)=>pr([C[0]+u*hw, C[1]+v*hh*UP[1], C[2]+v*hh*UP[2]]);
   const tl=at_(-1,1), tr=at_(1,1), bl=at_(-1,-1), br=at_(1,-1);
   if (!tl||!tr||!bl||!br) return;
-  const up=Math.max(0, Math.max(bl[1],br[1])-(H-10));               // kierowca schowany za szybą: telefon nie ucieka pod krawędź
-  for (const q of [tl,tr,bl,br]) q[1]-=up;
-  const fit=Math.min(1, PHONE_MAXW*W/Math.hypot(tr[0]-tl[0],tr[1]-tl[1]));   // kamera blisko (duża czułość, schylenie): nawigacja nie rośnie ponad limit
-  const px=(bl[0]+br[0])/2, py=(bl[1]+br[1])/2;
-  for (const q of [tl,tr,bl,br]){ q[0]=px+(q[0]-px)*fit; q[1]=py+(q[1]-py)*fit; }
-  // czytelny tylko, gdy cały jest na ekranie, dość duży i nie pod przyciskami dotykowymi; inaczej wynik zostaje u góry
-  phoneOn=Math.hypot(tr[0]-tl[0],tr[1]-tl[1])>125 && Math.max(bl[1],br[1])<H+4;
+  // czytelny tylko, gdy cały jest na ekranie i dość duży; inaczej wynik zostaje u góry
+  phoneOn=Math.hypot(tr[0]-tl[0],tr[1]-tl[1])>115 && Math.max(bl[1],br[1])<H+4;
   if (time-phoneT>.1 || Math.abs(player.s-phoneS)>25){ paintPhone(); phoneT=time; phoneS=player.s; }
   g.save();
   g.transform((tr[0]-tl[0])/360,(tr[1]-tl[1])/360,(bl[0]-tl[0])/180,(bl[1]-tl[1])/180,tl[0],tl[1]);
-  g.fillStyle='rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(-9,-5,378,198,28); g.fill();          // podkładka tankbaga
+  dashFrame(360,180);
   g.drawImage(phone,0,0);
-  g.fillStyle='#0b0c10'; for (const [x,y] of [[-7,-7],[337,-7],[-7,157],[337,157]]) g.fillRect(x,y,30,30);   // łapki uchwytu
   g.restore();
+}
+function dashFrame(w,h){                      // obudowa wyświetlacza jak przy zegarach: czarny korpus i metalowa krawędź
+  const box=(o,col)=>{ g.fillStyle=col; g.beginPath(); g.roundRect(-o,-o,w+2*o,h+2*o,10+o); g.fill(); };
+  box(15,'#18191e'); box(11,'#8d93a3'); box(8,'#3a3d47'); box(5,'#0e0f13');
 }
 function paintMap(){
   const cv=$('mapCv'), r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2), W_=r.width, H_=r.height;
@@ -3904,19 +3901,15 @@ function screenPt(q){                                   // punkt modelu (kokpit)
   const M=bike.M, w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
   return w>0 ? [((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, (.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H] : null;
 }
-const TFT_DROP=.74;
 function drawTFT(){
   if (!cfg.dashType || !bike.gaugeC) return;
-  const hw=.098, hh=.059, UP=[0,.8,-.6], C=bike.gaugeC;
+  const hw=.098, hh=.059, UP=[0,.8,-.6], G=bike.gaugeC, C=[G[0], G[1]-.087*UP[1], G[2]-.087*UP[2]];   // na sztywno, niżej niż stare zegary
   const at_=(u,v)=>screenPt([C[0]+u*hw, C[1]+v*hh*UP[1], C[2]+v*hh*UP[2]]);
   const tl=at_(-1,1), tr=at_(1,1), bl=at_(-1,-1); if (!tl||!tr||!bl) return;
   const cw_=480, ch_=288;
   if (tft.width!==cw_ || tft.height!==ch_){ tft.width=cw_; tft.height=ch_; tftT=0; }
   if (time-tftT>.05 || time<tftT){ paintTFT(); tftT=time; }
-  const low=Math.max(bl[1], bl[1]+tr[1]-tl[1]), drop=clamp((H-6-low)/Math.max(1,bl[1]-tl[1]), 0, TFT_DROP);
-  const dx=(bl[0]-tl[0])*drop, dy=(bl[1]-tl[1])*drop;
-  const up=Math.max(0, low+dy-(H-6));
-  g.save(); g.transform((tr[0]-tl[0])/cw_,(tr[1]-tl[1])/cw_,(bl[0]-tl[0])/ch_,(bl[1]-tl[1])/ch_,tl[0]+dx,tl[1]+dy-up); g.drawImage(tft,0,0); g.restore();
+  g.save(); g.transform((tr[0]-tl[0])/cw_,(tr[1]-tl[1])/cw_,(bl[0]-tl[0])/ch_,(bl[1]-tl[1])/ch_,tl[0],tl[1]); dashFrame(cw_,ch_); g.drawImage(tft,0,0); g.restore();
 }
 const rear={x:0,y:0,w:0,h:0};
 function drawRear(cw,ch){                      // lusterko u góry ekranu, tylko w pościgu
