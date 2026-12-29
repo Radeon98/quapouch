@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.55</title>
+<title>SPLIT v0.56</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.55</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.56</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2029,7 +2029,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.55';
+const VERSION='0.56';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2492,7 +2492,7 @@ function frontWheel(whiteTex){
   return {kind:'wheel', vb, ib, n:I.length, base:whiteTex, orm:null, nm:null, mat:[0,.55,0,1]};
 }
 async function loadGloves(){                     // rękawice „Black Gloves” (volvor, CC BY 4.0), palce zgięte na manetkach
-  const dir='../models/gloves/', info=await fetch(dir+'gloves.json?7').then(r=>r.json()), bin=await fetch(dir+'gloves.bin?7').then(r=>r.arrayBuffer());
+  const dir='../models/gloves/', info=await fetch(dir+'gloves.json?8').then(r=>r.json()), bin=await fetch(dir+'gloves.bin?8').then(r=>r.arrayBuffer());
   const im=n=>new Promise((ok,fail)=>{ const i=new Image(); i.onload=()=>ok(texture(i,true)); i.onerror=fail; i.src=dir+n; });
   const [base,orm,nm]=await Promise.all(['base.jpg','orm.jpg','nm.jpg'].map(im));
   const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(bin,0,info.vn*28),gl.STATIC_DRAW);
