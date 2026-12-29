@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.68</title>
+<title>SPLIT v0.69</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.68</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.69</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.68';
+const VERSION='0.69';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -3544,8 +3544,9 @@ void main(){
   }
   float across = max(1. - abs(vUv.x), 0.);
   float z = mod(uScroll - vP.z, 289.);
-  float ripple = .62 + .38*sin(z*5.3 + sin(z*1.7)*3. + vP.x*9.);   // woda łamie odbicie
-  float k = across*across*smoothstep(0.,.07,vUv.y)*pow(max(1.-vUv.y,0.),1.6)*ripple;
+  float ripple = .78 + .22*sin(z*2.1 + sin(z*.9)*3. + vP.x*3.);      // woda lekko faluje odbicie
+  float soft = across*across*(3. - 2.*across);                        // brzegi rozpływają się, bez ostrej kreski
+  float k = soft*across*smoothstep(0.,.35,vUv.y)*(1. - smoothstep(.3,1.,vUv.y))*ripple;
   gl_FragColor = vec4(vCol.rgb*vCol.a*k, 1.);
 }`);
 const WA={p:gl.getAttribLocation(wetProg,'aPos'), c:gl.getAttribLocation(wetProg,'aCol'), t:gl.getAttribLocation(wetProg,'aUv')};
@@ -3564,15 +3565,15 @@ function drawWet(proj,vm){
   for (const c of vis){                    // odbicia: od auta w stronę patrzącego
     const rear=c.s-p.s-c.m.len/2;
     if (rear<-2) continue;
-    const len=Math.min(4+rear*.4, 20)*(c.braking?1.25:1);
+    const len=Math.min(3+rear*.25, 11)*(c.braking?1.25:1);
     const streak=(x,width,col,a)=>{
       const d0=rear-.05, dm=rear-len*.5, d1=rear-len;
       quad4([pt(d0,x-width,.025),pt(d0,x+width,.025),pt(dm,x+width*1.3,.025),pt(dm,x-width*1.3,.025)], [[-1,0],[1,0],[1,.5],[-1,.5]], col, a);
       quad4([pt(dm,x-width*1.3,.025),pt(dm,x+width*1.3,.025),pt(d1,x+width*1.6,.025),pt(d1,x-width*1.6,.025)], [[-1,.5],[1,.5],[1,1],[-1,1]], col, a);
     };
     for (const side of [-1,1]){
-      streak(c.x+side*(c.m.w/2-.22), .2, c.braking?[1,.07,.04]:[.85,.03,.03], c.braking?1.1:.6);
-      if (c.blink===side && (time*2.8|0)%2===0) streak(c.x+side*(c.m.w/2-.08), .24, [1,.55,.05], .6);
+      streak(c.x+side*(c.m.w/2-.22), .48, c.braking?[1,.07,.04]:[.85,.03,.03], c.braking?.85:.45);
+      if (c.blink===side && (time*2.8|0)%2===0) streak(c.x+side*(c.m.w/2-.08), .5, [1,.55,.05], .45);
     }
   }
   const streaks=n;
@@ -3588,12 +3589,12 @@ function drawWet(proj,vm){
     quad4([pt(d1,x1-width,.027),pt(d1,x1+width,.027),pt(dm,xm+width*.8,.027),pt(dm,xm-width*.8,.027)], [[-1,0],[1,0],[1,.5],[-1,.5]], col, a);
     quad4([pt(dm,xm-width*.8,.027),pt(dm,xm+width*.8,.027),pt(d0,x0+width*.5,.027),pt(d0,x0-width*.5,.027)], [[-1,.5],[1,.5],[1,1],[-1,1]], col, a);
   };
-  const glint=(s,x,col,a,w)=>{ const ds=s-p.s; if (ds<9 || ds>240) return; const fade=Math.min(1,(ds-9)/25)*(1-smooth((ds-160)/80)); mirrorStreak(ds, x-p.x, .08, .72, w, col, a*fade); };
+  const glint=(s,x,col,a,w)=>{ const ds=s-p.s; if (ds<9 || ds>240) return; const fade=Math.min(1,(ds-9)/25)*(1-smooth((ds-160)/80)); mirrorStreak(ds, x-p.x, .12, .52, w, col, a*fade); };
   if (!tunnelAt(p.s)){
-    for (let s=Math.ceil(p.s/LAMP_STEP)*LAMP_STEP; s<p.s+240; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)){ glint(s, halfAt(s)+1.3, COLD, 1.25, .75); glint(s+28, -(halfAt(s+28)+1.3), COLD, 1.05, .75); }
+    for (let s=Math.ceil(p.s/LAMP_STEP)*LAMP_STEP; s<p.s+240; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)){ glint(s, halfAt(s)+1.3, COLD, .62, 2.1); glint(s+28, -(halfAt(s+28)+1.3), COLD, .52, 2.1); }
     for (let s=Math.ceil(p.s/19)*19; s<p.s+200; s+=19) if (cityZone(s) || shibAt(s)){
       const h=hash(s*.21), side=hash(s*.47)<.5?-1:1, col=h<.3?[1,.2,.5]:h<.55?[.15,.7,1]:h<.8?[1,.66,.3]:[.55,.35,1];
-      glint(s, side*(halfAt(s)+4+hash(s*.9)*5), col, shibAt(s)?1.25:.95, 1.0);
+      glint(s, side*(halfAt(s)+4+hash(s*.9)*5), col, shibAt(s)?.62:.46, 2.4);
     }
   }
   const all=n;
@@ -3912,8 +3913,10 @@ function drawTFT(){
   const cw_=480, ch_=288;
   if (tft.width!==cw_ || tft.height!==ch_){ tft.width=cw_; tft.height=ch_; tftT=0; }
   if (time-tftT>.05 || time<tftT){ paintTFT(); tftT=time; }
-  const dx=(bl[0]-tl[0])*TFT_DROP, dy=(bl[1]-tl[1])*TFT_DROP;
-  g.save(); g.transform((tr[0]-tl[0])/cw_,(tr[1]-tl[1])/cw_,(bl[0]-tl[0])/ch_,(bl[1]-tl[1])/ch_,tl[0]+dx,tl[1]+dy); g.drawImage(tft,0,0); g.restore();
+  const low=Math.max(bl[1], bl[1]+tr[1]-tl[1]), drop=clamp((H-6-low)/Math.max(1,bl[1]-tl[1]), 0, TFT_DROP);
+  const dx=(bl[0]-tl[0])*drop, dy=(bl[1]-tl[1])*drop;
+  const up=Math.max(0, low+dy-(H-6));
+  g.save(); g.transform((tr[0]-tl[0])/cw_,(tr[1]-tl[1])/cw_,(bl[0]-tl[0])/ch_,(bl[1]-tl[1])/ch_,tl[0]+dx,tl[1]+dy-up); g.drawImage(tft,0,0); g.restore();
 }
 const rear={x:0,y:0,w:0,h:0};
 function drawRear(cw,ch){                      // lusterko u góry ekranu, tylko w pościgu
