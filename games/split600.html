@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.11</title>
+<title>SPLIT v0.12</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.11</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.12</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -553,7 +553,10 @@ function buildTunnel(m,ps,px,box,text){
       const h=halfAt(a), C=[.36,.36,.38];
       const face=(x0,x1,y0,y1,col,em)=>m.quad(P(ds,x0,y0),P(ds,x1,y0),P(ds,x1,y1),P(ds,x0,y1),col,em);
       face(-(h+19),-(h+3),-.1,9.6,C,.22); face(h+3,h+13,-.1,9.6,C,.22); face(-(h+3),h+3,6.2,9.6,C,.22);
-      m.quad(P(ds+.4,-(h+34),-.1),P(ds+.4,h+30,-.1),P(ds+.4,h+13,14),P(ds+.4,-(h+17),14),[.09,.07,.06],.25);
+      const hill=(q)=>m.quad(...q.map(([x,y])=>P(ds+.4,x,y)),[.09,.07,.06],.25);      // wzgórze z otworem na wjazd
+      hill([[-(h+34),-.1],[-(h+3),-.1],[-(h+3),14],[-(h+17),14]]);
+      hill([[h+3,-.1],[h+30,-.1],[h+13,14],[h+3,14]]);
+      hill([[-(h+3),6.2],[h+3,6.2],[h+3,14],[-(h+3),14]]);
       for (let x=-(h+3); x<h+2.4; x+=1.6) face(x,x+.8,6.2,6.55,[1,.75,.05],.8);
       text(ds-.2,0,8.1,'LONE STAR TUNNEL',.14,[.95,.96,.9],.9);
     }
@@ -1257,7 +1260,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.11';
+const VERSION='0.12';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
