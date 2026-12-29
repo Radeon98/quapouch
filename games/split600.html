@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.10</title>
+<title>SPLIT v0.11</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.10</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.11</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -74,6 +74,7 @@ button:disabled{opacity:.6;cursor:wait}
   <label>Wibracje<input type="range" name="vibe" min="0" max="1" step="1"><span></span></label>
   <button id="tilt" type="button" style="margin-bottom:8px">Sterowanie przechyłem telefonu: WYŁ.</button>
   <label>Deszcz na szybce<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
+  <label>Waga motocykla<input type="range" name="weight" min="0.5" max="1.6" step="0.1"><span></span></label>
   <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
@@ -903,7 +904,7 @@ function cone(m,x,y,z){
 const env = {top:[.02,.03,.075], hor:[.115,.1,.135], fog:[.085,.075,.098], amb:[.27,.27,.34], sun:[.17,.2,.29], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, slip:1, vibe:1, rain:.5, fov:62};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, slip:1, vibe:1, rain:.5, weight:1, fov:62};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -1121,15 +1122,19 @@ function update(dt){
   p.v=clamp(p.v+a*dt, 0, 82);
   p.accel=lerp(p.accel,(p.v-before)/dt, ease(9,dt));
   // zawieszenie: nurkowanie przodu i przysiad tyłu, mocniej przy małej prędkości
-  spring(p,'susp', clamp(p.accel*lerp(.0058,.0028,hs),-.06,.04), 12, .42, dt);
+  spring(p,'susp', clamp(p.accel*lerp(.0058,.0028,hs),-.06,.04) - Math.abs(p.lean)*.022*clamp(p.v/25,0,1), 12, .42, dt);
   spring(p,'pitch', clamp(p.accel*.0024,-.026,.016), 8, .8, dt);            // głowa kierowcy
-  // skręt: przy dużej prędkości żyroskopy tłumią szarpnięcia
+  // skręt: kierownik najpierw napiera na kierownicę, potem masa się przewala; im szybciej, tym ciężej (żyroskopy)
   const input=clamp((keys.right?1:0)-(keys.left?1:0) + gpad.steer + tilt.steer, -1, 1);
-  p.steer+=(input-p.steer)*ease(lerp(16,5.5,hs),dt);
-  const quick=keys.space?1.45:1;
-  const target=p.steer*(keys.space?.8:lerp(.6,.66,hs))*clamp(p.v/11,.3,1);
-  spring(p,'lean', target, lerp(10.5,4.6,hs)*quick, lerp(.82,1.02,hs), dt);
-  p.bar=lerp(p.bar, -(target-p.lean)*lerp(.18,.62,hs) + p.lean*.07 + p.steer*.34*(1-clamp(p.v/17,0,1)), ease(12,dt));
+  p.steer+=(input-p.steer)*ease(lerp(12,6.5,hs),dt);
+  const quick=keys.space?1.45:1, weight=cfg.weight, heavy=smooth((p.v-10)/55);
+  const target=p.steer*(keys.space?.8:lerp(.6,.66,hs))*clamp(p.v/11,.3,1)*(1-.22*brk);   // hamulec prostuje motocykl
+  const err=target-p.lean;
+  const maxRate=lerp(2.5,1.3,heavy)*quick/weight, maxAcc=lerp(13,6,heavy)*quick/(weight*weight);
+  const rate=Math.sign(err)*Math.min(maxRate, Math.abs(err)*6.5, Math.sqrt(1.5*maxAcc*Math.abs(err)));   // wyhamowanie przechyłu przed celem
+  const roll_a=clamp((rate-p.leanVel)*14, -maxAcc, maxAcc);
+  p.leanVel+=roll_a*dt; p.lean+=p.leanVel*dt;
+  p.bar=lerp(p.bar, -err*lerp(.18,.55,hs) - roll_a*.022*clamp(p.v/15,0,1) + p.lean*.07 + p.steer*.34*(1-clamp(p.v/17,0,1)), ease(12,dt));
   const k=curv(p.s);
   p.vis=p.lean + Math.atan(p.v*p.v*k/9.81)*.6;   // przechył = skręt kierowcy + łuk drogi
   spring(p,'head', p.vis, 7.5, .74, dt);         // głowa dogania motocykl
@@ -1150,7 +1155,8 @@ function update(dt){
   p.buffet=lerp(p.buffet,air,ease(10,dt));
   const wander=hs*(Math.sin(time*2.3)*Math.sin(time*3.7+1))*.22;
   const vxT=Math.sin(p.lean)*(5+p.v*.078)*clamp(p.v/9,0,1) - k*p.v*p.v*.22;
-  p.vx=lerp(p.vx, vxT, ease(lerp(28,7,hs),dt));
+  const counter=-p.leanVel*1.2*clamp((p.v-6)/15,0,1);      // przeciwskręt: na moment ucieka w przeciwną stronę
+  p.vx=lerp(p.vx, vxT+counter, ease(lerp(20,6,hs)/weight,dt));
   const lay=Math.abs(p.lean);
   const spin = cfg.slip && gas>.8 && p.gear<=2 && lay>.24 && p.v>5 && p.v<38;          // pełny gaz w złożeniu
   const skid = cfg.slip && (hard||brk>.8) && lay>.2 && p.v>14;                          // ostre hamowanie w złożeniu
@@ -1251,7 +1257,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.10';
+const VERSION='0.11';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
