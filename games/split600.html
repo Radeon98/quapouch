@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.67</title>
+<title>SPLIT v0.68</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.67</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.68</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.67';
+const VERSION='0.68';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2820,9 +2820,12 @@ function chainStep(dt){
   const sp=Math.hypot(chain.p[2][0]-chain.q[2][0], chain.p[2][1]-chain.q[2][1], chain.p[2][2]-chain.q[2][2])/h;
   if (state==='play' && sp>.13 && chain.ring<0 && p.v<30){ chain.ring=rnd(.09,.22); sound.jingle(clamp(sp*.14,0,.07)*(1-p.v/30)); }
 }
-function drawKey(dt){
+function drawKey(dt){                        // ozdoba: błąd w niej nie może zatrzymać gry
+  g.save(); try{ paintKey(dt); }catch(e){ console.error('brelok',e); } finally{ g.restore(); }
+}
+function paintKey(dt){
   if (!bike.parts || !bike.M || (state==='crash' && player.fall && player.fall.t>.25)) return;
-  if (!paused) chainStep(Math.min(dt,.05));
+  if (!paused && (dt>0 || !chain.p)) chainStep(clamp(dt,.001,.05));      // zerowy krok dawał NaN i błąd rysowania
   if (!chain.p) return;
   const M=bike.M, pr=q=>{ const w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
     return {x:((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, y:(.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H, s:bike.P5*H/2/w, w}; };
@@ -4057,7 +4060,7 @@ function ride(){                                        // garaż -> ekran łado
   L.classList.remove('out'); L.hidden=false; bar.style.transition='none'; bar.style.width='0';
   closeGarage(); reset(); player.v=0; state='load';
   requestAnimationFrame(()=>{ bar.style.transition='width .9s cubic-bezier(.4,.1,.3,1)'; bar.style.width='100%'; });
-  setTimeout(()=>{ start(); render(); L.classList.add('out'); setTimeout(()=>{ L.hidden=true; },420); },950);
+  setTimeout(()=>{ try{ start(); render(); } finally { L.classList.add('out'); setTimeout(()=>{ L.hidden=true; },420); } },950);   // ekran ładowania znika zawsze
 }
 function showMenu(){ state='menu'; $('end').hidden=true; $('start').hidden=false; stopReplay(); reset(); $('bestHw').textContent=Math.floor(best).toLocaleString('pl-PL'); }
 function start(){
