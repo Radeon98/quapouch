@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.63</title>
+<title>SPLIT v0.64</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.63</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.64</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -1152,6 +1152,8 @@ function shibScreen(k,s){
   return {s, x:side*(halfAt(s)+(side>0?4.6+w/2:17.6+w/2)), y:7.6+hash(k)*2.5, w, h};
 }
 const LEAN_MAX=.92;
+const jointGap = s => bridgeAt(s) ? 18 : 84;            // dylatacje: na moście gęściej
+function jointsIn(a,b){ const out=[]; for (const g of [18,84]) for (let s=Math.floor(a/g)*g+g; s<=b; s+=g) if (jointGap(s)===g) out.push(s); return out; }
 function buildRoad(ps,px){
   const m=roadMesh; m.n=0; const signs=[];
   const P=(ds,x,y=0)=>[at(CX,ds)+x-px, at(CY,ds)+y, -ds];
@@ -1172,6 +1174,20 @@ function buildRoad(ps,px){
     }
     s+=step;
   }
+  for (const s of jointsIn(ps-20, ps+190)){               // stalowe łączenie w poprzek jezdni
+    const ds=s-ps, h=halfAt(s);
+    strip(ds-.17,ds+.17,-h,-h,h,h,.006,[.028,.028,.032]);
+    for (const off of [-.2,.17]) strip(ds+off,ds+off+.035,-h,-h,h,h,.009,[.3,.31,.34]);
+  }
+  for (let k=Math.floor((ps-60)/97); k*97<ps+210; k++){     // ślady hamowania: dwie ciemne smugi, czasem skręcające
+    if (hash(k*3.1)<.45 || tunnelAt(k*97,20)) continue;
+    const s0=k*97+hash(k*1.7)*40, len=9+hash(k*5.3)*26, n=sections[secAt(s0)].n, x0=((hash(k*2.9)*n|0)-(n-1)/2)*LANE+(hash(k*7.7)-.5), drift=(hash(k*4.1)-.5)*2.6, two=hash(k*9.1)<.6;
+    for (let j=0;j<6;j++){
+      const d0=s0-ps+len*j/6, d1=s0-ps+len*(j+1)/6, a=x0+drift*(j/6)**2, b=x0+drift*((j+1)/6)**2, sh=.05-.022*Math.sin((j+.5)/6*Math.PI);
+      for (const off of two?[-.75,.75]:[0]) strip(d0,d1,a+off-.11,b+off-.11,a+off+.11,b+off+.11,.004,[sh,sh,sh*1.1]);
+    }
+  }
+  for (let s=Math.ceil((ps-6)/12)*12; s<ps+130; s+=12) for (const side of [-1,1]) box(s-ps, side*(halfAt(s)-.52), .022, .11,.03,.14, side<0?[1,.66,.1]:[.9,.93,1], 1);   // kocie oczka
   // słupki barierek z odblaskami
   for (let s=Math.ceil((ps-20)/8)*8; s<ps+170; s+=8) for (const side of [-1,1]){
     const ds=s-ps, x=side*(halfAt(s)+2.52);
@@ -2060,7 +2076,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.63';
+const VERSION='0.64';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2453,7 +2469,7 @@ void main(){
     vec3 Ld = uLP[i] - vPos; float ld = length(Ld); Ld /= ld;
     float lf = 1./(1. + ld*ld*.022);
     float nh = max(dot(N,normalize(Ld+V)),0.);
-    c += uLC[i]*lf*(sqrt(alb)*max(dot(N,Ld),0.)*.55 + (pow(nh,60.)*.55 + pow(nh,9.)*.16)*(1.-rough*.6));   // ostry błysk i szeroka poświata
+    c += uLC[i]*lf*(sqrt(alb)*max(dot(N,Ld),0.)*.55 + (pow(nh,60.)*.95 + pow(nh,9.)*.24)*(1.-rough*.55));   // ostry błysk i szeroka poświata
   }
   if (mode == 4) { gl_FragColor = vec4((c*.5 + tx.rgb*.8)*tx.a, tx.a); return; }   // Q na baku lekko świeci
   c = mix(c, uVinQ*1.25, max(smoothstep(.55, .95, glow), glow*.3));
@@ -2691,9 +2707,11 @@ function bikeLight(){
   const each=(step,off,fn)=>{ for (let s=Math.ceil((p.s-20-off)/step)*step+off; s<p.s+22; s+=step) fn(s, s-p.s); };
   if (tunnelAt(p.s)) take(1, -p.x*.4, 3.6, [1,.68,.3], 1.3);
   else {
-    each(LAMP_STEP,0,(s,ds)=>{ if (lampZone(s)) take(ds, halfAt(s)+1.3-p.x, 6, COLD, 2.3); });
-    each(LAMP_STEP,28,(s,ds)=>{ if (lampZone(s-28)) take(ds, -(halfAt(s)+1.3)-p.x, 6, COLD, 2.3); });
+    each(LAMP_STEP,0,(s,ds)=>{ if (lampZone(s)) take(ds, halfAt(s)+1.3-p.x, 6, COLD, 3.5); });
+    each(LAMP_STEP,28,(s,ds)=>{ if (lampZone(s-28)) take(ds, -(halfAt(s)+1.3)-p.x, 6, COLD, 3.5); });
     each(36,0,(s,ds)=>{ if (shibAt(s)) take(ds, halfAt(s)+.6-p.x, 7, [.8,.7,1], 1.6); });
+    for (const o of oncoming){ const ds=o.s-p.s; if (ds>-8 && ds<30) take(ds*.6, -(halfAt(o.s)+6.5+o.lane*3.75)-p.x, 1.1, [.95,.86,.68], 1.1); }   // reflektory z naprzeciwka
+    if (cityZone(p.s)) each(23,9,(s,ds)=>{ const h=hash(s*.13), col=h<.35?[1,.25,.55]:h<.65?[.2,.75,1]:[1,.72,.35]; take(ds, (hash(s*.7)<.5?-1:1)*(halfAt(s)+3)-p.x, 3, col, 1.4); });   // neony i witryny
     const st=stationAt(p.s); take((st-p.s)*.6, halfAt(st)+5-p.x, 4, [.85,.92,1], 1.6);
   }
   for (const c of cars) if (c.type==='police'){ const red=(time*4|0)%2; take((c.s-p.s)*.35, c.x-p.x, 2, red?[1,.05,.04]:[.1,.28,1], 1.7); }
@@ -3468,7 +3486,7 @@ void main(){
 }`);
 const WA={p:gl.getAttribLocation(wetProg,'aPos'), c:gl.getAttribLocation(wetProg,'aCol'), t:gl.getAttribLocation(wetProg,'aUv')};
 const WU={}; for (const n of ['uProj','uView','uShadow','uScroll']) WU[n]=gl.getUniformLocation(wetProg,n);
-const wetBuf=gl.createBuffer(), wetData=new Float32Array(9*6*240);
+const wetBuf=gl.createBuffer(), wetData=new Float32Array(9*6*460);
 function drawWet(proj,vm){
   const p=player; let n=0;
   const quad4=(P,uv,col,a)=>{ for (const i of [0,1,2,0,2,3]) wetData.set([P[i][0],P[i][1],P[i][2],col[0],col[1],col[2],a,uv[i][0],uv[i][1]], n++*9); };
@@ -3500,6 +3518,21 @@ function drawWet(proj,vm){
   for (let s=Math.ceil((p.s-20)/36)*36; s<p.s+220; s+=36) if (shibAt(s)) pool(s-p.s, halfAt(s)-.5, 9, 18, [1,.72,.42], .3);
   for (let s=Math.floor((p.s-10)/14)*14; s<p.s+200; s+=14) if (tunnelAt(s) && s>=p.s-20) pool(s-p.s, 0, halfAt(s), 7, [1,.62,.25], .2);
   if (!TEST) for (let s=Math.ceil((p.s-60-STATION0)/STATION_GAP)*STATION_GAP+STATION0; s<p.s+260; s+=STATION_GAP) pool(s-p.s, halfAt(s)+8, 13, 24, [.82,.9,1], .34);
+  const pools=n;
+  const mirrorStreak=(ds,x,f0,f1,width,col,a)=>{          // odbicie wysokiego światła: smuga na linii latarnia → oko
+    const d0=ds*f0, d1=ds*f1, x0=x*f0, x1=x*f1, dm=(d0+d1)/2, xm=(x0+x1)/2;
+    quad4([pt(d1,x1-width,.027),pt(d1,x1+width,.027),pt(dm,xm+width*.8,.027),pt(dm,xm-width*.8,.027)], [[-1,0],[1,0],[1,.5],[-1,.5]], col, a);
+    quad4([pt(dm,xm-width*.8,.027),pt(dm,xm+width*.8,.027),pt(d0,x0+width*.5,.027),pt(d0,x0-width*.5,.027)], [[-1,.5],[1,.5],[1,1],[-1,1]], col, a);
+  };
+  const glint=(s,x,col,a,w)=>{ const ds=s-p.s; if (ds<9 || ds>240) return; const fade=Math.min(1,(ds-9)/25)*(1-smooth((ds-160)/80)); mirrorStreak(ds, x-p.x, .08, .72, w, col, a*fade); };
+  if (!tunnelAt(p.s)){
+    for (let s=Math.ceil(p.s/LAMP_STEP)*LAMP_STEP; s<p.s+240; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)){ glint(s, halfAt(s)+1.3, COLD, 1.25, .75); glint(s+28, -(halfAt(s+28)+1.3), COLD, 1.05, .75); }
+    for (let s=Math.ceil(p.s/19)*19; s<p.s+200; s+=19) if (cityZone(s) || shibAt(s)){
+      const h=hash(s*.21), side=hash(s*.47)<.5?-1:1, col=h<.3?[1,.2,.5]:h<.55?[.15,.7,1]:h<.8?[1,.66,.3]:[.55,.35,1];
+      glint(s, side*(halfAt(s)+4+hash(s*.9)*5), col, shibAt(s)?1.25:.95, 1.0);
+    }
+  }
+  const all=n;
   if (!n) return;
   gl.useProgram(wetProg);
   for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
@@ -3509,7 +3542,8 @@ function drawWet(proj,vm){
   gl.enable(gl.BLEND); gl.depthMask(false);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(WU.uShadow,1); gl.drawArrays(gl.TRIANGLES,0,shadows);
   gl.blendFunc(gl.ONE,gl.ONE); gl.uniform1f(WU.uShadow,0); gl.drawArrays(gl.TRIANGLES,shadows,streaks-shadows);
-  gl.uniform1f(WU.uShadow,2); gl.drawArrays(gl.TRIANGLES,streaks,n-streaks);
+  gl.uniform1f(WU.uShadow,2); gl.drawArrays(gl.TRIANGLES,streaks,pools-streaks);
+  gl.uniform1f(WU.uShadow,0); gl.drawArrays(gl.TRIANGLES,pools,all-pools);
   for (const a of [WA.p,WA.c,WA.t]) gl.disableVertexAttribArray(a);
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
@@ -3534,6 +3568,10 @@ function drawGlows(proj,vm,mirror,vh){
   for (let s=Math.ceil((p.s-(rp?40:5))/LAMP_STEP)*LAMP_STEP; s<p.s+FAR-30; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)){
     const ds=s-p.s; add(at(CX,ds)+halfAt(s)+1.3-p.x, at(CY,ds)+7.75, -ds, COLD, 3.2);
     add(at(CX,ds+28)-(halfAt(s+28)+1.3)-p.x, at(CY,ds+28)+7.75, -ds-28, COLD, 3.4);
+  }
+  for (let s=Math.ceil((p.s+4)/12)*12; s<p.s+110; s+=12){      // kocie oczka błyskają w reflektorze
+    const ds=s-p.s, k=(1-ds/110)*(cfg.high?1:ds<45?1:.25);
+    for (const side of [-1,1]) add(at(CX,ds)+side*(halfAt(s)-.52)-p.x, at(CY,ds)+.06, -ds, side<0?[k,.6*k,.08*k]:[.75*k,.8*k,.9*k], .22);
   }
   for (const b of beacons) add(b[0],b[1],b[2],b[3],b[4]);
   for (const c of cars) if (c.type==='police'){
