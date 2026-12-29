@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.65</title>
+<title>SPLIT v0.66</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.65</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.66</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -1379,7 +1379,7 @@ let best=0; try{ best=+localStorage.getItem('split600.best')||0; }catch(e){}
 const keys={gas:false,brake:false,left:false,right:false,space:false};
 
 function reset(){
-  player={beam:cfg.high,s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,hv:0,seg:newSeg(),com:0,eps:0,push:0,psi:0,delta:0,phase:0,trace:[],hr:0,hrVel:0,hx:0,hxVel:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100,wh:0,whv:0,sp:0,spv:0,air:0,airT:0};
+  player={beam:cfg.high,s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,hv:0,seg:newSeg(),com:0,eps:0,push:0,psi:0,delta:0,phase:0,trace:[],hr:0,hrVel:0,hx:0,hxVel:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,kick:0,kickVel:0,rearHit:0,blip:0,pass:null,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100,wh:0,whv:0,sp:0,spv:0,air:0,airT:0};
   chase=null;
   resetRoad(); extend(FAR+600);
   cars=[]; copT=rnd(35,60);
@@ -1510,11 +1510,16 @@ function traffic(dt){
 let lastBuzz=0;
 function buzz(ms){ lastBuzz=time; if (cfg.vibe && navigator.vibrate) try{ navigator.vibrate(ms); }catch(e){} }
 const gpad={gas:0,brake:0,steer:0,prev:[]}, tilt={on:false,steer:0};
+function onShift(up){                                   // szarpnięcie i stuk skrzyni; przy redukcji przygazówka
+  const p=player; sound.clunk(up);
+  if (up){ p.gzVel-=1.5; p.suspVel-=.09; p.bumpVel-=.06; if (p.rpm>12500) sound.pop(1, .3*cfg.pops); }
+  else { p.blip=.2; p.gzVel+=1.1; p.suspVel+=.07; }
+}
 function shiftGear(d){
   const p=player; if (!cfg.manual || state!=='play') return;
   const g=clamp(p.gear+d,1,6); if (g===p.gear) return;
   if (d<0 && p.v*3.6/GEARS[g]*RED_RPM>16400) return;            // za szybko na niższy bieg
-  p.gear=g; p.shift=d>0?.11:.06;
+  p.gear=g; p.shift=d>0?.11:.06; onShift(d>0);
   if (d<0) sound.blipAt=sound.ctx?sound.ctx.currentTime:0;
 }
 const isTouch=()=>matchMedia('(pointer:coarse)').matches;
@@ -1815,17 +1820,31 @@ function spring(o,key,target,w,z,dt){      // sprężyna z tłumieniem, niezale�
 const ease = (rate,dt) => 1-Math.exp(-rate*dt);
 const ENGINE_BRAKE=[0,1.9,1.6,1.3,1.05,.88,.72];
 // przeciążenia, wiatr na kasku, łączenia nawierzchni i świsty mijanych rzeczy
+const blipRpm = p => p.blip>0 ? 2200*Math.sin(Math.PI*p.blip/.2) : 0;
+function jointHit(k){                                     // koło wpada na łączenie: stuk, ugięcie i drgnięcie kierownicy
+  const p=player; p.bumpVel-=.3*k; p.suspVel-=.2*k; p.kickVel+=rnd(-1,1)*1.6*k; sound.clack(.5*k);
+}
 function speedFeel(dt, prev){
   const p=player, crossed=(step,off=0)=>Math.floor((p.s-off)/step)!==Math.floor((prev-off)/step);
   spring(p,'gz', clamp(p.accel/10,-1.8,1), 9, .75, dt);              // 1: głowa w tył przy gazie, w przód przy hamowaniu
   spring(p,'punch', 0, 17, .3, dt);                                   // 3: uderzenie powietrza od mijanego auta
   spring(p,'bump', 0, 24, .32, dt);                                   // 4: łączenia
+  spring(p,'kick', 0, 34, .22, dt);
+  p.blip=Math.max(0,p.blip-dt); if (p.pass && (p.pass.t-=dt)<=0) p.pass=null;
+  const moved=p.s-prev;
+  if (p.v>4 && moved>0 && moved<8 && !p.air){
+    const fast=clamp(p.v/55,.35,1);
+    if (jointsIn(prev,p.s).length){ jointHit(fast*(bridgeAt(p.s)?1.15:1)); p.rearHit=WB/p.v; }     // najpierw przód, chwilę później tył
+    const n=lanesAt(p.s), onLine=Math.abs(((p.x+n*LANE/2)/LANE+.5)%1-.5)*LANE<.14 && Math.abs(p.x)<n*LANE/2-1;
+    if (onLine && crossed(12,8)){ p.bumpVel-=.07*fast; p.kickVel+=rnd(-.6,.6); sound.clack(.14*fast); }   // kocie oczka na linii pasa
+  }
+  if (p.rearHit>0 && (p.rearHit-=dt)<=0){ p.suspVel-=.1; p.bumpVel-=.1; sound.clack(.28*clamp(p.v/55,.35,1)); }
   p.wbT-=dt;
   if (p.wbT<0){ p.wbT=rnd(.05,.16); p.wtx=rnd(-1,1); p.wty=rnd(-1,1); }  // 2: nieregularne porywy
   p.wbx=lerp(p.wbx,p.wtx,ease(17,dt)); p.wby=lerp(p.wby,p.wty,ease(17,dt));
   if (p.v>10 && crossed(31) && hash(Math.floor(p.s/31)*3.3)>.45){
     const k=.35+hash(Math.floor(p.s/31)*7.7)*.65;
-    p.bumpVel-=.22*k*clamp(p.v/30,.4,1); p.suspVel-=.12*k; sound.thump(.12+.2*k*clamp(p.v/60,0,1));
+    p.bumpVel-=.14*k*clamp(p.v/30,.4,1); p.suspVel-=.08*k; sound.thump(.08+.13*k*clamp(p.v/60,0,1));
   }
   // 9: świst barierki i filarów
   if (p.v>22){
@@ -1948,8 +1967,8 @@ function update(dt){
   p.revving=!p.ign && gas>.05 && braking && p.v<2;   // przegazówka na postoju
   const rpmNow=()=>p.ign?1400 : p.revving?16500 : Math.max(p.v<8?lerp(1400,7000,gas):1400, p.v*3.6/GEARS[p.gear]*RED_RPM);
   const up=p.wh>.03||p.sp>.03;                                  // w powietrzu automat nie zmienia biegu
-  if (!cfg.manual && !up && rpmNow()>15900 && p.gear<6 && !p.revving){ p.gear++; p.shift=.11; }
-  else if (!cfg.manual && !up && p.gear>1 && p.v*3.6/GEARS[p.gear-1]*RED_RPM < (braking?13500:9500)){ p.gear--; p.shift=.05; p.suspVel-=.05*(1-hs); sound.blipAt=sound.ctx?sound.ctx.currentTime:0; }
+  if (!cfg.manual && !up && rpmNow()>15900 && p.gear<6 && !p.revving){ p.gear++; p.shift=.11; onShift(true); }
+  else if (!cfg.manual && !up && p.gear>1 && p.v*3.6/GEARS[p.gear-1]*RED_RPM < (braking?13500:9500)){ p.gear--; p.shift=.05; onShift(false); sound.blipAt=sound.ctx?sound.ctx.currentTime:0; }
   const want=Math.min(RED_RPM,rpmNow()), slow=p.v<8;           // bez obciążenia wał kręci się z bezwładnością
   p.rpm=lerp(p.rpm, want, ease(slow?(want>p.rpm?6:3.2):18, dt));
   if (p.rpm>16150) p.rpm=16150+260*Math.abs(Math.sin(time*47));  // odcięcie zapłonu
@@ -2070,8 +2089,11 @@ function update(dt){
         if (c.type==='police' && !c.chase){ stats.score+=500; popup('RADIOWÓZ WYPRZEDZONY',500,'#5ea8ff'); }
         if (other){ stats.split++; popup('LANE SPLIT',pts,'#ff2f43'); }
         else { stats.near++; popup(gap<.4?'O WŁOS!':'CLOSE CALL',pts,gap<.4?'#ffd23f':'#eef0f8'); }
-        sound.whoosh(dx<0?-1:1, close);
-        p.punchVel += (dx<0?1:-1)*(c.type==='truck'?1.5:c.type==='van'?1:.55)*close*clamp(p.v/45,.2,1.2);
+        const big=c.type==='truck'?1:c.type==='van'?.6:0, sd=dx<0?-1:1;
+        sound.whoosh(sd, close, big);
+        p.pass={side:sd, k:clamp(.35+close*.65+big*.3,0,1.2), t:.42};
+        p.kickVel-=sd*close*(.8+big*1.4)*clamp(p.v/45,.2,1); p.bumpVel-=.1*close*(1+big);
+        p.punchVel += (dx<0?1:-1)*(c.type==='truck'?1.5:c.type==='van'?1:.55)*close*clamp(p.v/45,.2,1.2)*1.6;
         if (gap<.4) buzz(35);
         if (gap<.45 && c.nerve>.6 && !c.hornT){ c.hornT=6; sound.horn(c, p); }
       }
@@ -2099,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.65';
+const VERSION='0.66';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2239,7 +2261,7 @@ const sound={
     this.echo.gain.setTargetAtTime(tunnelAt(p.s)?.75:0,t,.15);
     if (!this.layers) return;
     const running=on && t>=this.readyAt;
-    const rpm=clamp(p.rpm,1200,16600), load=p.gasAmt>.05 && !p.shift && !(p.brkAmt>.1) || p.revving;
+    const rpm=clamp(p.rpm + blipRpm(p),1200,16600), load=p.gasAmt>.05 && !p.shift && !(p.brkAmt>.1) || p.revving;
     const lim=smooth((rpm-15700)/450);
     // dwie sąsiednie pętle przenikają się zależnie od obrotów
     const w={}; BANDS.forEach(b=>w[b[0]]=0);
@@ -2284,7 +2306,7 @@ const sound={
     this.wasLoad=load; this.lastGear=p.gear; this.lastRpm=rpm;
   },
   pop(n,v){                                     // strzał: krótki huk z niskim „tąpnięciem”
-    const c=this.ctx;
+    const c=this.ctx; if (!c) return;
     for (let k=0;k<n;k++){ const t=c.currentTime+.035+k*rnd(.05,.09);
       const s=c.createBufferSource(), f=c.createBiquadFilter(), gn=c.createGain(); s.buffer=this.noise;
       f.type='lowpass'; f.frequency.setValueAtTime(2600,t); f.frequency.exponentialRampToValueAtTime(260,t+.07);
@@ -2378,7 +2400,13 @@ const sound={
     if (c.createStereoPanner){ const s=c.createStereoPanner(); s.pan.value=clamp((car.x-p.x)/5,-.9,.9); gn.connect(s); s.connect(this.master); } else gn.connect(this.master);
   },
   scrape(v){ if (v>5){ this.burst(Math.min(2.4,v/14),5200,500,.5,0,'bandpass'); this.burst(Math.min(2,v/18),900,120,.5,0,'lowpass'); } },
-  whoosh(side,close){ this.burst(.32,2200,300,.25+close*.6,side*.8,'bandpass'); },
+  whoosh(side,close,big=0){                        // świst z właściwej strony i tąpnięcie powietrza
+    this.burst(.34+big*.3,2600,280,.3+close*.7,side*.9,'bandpass');
+    this.burst(.26+big*.45,230,42,close*(.45+big*.6),side*.6,'lowpass');
+    this.burst(.12,5200,1800,close*.22,side,'highpass');
+  },
+  clack(v){ this.burst(.04,1500,600,Math.max(.01,v*.55),0,'bandpass'); this.burst(.11,190,55,Math.max(.01,v),0,'lowpass'); },
+  clunk(up){ this.burst(.03,2800,1300,up?.13:.1,0,'bandpass'); this.burst(.08,260,85,up?.3:.22,0,'lowpass'); },
   crash(){ this.burst(1.1,3000,60,1,0,'lowpass'); this.burst(.35,180,40,1,0,'lowpass'); },
   mute(){ this.muted=!this.muted; if (this.master) this.master.gain.value=this.muted?0:.7; }
 };
@@ -2693,7 +2721,7 @@ function drawDash(){       // żywe zegary malowane na tarczy modelu
   const c = bike.dash.getContext('2d'), p = player, k = p.rpm;
   if (!dashFace) dashFace=makeDashFace();
   c.setTransform(1,0,0,1,0,0); c.drawImage(dashFace,0,0); c.setTransform(.5,0,0,.5,0,0);
-  const a=tachAngle(k + Math.sin(time*67)*Math.sin(time*41)*260*(k/RED_RPM)**2*cfg.fx);   // drżąca wskazówka
+  const a=tachAngle(k + blipRpm(p) + Math.sin(time*67)*Math.sin(time*41)*260*(k/RED_RPM)**2*cfg.fx);   // drżąca wskazówka
   c.lineCap='round'; c.shadowColor='#ff5a1f'; c.shadowBlur=30; c.strokeStyle='#ff6a2a'; c.lineWidth=17;
   c.beginPath(); c.moveTo(309-Math.cos(a)*44,527+Math.sin(a)*-44); c.lineTo(309-Math.cos(a)*262,527+Math.sin(a)*262); c.stroke();
   c.strokeStyle='#fff1e6'; c.lineWidth=5; c.stroke(); c.shadowBlur=0;
@@ -3019,7 +3047,7 @@ function drawBike(aspect){
   gl.useProgram(bikeProg); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(BU.uProj,false,proj); gl.uniformMatrix4fv(BU.uView,false,vm);
   const buzzN=Math.sin(time*91)*Math.sin(time*57+1)*Math.pow(p.rpm/RED_RPM,3)*cfg.fx;      // 10: drżenie od obrotów
-  gl.uniform1f(BU.uSteer, -p.bar*.3 + FEEL.wob*.03 + buzzN*.0045 + FEEL.x*.008);
+  gl.uniform1f(BU.uSteer, -p.bar*.3 + p.kick*.09*cfg.fx + FEEL.wob*.03 + buzzN*.0045 + FEEL.x*.008);
   bikeLight();
   const windA=.016*Math.pow(clamp(p.v/82,0,1),3)*(1-cfg.damp) + p.buffet*.012, windT=time%600;
   gl.uniform3fv(BU.uEye,eye); gl.uniform3f(BU.uSun,.35,.85,.39); gl.uniform3fv(BU.uSunCol,env.sun); gl.uniform3fv(BU.uAmb,env.amb);
@@ -3305,6 +3333,14 @@ function drawRain(dt){                         // krople na wizjerze: pęd powie
   g.stroke();
 }
 function speedLines(){
+  const q=player.pass;
+  if (q && state==='play' && cfg.fx>0){                        // podmuch z boku mijanego auta: cień i smugi
+    const a=Math.sin(Math.PI*clamp(q.t/.42,0,1))*q.k*Math.min(1,cfg.fx), x0=q.side<0?0:W, gr=g.createLinearGradient(x0,0,x0-q.side*W*.26,0);
+    gr.addColorStop(0,`rgba(0,0,6,${.55*a})`); gr.addColorStop(1,'rgba(0,0,6,0)'); g.fillStyle=gr; g.fillRect(q.side<0?0:W*.74,0,W*.26,H);
+    g.lineWidth=2.5;
+    for (let i=0;i<14;i++){ const x=x0-q.side*W*rnd(0,.2), y=H*rnd(.12,.8), l=W*rnd(.06,.16)*a;
+      g.strokeStyle=`rgba(215,230,255,${rnd(.06,.2)*a})`; g.beginPath(); g.moveTo(x,y); g.lineTo(x-q.side*l,y+(y-H*.39)*l/(W*.45)*q.side*-q.side); g.stroke(); }
+  }
   const sf=clamp((player.v-30)/45,0,1)*cfg.blur;
   if (sf>0){                                   // smugi na skrajach ekranu
     g.lineWidth=2;
