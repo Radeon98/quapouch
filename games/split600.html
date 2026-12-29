@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.43</title>
+<title>SPLIT v0.44</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.43</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.44</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -263,7 +263,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uFog; uniform float uDensity, uCone, uBeam, uLaneOff, uCarbon, uMatte; uniform vec2 uScroll;
+uniform vec3 uFog; uniform float uDensity, uCone, uBeam, uLaneOff, uCarbon, uMatte, uStudio; uniform vec2 uScroll;
 varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar, vPaint; varying vec3 vM;
 float hash(vec2 p){ return fract(sin(dot(mod(p, 289.), vec2(12.9898,78.233)))*43758.5453); }
 float vnoise(vec2 p){
@@ -289,6 +289,15 @@ void main(){
     env += vec3(.32,.34,.48)*exp(-pow((R.y - .09)/.09, 2.));                 // łuna nad horyzontem
     env = mix(vec3(.012,.012,.018), env, smoothstep(-.18, .02, R.y));
     float fres = .09 + .91*pow(1. - NV, 4.);
+    if (uStudio > .5) {                                       // garaż: softboxy nad i z boku, ciepłe kontrświatło
+      vec3 Nw = normalize(vN), Vw = normalize(vec3(0., 1.5, 0.) - vPos); NV = max(dot(Nw, Vw), 0.); R = reflect(-Vw, Nw);
+      float key = max(dot(Nw, normalize(vec3(-.35,.85,.4))), 0.), rim = pow(1. - NV, 3.)*max(dot(Nw, normalize(vec3(.6,.3,-.75))), 0.);
+      col = vBase*(.3 + .75*key + .2*max(Nw.y, 0.) + .22*max(dot(Nw, normalize(vec3(.8,.1,.5))), 0.)) + vBase*rim*vec3(1.,.82,.7)*1.4;
+      float box = smoothstep(.55, .7, R.y)*(.55 + .45*smoothstep(.2, .0, abs(R.x)));                         // duży softbox u góry
+      float strip = smoothstep(.2, .05, abs(R.y - .18))*smoothstep(.5, .8, abs(R.x));                         // pionowe paski po bokach
+      env = vec3(.02,.025,.04) + vec3(.85,.9,1.)*box + vec3(.55,.65,.9)*strip*.8;
+      fres = .06 + .94*pow(1. - NV, 5.);
+    }
     if (uCarbon > .5 && vPaint > .5) {                        // splot włókna węglowego
       vec2 q = vec2(vM.x + vM.y, vM.z)*95.; float tw = step(.5, fract((floor(q.x) + floor(q.y))*.25));
       col *= .28 + .5*tw*fract(q.x) + .5*(1. - tw)*fract(q.y);
@@ -349,7 +358,7 @@ const GL_U = {proj:gl.getUniformLocation(glow,'uProj'), view:gl.getUniformLocati
 const glowBuf = gl.createBuffer(), glowData = new Float32Array(7*512);
 const A = {}, U = {}, S = {};
 for (const n of ['aPos','aCol','aNor','aEm']) A[n] = gl.getAttribLocation(scene, n);
-for (const n of ['uCarbon','uMatte','uBeam','uLaneOff','uCone','uRot','uFill','uCar','uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
+for (const n of ['uStudio','uCarbon','uMatte','uBeam','uLaneOff','uCone','uRot','uFill','uCar','uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
 for (const n of ['uTop','uHor','uFog','uSea','uHill','uAspect','uTan','uRoll','uHorizon','uPitch','uHeading','uMir','uTime','uStars','uMoon']) S[n] = gl.getUniformLocation(sky, n);
 const skyA = gl.getAttribLocation(sky, 'a');
 const skyBuf = gl.createBuffer();
@@ -408,6 +417,7 @@ class Mesh {
       this.tri([out+Math.sign(x)*.01,r,z],P(a,out+Math.sign(x)*.01,r*.55),P(b,out+Math.sign(x)*.01,r*.55),[.42,.44,.48]);
     }
   }
+  index(ix){ this.ib=gl.createBuffer(); this.ni=ix.length; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW); return this; }
   upload(usage=gl.STATIC_DRAW){ gl.bindBuffer(gl.ARRAY_BUFFER,this.buf); gl.bufferData(gl.ARRAY_BUFFER,this.d.subarray(0,this.n*STRIDE),usage); return this; }
   draw(){
     if (!this.n) return;
@@ -417,7 +427,8 @@ class Mesh {
     gl.vertexAttribPointer(A.aCol,4,gl.FLOAT,false,s,12);
     gl.vertexAttribPointer(A.aNor,3,gl.FLOAT,false,s,28);
     gl.vertexAttribPointer(A.aEm,1,gl.FLOAT,false,s,40);
-    gl.drawArrays(gl.TRIANGLES,0,this.n);
+    if (this.ib){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ib); gl.drawElements(gl.TRIANGLES,this.ni,gl.UNSIGNED_INT,0); }
+    else gl.drawArrays(gl.TRIANGLES,0,this.n);
   }
 }
 const WHITE=[1,1,1], GLASS=[.07,.1,.15], DARK=[.05,.05,.06], RED=[1,.06,.08], AMBER=[1,.62,.05];
@@ -1353,6 +1364,17 @@ function updateCrash(dt){ if (rp) replaySim(paused?0:dt); }
 let rp=null, replayMesh=null;
 const riderMesh=new Mesh(9000);
 function loadReplayBike(){
+  const UINT=!!gl.getExtension('OES_element_index_uint');
+  if (UINT) return fetch('../models/r6/garage.bin?1').then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(buf=>{
+    const h=new Uint32Array(buf,0,2), nv=h[0], ni=h[1], dv=new DataView(buf,8), m=new Mesh(nv);
+    for (let i=0;i<nv;i++){ const o=i*13, d=i*STRIDE;
+      for (let k=0;k<3;k++){ m.d[d+k]=dv.getInt16(o+k*2,true)/8000; m.d[d+3+k]=dv.getUint8(o+6+k)/255; m.d[d+7+k]=dv.getInt8(o+9+k)/127; }
+      m.d[d+6]=dv.getUint8(o+12)/255; }
+    m.n=nv; m.upload(); m.index(new Uint32Array(buf, 8+Math.ceil(nv*13/4)*4, ni)); replayMesh=m;
+  }).catch(e=>{ console.error(e); loadReplayLow(); });
+  loadReplayLow();
+}
+function loadReplayLow(){
   fetch('../models/r6/replay.bin?2').then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(buf=>{
     const n=buf.byteLength/13, dv=new DataView(buf), m=new Mesh(n);
     for (let i=0;i<n;i++){ const o=i*13, d=i*STRIDE;
@@ -1847,7 +1869,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.43';
+const VERSION='0.44';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -3270,7 +3292,9 @@ function closeGarage(){ $('garage').hidden=true; document.body.classList.remove(
 const podium=(()=>{ const m=new Mesh(2600), N=56, P=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r];
   for (let i=0;i<N;i++){ const a=i/N*6.2832, b=(i+1)/N*6.2832, n=[Math.cos((a+b)/2),0,Math.sin((a+b)/2)], up=[0,1,0];
     const q=(A,B,C,D,col,nor,em)=>{ for (const v of [A,B,C,A,C,D]) m.v(v,col,nor,em,0); };
-    q(P(a,0,.14),P(a,1.3,.14),P(b,1.3,.14),P(b,0,.14),[.09,.1,.13],up,0);
+    const RING=[[0,.025],[.45,.035],[.8,.06],[1.05,.085],[1.3,.1]];          // miękki cień pod motocyklem
+    for (let k=0;k<4;k++){ const [r0,c0]=RING[k], [r1,c1]=RING[k+1], A0=[c0,c0*1.1,c0*1.45], A1=[c1,c1*1.1,c1*1.45];
+      for (const [p,c] of [[P(a,r0,.14),A0],[P(a,r1,.14),A1],[P(b,r1,.14),A1],[P(a,r0,.14),A0],[P(b,r1,.14),A1],[P(b,r0,.14),A0]]) m.v(p,c,up,0,0); }
     q(P(a,1.3,.141),P(a,1.38,.141),P(b,1.38,.141),P(b,1.3,.141),[.55,.75,1],up,1);
     q(P(a,1.38,0),P(a,1.38,.14),P(b,1.38,.14),P(b,1.38,0),[.07,.08,.1],n,0);
     q(P(a,1.38,0),P(a,4.5,0),P(b,4.5,0),P(b,1.38,0),[.035,.04,.055],up,0);
@@ -3317,7 +3341,7 @@ function drawGarage(){
   if (replayMesh){
     gl.uniformMatrix3fv(U.uRot,false,[c,0,-s, 0,1,0, s,0,c]); gl.uniform3f(U.uOff,0,.14+.565,-dist);
     gl.uniform3fv(U.uTint,hex(cfg.paint)); gl.uniform1f(U.uCarbon,cfg.finish===2?1:0); gl.uniform1f(U.uMatte,cfg.finish===1?1:0);
-    replayMesh.draw(); gl.uniform1f(U.uCarbon,0); gl.uniform1f(U.uMatte,0); gl.uniform3f(U.uTint,1,1,1);
+    gl.uniform1f(U.uStudio,1); gl.uniform1f(U.uHead,1); replayMesh.draw(); gl.uniform1f(U.uHead,0); gl.uniform1f(U.uStudio,0); gl.uniform1f(U.uCarbon,0); gl.uniform1f(U.uMatte,0); gl.uniform3f(U.uTint,1,1,1);
   }
   // kask na stojaku przed podestem
   helmetMesh.n=0; const hy=.2*Math.sin(garage.spin*.0)+.46, pos=[tall?-.62:-1.02,tall?.36:hy,-dist+(tall?1.5:1.25)], a=.9+Math.sin(time*.5)*.6;
