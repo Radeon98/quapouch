@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.70</title>
+<title>SPLIT v0.71</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.70</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.71</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.70';
+const VERSION='0.71';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2678,16 +2678,12 @@ function gaugeHousing(white){          // zegar analogowy w obudowie: usuwa krop
   const rod=(a,b,r,col)=>{ const d=[0,1,2].map(k=>b[k]-a[k]), l=Math.hypot(...d), z=d.map(x=>x/l); let x=[z[1],-z[0],0]; const lx=Math.hypot(...x)||1; x=x.map(v=>v/lx);
     const y=[z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]], at=(p,t)=>[0,1,2].map(k=>p[k]+(x[k]*Math.cos(t)+y[k]*Math.sin(t))*r);
     for (let i=0;i<10;i++){ const t0=i/10*6.283, t1=(i+1)/10*6.283; tri(at(a,t0),at(a,t1),at(b,t1),col); tri(at(a,t0),at(b,t1),at(b,t0),col); tri(b,at(b,t0),at(b,t1),col); } };
-  const rodStart=idx.length;
-  const root=W3(-.081,-.022,face-.016);                                      // uchwyt zawieszki wychodzi zza obudowy
-  rod(root,[HEADK[0],HEADK[1]+.004,HEADK[2]-.006],.0036,[40,42,50]);
-  rod([HEADK[0],HEADK[1]+.004,HEADK[2]-.012],[HEADK[0],HEADK[1]+.004,HEADK[2]+.002],.0062,[130,136,150]);
   const buf=new ArrayBuffer(data.length*28), f=new Float32Array(buf), b8=new Uint8Array(buf), sb=new Int8Array(buf);
   data.forEach((v,i)=>{ f.set(v.p,i*7); for (let k=0;k<3;k++){ sb[i*28+12+k]=Math.round(v.nv[k]*127); b8[i*28+24+k]=v.col[k]; } b8[i*28+27]=0; });
   const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,b8,gl.STATIC_DRAW);
   const part=(kind,list)=>{ const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(list),gl.STATIC_DRAW);
     bike.parts.splice(bike.parts.indexOf(q),0,{kind, vb, ib, n:list.length, base:white, orm:null, nm:null, mat:[0,.32,.25,1]}); };
-  part('bezel', idx.slice(0,rodStart)); part('rod', idx.slice(rodStart));      // uchwyt breloka zostaje też przy ekranie TFT
+  part('bezel', idx);
 }
 const TACH=[[0,90],[2000,111],[4000,134],[6000,166],[8000,198],[18000,378]];
 const tachAngle = k => { let i=1; while (i<TACH.length-1 && k>TACH[i][0]) i++;
@@ -2772,14 +2768,13 @@ function bikeLight(){
   gl.uniform3fv(BU.uLP,pos); gl.uniform3fv(BU.uLC,col);
 }
 /* ---------- kluczyk w stacyjce z zawieszką (fizyka wahadła w układzie motocykla) ---------- */
-const KEYX=-.118, KEYY=.08;
-const AXK=[0,.914,.406], IGN=[0,.928,-.548];                 // oś stacyjki i jej położenie na półce
-const HEADK=[KEYX, IGN[1]+AXK[1]*.045+KEYY, IGN[2]+AXK[2]*.045];   // zaczep z boku zegarów
-const SEG=[.016,.018,.018,.018,.040,.040];                  // kółko, trzy ogniwa, tasiemka
+const HEADK=[0,.95,-.37];                                    // zaczep na śrubie mocującej z przodu baku
+const TANKN=[0,.974,-.227];                                   // normalna górnej powierzchni baku (wznosi się ku kierowcy)
+const REST=[.74,.67];                                         // spoczynek: po baku w prawo i ku kierowcy
+const SEG=[.011,.012,.012,.030,.030];                        // kółko, dwa ogniwa, tasiemka
 const chain={p:null, q:null, lv:0, t:0, ring:0, tw:0, twv:0};
 function chainReset(){
-  let y=HEADK[1];
-  chain.p=[HEADK.slice()]; for (const L of SEG){ y-=L*.7; chain.p.push([HEADK[0], y, chain.p[chain.p.length-1][2]+L*.7]); }
+  chain.p=[HEADK.slice()]; for (const L of SEG){ const q=chain.p[chain.p.length-1]; chain.p.push([q[0]+L*REST[0], q[1]+L*REST[1]*.23, q[2]+L*REST[1]]); }
   chain.q=chain.p.map(a=>a.slice()); chain.lv=player.leanVel||0; chain.tw=0; chain.twv=0;
 }
 function chainStep(dt){
@@ -2793,9 +2788,9 @@ function chainStep(dt){
     const wind=Math.pow(p.v/82,2)*(1-.45*clamp(p.tuck,0,1))*15;
     const gust=Math.sin(t*23)*Math.sin(t*37+1)+.6*Math.sin(t*51+2)*Math.sin(t*13);
     const buzz=Math.pow(p.rpm/RED_RPM,2)*(state==='menu'?.3:1);
-    const ax=9.81*Math.sin(p.lean)*low - rollAcc*.9 + gust*wind*.55 + Math.sin(t*117)*buzz*3 + p.punch*9;
+    const ax=REST[0]*11 + 9.81*Math.sin(p.lean)*low - rollAcc*.9 + gust*wind*.55 + Math.sin(t*117)*buzz*3 + p.punch*9;
     const ay=-9.81 + wind*.35 + Math.abs(gust)*wind*.25 + Math.sin(t*131+1)*buzz*4 - p.bumpVel*22;
-    const az=clamp(p.accel,-20,12)*.9 + wind*(1+.45*gust);
+    const az=REST[1]*13 + clamp(p.accel,-20,12)*.9 + wind*(1+.45*gust);
     for (let i=1;i<=n;i++){
       const a=chain.p[i], b=chain.q[i], drag=i>=n-1?.988:.993;
       const nx=a[0]+(a[0]-b[0])*drag+ax*h*h, ny=a[1]+(a[1]-b[1])*drag+ay*h*h, nz=a[2]+(a[2]-b[2])*drag+az*h*h;
@@ -2807,9 +2802,9 @@ function chainStep(dt){
         const wa=i===1?0:.5, wb=i===1?1:.5;
         a[0]+=dx*e*wa; a[1]+=dy*e*wa; a[2]+=dz*e*wa; b[0]-=dx*e*wb; b[1]-=dy*e*wb; b[2]-=dz*e*wb;
       }
-      for (let i=1;i<=n;i++){                                 // nie przenika przez górną półkę
-        const a=chain.p[i], d=(a[0]-IGN[0])*AXK[0]+(a[1]-IGN[1])*AXK[1]+(a[2]-IGN[2])*AXK[2];
-        if (d<.006){ const push=.006-d; a[1]+=AXK[1]*push; a[2]+=AXK[2]*push; const b=chain.q[i]; b[0]+=(a[0]-b[0])*.25; b[2]+=(a[2]-b[2])*.25; }
+      for (let i=1;i<=n;i++){                                 // leży na baku, nie przenika przez lakier
+        const a=chain.p[i], d=(a[0]-HEADK[0])*TANKN[0]+(a[1]-HEADK[1])*TANKN[1]+(a[2]-HEADK[2])*TANKN[2];
+        if (d<.004){ const push=.004-d; a[1]+=TANKN[1]*push; a[2]+=TANKN[2]*push; const b=chain.q[i]; b[0]+=(a[0]-b[0])*.25; b[2]+=(a[2]-b[2])*.25; }
       }
     }
     // obracanie się tasiemki na wietrze
