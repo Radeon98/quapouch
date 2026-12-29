@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.31</title>
+<title>SPLIT v0.32</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -72,7 +72,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.31</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.32</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button><button type="button" class="alt" data-map="test">Tor testowy<small>szeroka pętla do testów</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -1299,7 +1299,7 @@ let bestLap=0; try{ bestLap=+localStorage.getItem('split.test.lap')||0; }catch(e
 const keys={gas:false,brake:false,left:false,right:false,space:false};
 
 function reset(){
-  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,psi:0,delta:0,phase:0,trace:[],hr:0,hrVel:0,hx:0,hxVel:0,lapStart:0,lastLap:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
+  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,hv:0,psi:0,delta:0,phase:0,trace:[],hr:0,hrVel:0,hx:0,hxVel:0,lapStart:0,lastLap:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
   resetRoad(); extend(FAR+600);
   cars=[]; copT=rnd(35,60);
   if (CANYON) [420,900,1500,2150,2900,3600,4300,5000].filter(q=>q<FINISH-150).forEach(q=>{ const type=['sedan','suv','hatch','pickup'].find(t=>MODELS[t])||pickType(); const t2=pickType();
@@ -1502,8 +1502,8 @@ function speedFeel(dt, prev){
 // Fizyka (wszystkie mapy): motocykl na dwóch punktach styku (rozstaw osi WB), przód skręca, tył idzie po śladzie.
 const WB=1.375, COM_H=.62;
 // TUNE: autostrada ma szybsze przełożenie ciała (przeciskanie między autami), canyon i tor spokojniejsze
-const TUNE={road:{full:[.8,1.1], start:.65, rate:[4.6,3.6], wn:[8.2,6.8], range:[.66,.82], fix:2.4, roll:2.6, fast:.92, back:.55},
-            bends:{full:[1.5,2.3], start:.4, rate:[2.2,1.5], wn:[5.6,4.3], range:[.65,.35], fix:1.1, roll:2, fast:.68, back:.4}};
+const TUNE={road:{full:[.6,.8], start:.7, rate:[4,3.2], wn:[6.4,5.6], range:[.44,.44], manual:.62, fix:1.2, roll:1.6, fast:1, back:.17, hang:.18, hr:[.55,1]},
+            bends:{full:[1.5,2.3], start:.4, rate:[2.2,1.5], wn:[5.6,4.3], range:[.65,.35], manual:.92, fix:1.1, roll:2, fast:.68, back:.4, hang:1, hr:[.5,.6]}};
 function bikePhysics(p,input,dt,brk){
   const T=BENT?TUNE.bends:TUNE.road, aid=clamp(cfg.assist,0,1);
   // kierowca: ciało narasta z czasem trzymania, przy prędkości wolniej i płycej
@@ -1521,7 +1521,7 @@ function bikePhysics(p,input,dt,brk){
   const bendK=c=>c/Math.max(.5,1-c*p.x), kp=bendK(k);
   const hands_off=1-Math.min(1,Math.abs(p.hang)*1.6);
   const neutral=aid*(Math.atan(v*v*bendK(curv(p.s+ahead))/9.81) - clamp(Math.atan(v*T.fix*(p.psi+COM_H*p.leanVel/Math.max(v,6))/9.81),-T.back,T.back)*hands_off);   // kierunek „po wyprostowaniu”, żeby nie bujało
-  const range=lerp(LEAN_MAX, lerp(T.range[0],T.range[1],smooth((p.v-30)/45)), aid);
+  const range=lerp(T.manual, lerp(T.range[0],T.range[1],smooth((p.v-30)/45)), aid);
   const goal=clamp(neutral+p.hang*range, -LEAN_MAX, LEAN_MAX)*clamp((p.v-2)/8,0,1)*(1-.18*brk);
   // kierowca chce takiego przyspieszenia przechyłu; osiąga je WYŁĄCZNIE kierownicą
   const wn=lerp(T.wn[0],T.wn[1],smooth((p.v-10)/55))/Math.sqrt(cfg.weight);
@@ -1542,8 +1542,9 @@ function bikePhysics(p,input,dt,brk){
   p.phase=big ? (rising?1:3) : Math.abs(p.lean)>.08 ? 2 : 0;
   p.trace.push(p.delta); if (p.trace.length>360) p.trace.shift();
   // kierowca jako osobna bryła: wzrok idzie pierwszy, biodra za nim, motocykl toczy się pod kaskiem, głowa dogania
-  spring(p,'hr', p.lean*.5, 4.6, .6, dt);
-  spring(p,'hx', p.hang*.66+p.lean*.14, 5.2, .62, dt);
+  spring(p,'hr', p.lean*T.hr[0], 4.6, T.hr[1], dt);                    // na autostradzie głowa nie buja się po skręcie
+  p.hv=p.hang*T.hang;                                                 // ile zwieszenia widać w kamerze i na motocyklu
+  spring(p,'hx', p.hv*.66+p.lean*.14, 5.2, BENT?.62:1, dt);
   // kierunek jazdy wynika z obu kół: kąt przodu i rozstaw osi
   const yawRate=p.v*Math.tan(p.delta)/WB;
   p.psi=clamp(p.psi+(yawRate - p.v*Math.cos(p.psi)*kp)*dt, -1.2, 1.2);
@@ -1617,7 +1618,7 @@ function update(dt){
   spring(p,'tuck', tuckT, 4.2, .85, dt);
   // wzrok: w zakręt, przy zmianie pasa zerka w tę stronę, na postoju lekko się rozgląda
   const idleLook=p.v<1 ? Math.sin(time*.55)*Math.sin(time*.23)*.07 : 0;
-  spring(p,'look', input*.11*clamp(p.v/15,0,1) + p.hang*.06 + curv(p.s+10+p.v*.45)*(9+p.v*.4)*.6 + idleLook, 8.5, .72, dt);
+  spring(p,'look', input*.11*clamp(p.v/15,0,1) + p.hv*.06 + curv(p.s+10+p.v*.45)*(9+p.v*.4)*.6 + idleLook, 8.5, .72, dt);
   // podmuchy od ciężarówek i lekkie myszkowanie
   let gust=0, air=0;
   for (const c of cars){
@@ -1731,7 +1732,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.31';
+const VERSION='0.32';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2456,7 +2457,7 @@ function toggleMap(){
 function teleport(to){
   if (state!=='play') start();
   const p=player;
-  Object.assign(p,{cheat:true,t:.01,psi:0,scrape:0,knee:false,body:0,hold:0,holdDir:0,hang:0,hangVel:0,s:to,x:CANYON?LANE/2:0,delta:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
+  Object.assign(p,{cheat:true,t:.01,psi:0,scrape:0,knee:false,body:0,hold:0,holdDir:0,hang:0,hangVel:0,hv:0,hr:0,hrVel:0,hx:0,hxVel:0,s:to,x:CANYON?LANE/2:0,delta:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
   resetRoad(); extend(to+FAR+600);
   if (CANYON) cars=cars.filter(c=>c.s>to+60); else { cars=[]; for (let q=to+60;q<to+FAR;q+=rnd(38,70)) spawn(q); }
   oncoming=[]; popups=[]; sparks=[]; Object.assign(mult,{combo:0,comboT:0,line:null,cross:[],lastSlot:null});
@@ -2470,10 +2471,10 @@ function drawBike(aspect){
   // ekran: ile motocykla widać w poziomie (pion telefonu -> większy kąt w pionie)
   const fov = clamp(2*Math.atan(.9/aspect), 1.05, 1.5) + (cfg.fov-62)*.006 + .06*Math.pow(clamp(p.v/82,0,1),2.2);
   const proj = mat(fov,aspect); proj[10]=-1.002; proj[14]=-.04004;       // bliska płaszczyzna 2 cm
-  proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6 + .12*Math.min(1,Math.abs(p.hang));      // w złożeniu motocykl schodzi niżej, żeby było widać drogę
+  proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6 + .12*Math.min(1,Math.abs(p.hv));      // w złożeniu motocykl schodzi niżej, żeby było widać drogę
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
-  const hang=p.hang*sens;
+  const hang=p.hv*sens;
   const eye=[p.hx*.62*sens-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) + .14*Math.abs(hang) + .05*p.tuck*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens*(1-.7*Math.abs(hang)) + .075*Math.abs(hang) + p.gz*.05*cfg.fx];
   const tilt=.40 - .085*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
@@ -2482,7 +2483,7 @@ function drawBike(aspect){
   const shift=[1,0,0,0, 0,1,0,0, 0,0,1,0, -eye[0],-eye[1],-eye[2],1];
   // na ekranie motocykl jest przechylony o tyle, o ile złożył się bardziej niż głowa
   // kierowca zwieszony obok przejmuje część złożenia: motocykl stoi wyżej i nie sięga owiewką asfaltu
-  const ride=state!=='crash' ? clamp(p.vis - .17*Math.sign(p.vis)*Math.min(1,Math.abs(p.hang))*Math.min(1,Math.abs(p.vis)/.4), -.75, .75) : p.vis;
+  const ride=state!=='crash' ? clamp(p.vis - .17*Math.sign(p.vis)*Math.min(1,Math.abs(p.hv))*Math.min(1,Math.abs(p.vis)/.4), -.75, .75) : p.vis;
   const a=-(state!=='crash' ? (ride - p.hr*sens)*.9 : (ride - p.head*.27*sens)*.52)*cfg.lean, c=Math.cos(a), s=Math.sin(a), py=-.55, pz=-.6;
   const roll=[c,s,0,0, -s,c,0,0, 0,0,1,0, s*py, py-c*py, 0,1];
   let vm = mul(roll, mul(look, mul(turn, shift)));
@@ -3086,7 +3087,7 @@ function render(){
   const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
   const headX=p.hx*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
-  const eyeY=1.22 - .17*p.tuck*cfg.sens + .1*Math.abs(p.hang)*cfg.sens;            // schowany za szybą jest niżej
+  const eyeY=1.22 - .17*p.tuck*cfg.sens + .1*Math.abs(p.hv)*cfg.sens;            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
