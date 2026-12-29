@@ -4,3 +4,4 @@ License: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
 Changes: cropped to the rider's view, textures resized, logos replaced, rider arms added.
 
 Zmiany: usunięto lusterka.
+replay.bin: the whole model, simplified, textures baked to vertex colours, stand and mirror glass removed.
