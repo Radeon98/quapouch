@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.62</title>
+<title>SPLIT v0.63</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.62</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.63</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2060,7 +2060,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.62';
+const VERSION='0.63';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2560,7 +2560,7 @@ async function loadBike(progress){
       const f=new Float32Array(bin, c.vo, c.vn*7), m=[0,0,0];
       for (let i=0;i<c.vn;i++) for (let k=0;k<3;k++) m[k]+=f[i*7+k]/c.vn;
       for (let i=0;i<c.vn;i++){ for (let k=0;k<3;k++) f[i*7+k]=m[k]+(f[i*7+k]-m[k])*1.38; f[i*7]-=.02; f[i*7+1]+=.042; f[i*7+2]+=.016; }
-      bike.gaugeC=[m[0]-.02, m[1]+.042, m[2]+.03];
+      bike.gaugeC=[m[0]-.02, m[1]+.042, m[2]+.03]; bike.gaugeV=f.slice(); bike.gaugeI=new Uint32Array(bin, c.io, c.in).slice();
     }
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, c.vo, c.vn*28), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(bin, c.io, c.in), gl.STATIC_DRAW);
@@ -2583,8 +2583,44 @@ async function loadBike(progress){
     else p.mat=[3,0,0,1];
     return p;
   });
+  try{ gaugeHousing(whiteTex); }catch(e){ console.error('obudowa zegara',e); }
   bike.parts.push(...await loadGloves());
   try{ await loadCars(); }catch(e){ console.error('auta',e); }
+}
+function gaugeHousing(white){          // zegar analogowy w obudowie: usuwa kropkę nad tarczą, dodaje ramkę, ścianki i uchwyt breloka
+  const q=bike.parts.find(p=>p.kind==='gauge'), V=bike.gaugeV, I=bike.gaugeI; if (!q || !V) return;
+  const dot=i=>V[i*7+1]>=1.0255 && V[i*7]<-.004 && V[i*7]>-.028, keep=[];
+  for (let t=0;t<I.length;t+=3) if (!(dot(I[t])&&dot(I[t+1])&&dot(I[t+2]))) keep.push(I[t],I[t+1],I[t+2]);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(keep), gl.STATIC_DRAW); q.n=keep.length;
+  const C=bike.gaugeC, UP=[0,.8,-.6], N=[0,.6,.8], pts=[]; let face=0;
+  for (const i of keep){ const x=V[i*7]-C[0], y=V[i*7+1]-C[1], z=V[i*7+2]-C[2]; pts.push([x, y*UP[1]+z*UP[2], y*N[1]+z*N[2]]); face+=y*N[1]+z*N[2]; }
+  face/=keep.length;
+  const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);      // otoczka wypukła tarcz
+  const srt=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]), half=list=>{ const h=[]; for (const p of list){ while (h.length>1 && cross(h[h.length-2],h[h.length-1],p)<=0) h.pop(); h.push(p); } h.pop(); return h; };
+  const hull=half(srt).concat(half(srt.reverse())), n=hull.length;
+  const nrm2=i=>{ const a=hull[(i+n-1)%n], p=hull[i], b=hull[(i+1)%n]; let x=(p[1]-a[1])+(b[1]-p[1]), y=-(p[0]-a[0])-(b[0]-p[0]); const l=Math.hypot(x,y)||1; return [x/l,y/l]; };
+  const W3=(u,v,d)=>[C[0]+u, C[1]+v*UP[1]+d*N[1], C[2]+v*UP[2]+d*N[2]];
+  const ring=(off,d)=>hull.map((p,i)=>{ const o=nrm2(i); return W3(p[0]+o[0]*off, p[1]+o[1]*off, face+d); });
+  const data=[], idx=[];
+  const vert=(p,nv,col)=>{ data.push({p,nv,col}); return data.length-1; };
+  const tri=(a,b,c,col)=>{ const u=[0,1,2].map(k=>b[k]-a[k]), v=[0,1,2].map(k=>c[k]-a[k]); let m=[u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]]; const l=Math.hypot(...m)||1; m=m.map(x=>x/l); idx.push(vert(a,m,col),vert(b,m,col),vert(c,m,col)); };
+  const band=(A,B,col)=>{ for (let i=0;i<n;i++){ const j=(i+1)%n; tri(A[i],A[j],B[j],col); tri(A[i],B[j],B[i],col); } };
+  const r0=ring(0,.0012), r1=ring(.0018,.0048), r2=ring(.0052,.0048), r3=ring(.0075,.0005), r4=ring(.0085,-.026), back=ring(0,-.004);
+  band(r0,r1,[34,36,42]); band(r1,r2,[150,156,170]); band(r2,r3,[62,66,76]); band(r3,r4,[24,25,30]);
+  for (let i=1;i<n-1;i++){ tri(back[0],back[i],back[i+1],[14,15,19]); tri(r4[0],r4[i+1],r4[i],[16,17,21]); }
+  const rod=(a,b,r,col)=>{ const d=[0,1,2].map(k=>b[k]-a[k]), l=Math.hypot(...d), z=d.map(x=>x/l); let x=[z[1],-z[0],0]; const lx=Math.hypot(...x)||1; x=x.map(v=>v/lx);
+    const y=[z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]], at=(p,t)=>[0,1,2].map(k=>p[k]+(x[k]*Math.cos(t)+y[k]*Math.sin(t))*r);
+    for (let i=0;i<10;i++){ const t0=i/10*6.283, t1=(i+1)/10*6.283; tri(at(a,t0),at(a,t1),at(b,t1),col); tri(at(a,t0),at(b,t1),at(b,t0),col); tri(b,at(b,t0),at(b,t1),col); } };
+  const rodStart=idx.length;
+  const root=W3(-.081,-.022,face-.016);                                      // uchwyt zawieszki wychodzi zza obudowy
+  rod(root,[HEADK[0],HEADK[1]+.004,HEADK[2]-.006],.0036,[40,42,50]);
+  rod([HEADK[0],HEADK[1]+.004,HEADK[2]-.012],[HEADK[0],HEADK[1]+.004,HEADK[2]+.002],.0062,[130,136,150]);
+  const buf=new ArrayBuffer(data.length*28), f=new Float32Array(buf), b8=new Uint8Array(buf), sb=new Int8Array(buf);
+  data.forEach((v,i)=>{ f.set(v.p,i*7); for (let k=0;k<3;k++){ sb[i*28+12+k]=Math.round(v.nv[k]*127); b8[i*28+24+k]=v.col[k]; } b8[i*28+27]=0; });
+  const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,b8,gl.STATIC_DRAW);
+  const part=(kind,list)=>{ const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(list),gl.STATIC_DRAW);
+    bike.parts.splice(bike.parts.indexOf(q),0,{kind, vb, ib, n:list.length, base:white, orm:null, nm:null, mat:[0,.32,.25,1]}); };
+  part('bezel', idx.slice(0,rodStart)); part('rod', idx.slice(rodStart));      // uchwyt breloka zostaje też przy ekranie TFT
 }
 const TACH=[[0,90],[2000,111],[4000,134],[6000,166],[8000,198],[18000,378]];
 const tachAngle = k => { let i=1; while (i<TACH.length-1 && k>TACH[i][0]) i++;
@@ -2636,6 +2672,12 @@ function drawDash(){       // żywe zegary malowane na tarczy modelu
     for (let j=0;j<5;j++){ c.beginPath(); c.arc(616+j*74,250,30,0,7); c.fill(); }
     c.shadowBlur=0;
   }
+  c.globalCompositeOperation='lighter';                       // szybka: stały łuk odbicia i smuga od mijanej latarni
+  const sweep=((p.s/LAMP_STEP)%1)*2000-500, sh=c.createLinearGradient(sweep-150,0,sweep+150,260);
+  sh.addColorStop(0,'rgba(190,215,255,0)'); sh.addColorStop(.5,'rgba(190,215,255,.13)'); sh.addColorStop(1,'rgba(190,215,255,0)');
+  c.fillStyle=sh; c.fillRect(0,0,1024,1024);
+  c.strokeStyle='rgba(215,232,255,.10)'; c.lineWidth=46; c.beginPath(); c.arc(309,527,240,3.5,4.9); c.stroke();
+  c.globalCompositeOperation='source-over';
   gl.bindTexture(gl.TEXTURE_2D, bike.dashTex); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bike.dash);
 }
 const mul = (a,b) => { const o=new Array(16); for (let c=0;c<4;c++) for (let r=0;r<4;r++) o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; };
@@ -2719,13 +2761,19 @@ function drawKey(dt){
   const tun=tunnelAt(player.s), lit=(r,g_,b)=>tun?`rgb(${Math.min(255,r*1.25)|0},${g_*1|0},${b*.7|0})`:`rgb(${r},${g_},${b})`;
   g.save(); g.lineCap='round'; g.lineJoin='round';
   const u=hd.s;                                               // pikseli na metr
-  // zaczep łańcuszka (stacyjka z kluczykiem jest w modelu)
-  g.strokeStyle=lit(120,126,140); g.lineWidth=u*.0035; g.beginPath(); g.arc(hd.x,hd.y,u*.008,0,7); g.stroke();
-  // kółko i ogniwa
-  g.strokeStyle=lit(175,182,196); g.lineWidth=u*.0028;
-  for (let i=0;i<SEG.length-2;i++){
-    const a=P[i], b=P[i+1], ang=Math.atan2(b.y-a.y,b.x-a.x), len=Math.hypot(b.x-a.x,b.y-a.y);
-    g.beginPath(); g.ellipse((a.x+b.x)/2,(a.y+b.y)/2, Math.max(len/2+u*.002,u*.006), u*(i===0?.008:i%2?.0035:.006), ang, 0, 7); g.stroke();
+  const k=tun?1.2:1, metal=(path,w)=>{                       // pręt z chromu: cień, obwódka, metal i dwa połyski
+    const st=(col,lw,dx,dy)=>{ g.strokeStyle=col; g.lineWidth=lw; g.save(); g.translate(dx,dy); g.beginPath(); path(); g.stroke(); g.restore(); };
+    st('rgba(0,0,0,.45)', w*1.5, w*.9, w*1.3);
+    st(lit(30,33,42), w*1.35, 0,0); st(lit(108*k|0,116*k|0,134*k|0), w, 0,0);
+    st(lit(178,188,208), w*.55, -w*.12,-w*.16); st(lit(244,248,255), w*.17, -w*.22,-w*.28);
+  };
+  metal(()=>g.arc(hd.x,hd.y,u*.0075,0,7), u*.0032);          // oczko na uchwycie
+  for (let i=0;i<SEG.length-2;i++){                          // ogniwa na zmianę: płasko i bokiem, zazębione
+    const a=P[i], b=P[i+1], ang=Math.atan2(b.y-a.y,b.x-a.x), len=Math.hypot(b.x-a.x,b.y-a.y), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    const rx=Math.max(len/2+u*.0035,u*.007);
+    if (i===0) metal(()=>g.ellipse(mx,my,rx,u*.0085,ang,0,7), u*.0026);
+    else if (i%2) metal(()=>{ g.moveTo(mx-Math.cos(ang)*rx,my-Math.sin(ang)*rx); g.lineTo(mx+Math.cos(ang)*rx,my+Math.sin(ang)*rx); }, u*.0042);
+    else metal(()=>g.ellipse(mx,my,rx,u*.0062,ang,0,7), u*.0028);
   }
   // czerwona tasiemka z napisem
   const nk=SEG.length, a=P[nk-2], b=P[nk-1], c=P[nk], face=Math.cos(chain.tw), hw=c.s*.016*Math.max(.25,Math.abs(face));
@@ -2734,16 +2782,22 @@ function drawKey(dt){
   const kc=hex(cfg.keyColor).map(v=>v*255), pale=kc[0]*.3+kc[1]*.6+kc[2]*.1>150;
   g.fillStyle=face>0?lit(...kc):lit(...kc.map(v=>v*.6));
   g.beginPath(); g.moveTo(a.x+n0[0],a.y+n0[1]); g.lineTo(b.x+n1[0],b.y+n1[1]); g.lineTo(c.x+n2[0],c.y+n2[1]);
-  g.lineTo(c.x-n2[0],c.y-n2[1]); g.lineTo(b.x-n1[0],b.y-n1[1]); g.lineTo(a.x-n0[0],a.y-n0[1]); g.closePath(); g.fill();
+  g.lineTo(c.x-n2[0],c.y-n2[1]); g.lineTo(b.x-n1[0],b.y-n1[1]); g.lineTo(a.x-n0[0],a.y-n0[1]); g.closePath();
+  g.shadowColor='rgba(0,0,0,.5)'; g.shadowBlur=u*.008; g.shadowOffsetY=u*.005; g.fill(); g.shadowColor='transparent';
+  const fold=g.createLinearGradient(b.x-n1[0],b.y-n1[1],b.x+n1[0],b.y+n1[1]);      // wypukłość tasiemki
+  fold.addColorStop(0,'rgba(0,0,0,.42)'); fold.addColorStop(.35,'rgba(255,255,255,.14)'); fold.addColorStop(.6,'rgba(255,255,255,0)'); fold.addColorStop(1,'rgba(0,0,0,.35)');
+  g.fillStyle=fold; g.fill();
   g.strokeStyle=pale?lit(60,60,66):lit(...kc.map(v=>v+(255-v)*.55)); g.lineWidth=Math.max(1,u*.0009); g.setLineDash([u*.004,u*.003]); g.stroke(); g.setLineDash([]);
   if (face>.35){
     const ang=Math.atan2(c.y-a.y,c.x-a.x);              // napis przyszyty do tasiemki: zawsze od kółka w dół
-    g.translate((a.x+c.x+2*b.x)/4,(a.y+c.y+2*b.y)/4); g.rotate(ang); g.scale(1,face);
+    g.translate((a.x+c.x+2*b.x)/4+Math.cos(ang)*u*.004,(a.y+c.y+2*b.y)/4+Math.sin(ang)*u*.004); g.rotate(ang); g.scale(1,face);
     g.fillStyle=pale?lit(20,20,24):lit(245,240,240); let fs=Math.max(7,c.s*.022); g.font=`italic 900 ${fs}px system-ui,sans-serif`;
-    const room=Math.hypot(c.x-a.x,c.y-a.y)*.9, wide=g.measureText(cfg.keyText).width; if (wide>room) g.font=`italic 900 ${fs*room/wide}px system-ui,sans-serif`;
+    const room=Math.hypot(c.x-a.x,c.y-a.y)*.72, wide=g.measureText(cfg.keyText).width; if (wide>room) g.font=`italic 900 ${fs*room/wide}px system-ui,sans-serif`;
     g.textAlign='center'; g.textBaseline='middle'; g.fillText(cfg.keyText,0,0);
   }
   g.restore();
+  g.save(); const ey=Math.atan2(b.y-a.y,b.x-a.x), ex=a.x+Math.cos(ey)*u*.006, wy=a.y+Math.sin(ey)*u*.006;      // nit z kółkiem
+  g.strokeStyle=lit(200,208,224); g.lineWidth=u*.0024; g.beginPath(); g.arc(ex,wy,u*.0038,0,7); g.stroke(); g.restore();
 }
 /* ---------- nawigacja: telefon na motocyklu i pełna mapa ---------- */
 const SECTOR=10400;                                   // tyle drogi mieści jedna mapa
@@ -2948,7 +3002,7 @@ function drawBike(aspect){
     gl.vertexAttribPointer(BA.aUv,2,gl.FLOAT,false,28,16); gl.vertexAttribPointer(BA.aCol,4,gl.UNSIGNED_BYTE,true,28,24);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_INT, 0);
   };
-  for (const q of bike.parts) if (q.kind!=='glass' && q.kind!=='decal' && !(q.kind==='gauge' && cfg.dashType)) draw(q);
+  for (const q of bike.parts) if (q.kind!=='glass' && q.kind!=='decal' && !((q.kind==='gauge' || q.kind==='bezel') && cfg.dashType)) draw(q);
   draw(bike.wheel);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   for (const q of bike.parts) if (q.kind==='decal') draw(q);
