@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.28</title>
+<title>SPLIT v0.29</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -72,8 +72,8 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.28</span></div>
-  <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.29</span></div>
+  <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button><button type="button" class="alt" data-map="test">Tor testowy<small>nowa fizyka, szeroka pętla</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -529,7 +529,8 @@ const roadMesh = new Mesh(200000);
 /* ---------- droga ---------- */
 let curves, sections;
 const TAPER = 150;                                   // długość zwężenia w metrach
-let CANYON=false;
+let CANYON=false, TEST=false, BENT=false;      // TEST: tor testowy (pętla); BENT: droga naprawdę skręca (canyon i tor)
+const RING_LEN=3000, RING_K=2*Math.PI/RING_LEN;  // okrąg w prawo o promieniu ok. 477 m
 // trasa: [prosta przed zakrętem (m), promień (m, + w prawo), kąt (°)]
 const COURSE=[[220,140,40],[60,-110,55],[50,90,70],[170,-200,35],[50,60,95],[40,-55,110],[230,130,45],[40,-80,80],[40,75,70],[150,-45,140],[90,45,115],
   [270,-160,45],[50,100,60],[40,-70,90],[40,65,90],[240,-120,55],[50,50,120],[50,-90,70],[230,170,35],[50,-60,95],[50,80,75]];
@@ -544,9 +545,9 @@ function nextCurve(c){                               // długie proste, rzadkie 
   return {i, s:c.e, e:c.e+(straight?900+r(1)*1000:280+r(2)*200), k:straight?0:(r(3)<.5?-1:1)*(.00035+r(4)*.00045)};
 }
 const firstCurve = () => ({i:0,s:-500,e:700,k:0});
-function resetRoad(){ curves=CANYON?TRACK:[firstCurve()]; sections=[{s:-500,n:CANYON?2:5}]; }
+function resetRoad(){ curves=CANYON?TRACK:TEST?[{s:-1e9,e:1e12,k:RING_K,ramp:1}]:[firstCurve()]; sections=[{s:-500,n:CANYON?2:TEST?10:5}]; }
 function extend(to){
-  if (CANYON) return;
+  if (BENT) return;
   let c=curves[curves.length-1];
   while (c.e < to){ c=nextCurve(c); curves.push(c); }
   let z=sections[sections.length-1];
@@ -567,7 +568,7 @@ function lanesAt(s){
   return lerp(a.n, b.n, smooth((s-b.s)/TAPER));
 }
 function halfAt(s){ return lanesAt(s)*LANE/2 + .7; }
-const hill = s => CANYON ? 5.5*Math.sin(s/190) + 2*Math.sin(s/73+1) : 1.1*Math.sin(s/260) + .5*Math.sin(s/110+2);
+const hill = s => TEST ? 0 : CANYON ? 5.5*Math.sin(s/190) + 2*Math.sin(s/73+1) : 1.1*Math.sin(s/260) + .5*Math.sin(s/110+2);
 const PX=new Float32Array((BACK+FAR)/STEP+1), PZ=new Float32Array(PX.length), TH=new Float32Array(PX.length);
 // świat canyonu: wszystko budowane jest „na prosto” (x w poprzek, -z wzdłuż), a potem zginane wzdłuż prawdziwej linii drogi
 function bend(x,z,px){ const ds=-z, th=at(TH,ds), lat=x+px; return [at(PX,ds)+lat*Math.cos(th)-px, -(at(PZ,ds)-lat*Math.sin(th))]; }
@@ -578,7 +579,7 @@ function path(ps){
     let x=0, th=0;
     for (let i=I0;i>=0 && i<N;i+=dir){
       const ds=(i-I0)*STEP;
-      CX[i]=CANYON?0:x; CY[i]=hill(ps+ds)-hill(ps)-slope*ds;
+      CX[i]=BENT?0:x; CY[i]=hill(ps+ds)-hill(ps)-slope*ds;
       th += curv(ps+ds)*STEP*dir; x += th*STEP*dir;
     }
   }
@@ -600,17 +601,17 @@ const LAMP_STEP=40, STATION0=1250, STATION_GAP=3200;
 // odcinki specjalne: estakada w stylu Shibuya, most łukowy nad rzeką, wielopoziomowy węzeł
 const SHIB0=1650, SHIB_LEN=600, BR0=3700, BR_LEN=320, STACK0=2550, SPEC_GAP=5200;
 const specOff = (s,first) => ((s-first)%SPEC_GAP+SPEC_GAP)%SPEC_GAP;
-const shibAt = (s,pad=0) => !CANYON && s>SHIB0-pad && specOff(s+pad,SHIB0)<SHIB_LEN+2*pad;
-const bridgeAt = (s,pad=0) => !CANYON && s>BR0-pad && specOff(s+pad,BR0)<BR_LEN+2*pad;
-const lampZone = s => !CANYON && ((s+700)%1500)<330 && !shibAt(s,10);
-const cityZone = s => !CANYON && ((s+2200)%2600)<650;              // centrum miasta: wieżowce przy drodze
+const shibAt = (s,pad=0) => !BENT && s>SHIB0-pad && specOff(s+pad,SHIB0)<SHIB_LEN+2*pad;
+const bridgeAt = (s,pad=0) => !BENT && s>BR0-pad && specOff(s+pad,BR0)<BR_LEN+2*pad;
+const lampZone = s => !BENT && ((s+700)%1500)<330 && !shibAt(s,10);
+const cityZone = s => !BENT && ((s+2200)%2600)<650;              // centrum miasta: wieżowce przy drodze
 const TUN0=2900, TUN_GAP=5200, TUN_LEN=420;             // tunel co ok. 5 km
 const tunOff = s => ((s-TUN0)%TUN_GAP+TUN_GAP)%TUN_GAP;
-const tunnelAt = (s,pad=0) => CANYON ? s>ROCKTUN[0]-pad && s<ROCKTUN[1]+pad : s>TUN0-pad && (tunOff(s+pad)<TUN_LEN+2*pad);
+const tunnelAt = (s,pad=0) => TEST ? false : CANYON ? s>ROCKTUN[0]-pad && s<ROCKTUN[1]+pad : s>TUN0-pad && (tunOff(s+pad)<TUN_LEN+2*pad);
 const nearStation = s => { const d=((s-STATION0)%STATION_GAP+STATION_GAP)%STATION_GAP; return d<40 || d>STATION_GAP-40; };
 let oncoming=[];
 function updateOncoming(dt){                  // ruch z naprzeciwka (tylko sceneria)
-  const p=player; if (CANYON){ oncoming=[]; return; }
+  const p=player; if (BENT){ oncoming=[]; return; }
   for (const o of oncoming) o.s-=o.v*dt;
   oncoming=oncoming.filter(o=>o.s>p.s-25 && o.s<p.s+FAR+60);
   while (oncoming.length<6){
@@ -1070,7 +1071,9 @@ function buildCanyon(ps,px){
   for (const [q,fin] of [[18,0],[FINISH,1]]){ const ds=q-ps; if (ds<-10||ds>FAR-20) continue;
     for (const side of [-1,1]) box(ds,side*(h+1.2),3,.3,6,.3,[.7,.72,.76],.2);
     for (let i=0;i<22;i++) for (let j=0;j<2;j++){ const w=(h*2+2.4)/22; box(ds,-h-1.2+w*(i+.5),5.2+j*w,w,w,.1,(i+j)&1?[.05,.05,.06]:fin?[.95,.95,.92]:[.9,.1,.12],.6); } }
-  // zginanie całej siatki wzdłuż drogi
+  bendRoad(m,px);
+}
+function bendRoad(m,px){                               // zginanie całej siatki wzdłuż drogi
   const d=m.d;
   for (let i=0;i<m.n;i++){
     const o=i*STRIDE, ds=-d[o+2], th=at(TH,ds), c=Math.cos(th), sn=Math.sin(th), lat=d[o]+px;
@@ -1078,6 +1081,49 @@ function buildCanyon(ps,px){
     const nx=d[o+7], nz=d[o+9]; d[o+7]=nx*c-nz*sn; d[o+9]=nx*sn+nz*c;
   }
   m.upload(gl.DYNAMIC_DRAW);
+}
+const SLALOM=[350,650], coneX=s=>(Math.round(s/30)&1)?3.2:-3.2;
+function buildRing(ps,px){
+  const m=roadMesh; m.n=0; beacons=[];
+  const P=(ds,x,y=0)=>[x-px, y, -ds];
+  const strip=(d0,d1,a,b,y,col,em=0)=>m.quad(P(d0,a,y),P(d0,b,y),P(d1,b,y),P(d1,a,y),col,em);
+  const box=(ds,x,y,w,h,d,col,em=0)=>m.box(x-px,y,-ds,w,h,d,col,em);
+  const h=halfAt(0);
+  const first=Math.floor((ps-BACK+8)/4)*4;
+  for (let s=first; s<ps+FAR-12; s+=4){
+    const ds=s-ps, e=ds+4, lap=((s%RING_LEN)+RING_LEN)%RING_LEN;
+    strip(ds,e,-h,h,0,(Math.floor(s/48)&1)?[.086,.089,.097]:[.095,.098,.106]);
+    for (const side of [-1,1]){
+      strip(ds,e,side*(h-.6),side*(h-.35),.012,[.93,.93,.9],.16);
+      for (const x of [3.75,11.25]) if (s%12===0) strip(ds,e,side*(x-.08),side*(x+.08),.012,[.85,.85,.82],.14);
+      box(ds+2,side*(h+.3),.5,.4,1,4,[.42,.42,.44],.1);                        // betonowa bariera
+      strip(ds,e,side*(h+.5),side*(h+40),-.03,[.2,.16,.11]);
+    }
+    strip(ds,e,-.1,.1,.012,[.8,.56,.1],.1);
+    if (lap%100<4){ strip(ds,ds+.5,-h+.6,h-.6,.014,[.5,.52,.58],.12);                  // kreska co 100 m
+      for (const side of [-1,1]) box(ds,side*(h+.3),1.3,.14,.7,.14,lap<4?[.95,.1,.12]:[1,.75,.1],.8); }
+    if (s%40===0){ const side=(s%80===0)?1:-1, x=side*(h+2);
+      box(ds,x,4.5,.16,9,.16,[.3,.31,.35]); box(ds,x-side*.8,9,1.6,.18,.5,[1,.82,.5],1); beacons.push([x-side*.8-px,8.9,-ds,[.26,.17,.07],6]); }
+    if (s%24===0) for (const side of [-1,1]){ const r=hash(s*.31+side), x=side*(h+14+hash(s+side)*22), ht=3+r*9;
+      box(ds,x,ht/2,3+r*4,ht,6,[.1,.11,.15],.06); if (r>.45) box(ds-3.05,x,ht*.7,1.2,.7,.05,[1,.8,.45],.9); }
+  }
+  // slalom: pachołki co 30 m
+  for (let n=Math.floor((ps-30)/RING_LEN); n<=Math.floor((ps+FAR)/RING_LEN); n++)
+    for (let q=SLALOM[0]; q<=SLALOM[1]; q+=30){ const s=n*RING_LEN+q, ds=s-ps; if (ds<-10||ds>FAR-20||s<0) continue;
+      const x=coneX(q); box(ds,x,.04,.6,.08,.6,[.1,.1,.1]); box(ds,x,.35,.3,.55,.3,[1,.4,.05],.55); box(ds,x,.42,.32,.12,.32,[.95,.95,.95],.6); }
+  // brama start / meta okrążenia
+  for (let n=Math.floor(ps/RING_LEN); n<=Math.floor((ps+FAR)/RING_LEN); n++){ const ds=n*RING_LEN+20-ps; if (ds<-10||ds>FAR-20) continue;
+    for (const side of [-1,1]) box(ds,side*(h+.8),3.5,.4,7,.4,[.7,.72,.76],.2);
+    for (let i=0;i<40;i++) for (let j=0;j<2;j++){ const w=(h*2+1.6)/40; box(ds,-h-.8+w*(i+.5),6.2+j*w,w,w,.1,(i+j)&1?[.05,.05,.06]:[.95,.95,.92],.6); } }
+  bendRoad(m,px);
+}
+function paintRingMap(c,W_,H_){
+  const R=Math.min(W_,H_)*.36, at_=s=>{ const a=s/RING_LEN*2*Math.PI; return [W_/2-Math.cos(a)*R, H_/2-Math.sin(a)*R]; };
+  c.lineWidth=14; c.strokeStyle='#3b4356'; c.beginPath(); c.arc(W_/2,H_/2,R,0,7); c.stroke();
+  c.lineWidth=5; c.strokeStyle='#2f7bff'; c.stroke();
+  c.strokeStyle='#ff8a1f'; c.lineWidth=8; c.beginPath(); for (let q=SLALOM[0];q<=SLALOM[1];q+=20) c[q===SLALOM[0]?'moveTo':'lineTo'](...at_(q)); c.stroke();
+  const me=at_(player.s%RING_LEN); c.fillStyle='#ff2f43'; c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.arc(me[0],me[1],7,0,7); c.fill(); c.stroke();
+  c.font='600 12px system-ui,sans-serif'; c.textAlign='left'; c.fillStyle='#9aa0b4'; c.fillText('Pętla '+(RING_LEN/1000).toFixed(1)+' km · pomarańczowe = slalom',10,14);
 }
 function buildRoad(ps,px){
   const m=roadMesh; m.n=0; const signs=[];
@@ -1250,15 +1296,16 @@ function setPower(hp){
 setPower(cfg.hp);
 let player, cars, state='menu', stats, mult, popups=[], shake=0, time=0;
 let best=0; try{ best=+localStorage.getItem('split600.best')||0; }catch(e){}
+let bestLap=0; try{ bestLap=+localStorage.getItem('split.test.lap')||0; }catch(e){}
 const keys={gas:false,brake:false,left:false,right:false,space:false};
 
 function reset(){
-  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,psi:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
+  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,psi:0,delta:0,lapStart:0,lastLap:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
   resetRoad(); extend(FAR+600);
   cars=[]; copT=rnd(35,60);
   if (CANYON) [420,900,1500,2150,2900,3600,4300,5000].filter(q=>q<FINISH-150).forEach(q=>{ const type=['sedan','suv','hatch','pickup'].find(t=>MODELS[t])||pickType(); const t2=pickType();
     cars.push({s:q,lane:1,x:LANE/2, m:MODELS[t2==='truck'?type:t2], type:t2==='truck'?type:t2, v:15, want:rnd(14,18), color:PAINT[Math.random()*PAINT.length|0], blink:0,blinkT:0,braking:false,next:1e9,passed:false,nerve:.3,slowT:0,hornT:0}); });
-  else for (let s=60;s<FAR;s+=rnd(38,70)) spawn(s);
+  else if (!TEST) for (let s=60;s<FAR;s+=rnd(38,70)) spawn(s);
   stats={score:0,near:0,split:0,max:0,dist:0,cones:{}};
   mult={speed:1,close:1,style:1,total:1,heat:0,combo:0,comboT:0,hold:0,line:null,cross:[],lastSlot:null,label:''};
   popups=[]; shake=0; sparks=[]; oncoming=[];
@@ -1283,6 +1330,7 @@ function spawnPolice(){
 }
 function traffic(dt){
   const p=player;
+  if (TEST) return;
   if (CANYON){ for (const c of cars){ c.v=c.want*(1-Math.min(.35,Math.abs(curv(c.s+15))*14)); c.braking=Math.abs(curv(c.s+25))>Math.abs(curv(c.s))+.002; c.s+=c.v*dt; } cars=cars.filter(c=>c.s<FINISH+200); return; }
   if (state==='play' && p.v>12){
     copT-=dt;
@@ -1385,12 +1433,13 @@ function crash(why,hit){
   const p=player;
   state='crash'; shake=1; sound.crash(); sound.scrape(p.v); buzz([120,60,200]);
   p.fall={t:0, side:hit?-Math.sign(hit):(Math.sign(p.vis)||1)}; $('end').querySelector('h1 b').textContent='KRAKSA';
-  const score=Math.floor(stats.score), record=!CANYON && score>best;
+  const score=Math.floor(stats.score), record=!BENT && score>best;
   if (record){ best=score; try{ localStorage.setItem('split600.best',best); }catch(e){} }
   $('why').textContent=why+(record?' Nowy rekord!':'');
   $('sum').innerHTML=[['Wynik',score],['Rekord',best],['Dystans',(stats.dist/1000).toFixed(2)+' km'],['Maks. prędkość',Math.round(stats.max)+' km/h'],['Close call',stats.near],['Lane split',stats.split]]
     .map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   if (CANYON) $('sum').innerHTML=[['Czas',clock(p.t)],['Rekord trasy',bestT?clock(bestT):'—'],['Przejechane',Math.floor(p.s/FINISH*100)+'%'],['Maks. prędkość',Math.round(stats.max)+' km/h']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  if (TEST) $('sum').innerHTML=[['Najlepsze okrążenie',bestLap?clock(bestLap):'—'],['Maks. prędkość',Math.round(stats.max)+' km/h']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   clearTimeout(endTimer); endTimer=setTimeout(()=>{ if (state==='crash') $('end').hidden=false; },2600);
 }
 function updateCrash(dt){
@@ -1404,7 +1453,7 @@ function updateCrash(dt){
   sparks=sparks.filter(q=>q.t>0);
   if (p.v>3) shake=Math.max(shake,.35*p.v/40);
 }
-const stationAt = s => CANYON ? -1e9 : Math.round((s-STATION0)/STATION_GAP)*STATION_GAP+STATION0;
+const stationAt = s => BENT ? -1e9 : Math.round((s-STATION0)/STATION_GAP)*STATION_GAP+STATION0;
 function outOfFuel(){
   state='over';
   const score=Math.floor(stats.score), record=score>best;
@@ -1448,8 +1497,55 @@ function speedFeel(dt, prev){
     const h=halfAt(p.s), side=p.x>0?1:-1, gap=h+2.5-Math.abs(p.x), vol=clamp((p.v-22)/40,0,1);
     if (gap<3.2 && crossed(8)) sound.swish(side, .34*vol*(1-gap/3.4), .09);
     if (lampZone(p.s) && !tunnelAt(p.s,30) && crossed(LAMP_STEP)) sound.swish(1, .26*vol*clamp(1-(h+3.3-p.x)/14,.15,1), .16);
-    if (!CANYON && (crossed(2600,1700) || crossed(900,350))) sound.swish(side, .5*vol, .3);
+    if (!BENT && (crossed(2600,1700) || crossed(900,350))) sound.swish(side, .5*vol, .3);
   }
+}
+// Fizyka toru testowego: motocykl na dwóch punktach styku (rozstaw osi WB), przód skręca, tył idzie po śladzie.
+const WB=1.375, COM_H=.62;
+function testPhysics(p,input,dt,brk){
+  // kierowca: ciało narasta z czasem trzymania, przy prędkości wolniej i płycej
+  const quickness=smooth((p.v-25)/45), full=lerp(1.5,2.3,quickness);
+  if (Math.abs(input)>.15){
+    if (Math.sign(input)!==p.holdDir){ p.holdDir=Math.sign(input); p.hold=0; }
+    p.hold=Math.min(full, p.hold+dt*(keys.space?1.4:1));
+  } else p.hold=Math.max(0, p.hold-dt*4);
+  const want=input*lerp(.4,1,smooth(p.hold/full)) * lerp(1,.68,smooth((p.v-30)/45));
+  const rate=(want*p.body<0 ? 2.8 : Math.abs(want)>Math.abs(p.body) ? lerp(2.2,1.5,quickness) : 2.2)*(keys.space?1.35:1);
+  p.body+=clamp(want-p.body,-rate*dt,rate*dt);
+  spring(p,'hang', p.body, 9, 1, dt);
+  // neutralne złożenie: z asystą motocykl sam trzyma łuk toru, bez asysty wraca do pionu
+  const k=curv(p.s), kp=k/Math.max(.5,1-k*p.x), v=Math.max(p.v,.1);
+  const neutral=cfg.assist ? Math.atan(v*clamp(v*kp-1.1*p.psi,-1.2,1.2)/9.81) : 0;
+  const goal=clamp(neutral+p.hang*(cfg.assist?lerp(.65,.35,smooth((p.v-30)/45)):LEAN_MAX), -LEAN_MAX, LEAN_MAX)*clamp((p.v-2)/8,0,1)*(1-.18*brk);
+  // przechył: odwrócone wahadło; im szybciej i ciężej, tym spokojniej (żyroskopy)
+  const wn=lerp(6,4.2,smooth((p.v-10)/55))/Math.sqrt(cfg.weight);
+  const acc=clamp(wn*wn*(goal-p.lean)-1.8*wn*p.leanVel, -9, 9);
+  p.leanVel+=acc*dt; p.lean=clamp(p.lean+p.leanVel*dt, -LEAN_MAX, LEAN_MAX);
+  // skręt przedniego koła potrzebny do tego przechyłu - przeciwskręt wychodzi z równania sam
+  const moving=smooth((p.v-3)/6);
+  const dyn=clamp(9.81*WB/(v*v)*(Math.tan(p.lean)-COM_H/9.81*acc/Math.cos(p.lean)), -.5, .5);
+  p.delta=lerp(p.steer*.5, dyn, moving);
+  // kierunek jazdy wynika z obu kół: kąt przodu i rozstaw osi
+  const yawRate=p.v*Math.tan(p.delta)/WB;
+  p.psi=clamp(p.psi+(yawRate - p.v*Math.cos(p.psi)*kp)*dt, -1.2, 1.2);
+  p.vx=p.v*Math.sin(p.psi);
+  p.bar=clamp(p.delta*8,-1,1);
+  p.scrape=Math.abs(p.lean)>.8 && p.hang*Math.sign(p.lean)>.7 && p.v>14 ? 1 : 0;
+  if (p.scrape){ if (!p.knee){ p.knee=true; popup('KOLANO!',0,'#ffd23f'); buzz(30); } }
+  else if (Math.abs(p.lean)<.5) p.knee=false;
+  for (const q of sparks){ q.t-=dt; q.vy-=12*dt; q.s+=q.vs*dt; q.x+=q.vx*dt; q.y+=q.vy*dt; if (q.y<.03){ q.y=.03; q.vy*=-.4; } }
+  sparks=sparks.filter(q=>q.t>0);
+  // okrążenia i slalom
+  if (p.v>.5 || p.t>0) p.t+=dt;
+}
+function ringStep(p,from){                             // po ruchu: czasy okrążeń i potrącone pachołki
+  const lap=Math.floor((p.s-20)/RING_LEN), before=Math.floor((from-20)/RING_LEN);
+  if (lap>before){
+    if (before>=0 && !p.cheat){ const t=p.t-p.lapStart; p.lastLap=t; if (!bestLap||t<bestLap){ bestLap=t; try{ localStorage.setItem('split.test.lap',t); }catch(e){} popup('REKORD OKRĄŻENIA',0,'#4ad07a'); } }
+    p.lapStart=p.t; p.cheat=false;
+  }
+  const q=((p.s%RING_LEN)+RING_LEN)%RING_LEN, q0=q-(p.s-from), c=Math.ceil(q0/30)*30;
+  if (c<=q && c>=SLALOM[0] && c<=SLALOM[1] && Math.abs(p.x-coneX(c))<.55){ popup('PACHOŁEK!',0,'#ff8a1f'); buzz(60); }
 }
 function update(dt){
   const p=player, kmh=p.v*3.6;
@@ -1493,7 +1589,8 @@ function update(dt){
   const input=clamp((keys.right?1:0)-(keys.left?1:0) + gpad.steer + tilt.steer, -1, 1);
   p.steer+=(input-p.steer)*ease(CANYON ? (cfg.assist?10:4) : lerp(12,6.5,hs),dt);
   const quick=keys.space?1.45:1, weight=cfg.weight, heavy=smooth((p.v-10)/55);
-  if (CANYON){
+  if (TEST) testPhysics(p,input,dt,brk);
+  else if (CANYON){
     // 1) kierowca przenosi ciężar: płynnie, im dłużej trzymasz, tym głębiej schodzi z siedzenia
     const quickness=smooth((p.v-25)/45);                        // 0 przy 90 km/h, 1 przy 250 km/h
     const full=lerp(1.5,2.3,quickness);                          // tyle sekund trzymania do pełnego wychylenia
@@ -1524,7 +1621,7 @@ function update(dt){
   p.bar=lerp(p.bar, -err*lerp(.18,.55,hs) - roll_a*.022*clamp(p.v/15,0,1) + p.lean*.07 + p.steer*.34*(1-clamp(p.v/17,0,1)), ease(12,dt));
   }
   const k=curv(p.s);
-  p.vis=CANYON ? p.lean : p.lean + Math.atan(p.v*p.v*k/9.81)*.6;   // przechył = skręt kierowcy + łuk drogi
+  p.vis=BENT ? p.lean : p.lean + Math.atan(p.v*p.v*k/9.81)*.6;   // przechył = skręt kierowcy + łuk drogi
   spring(p,'head', p.vis, 7.5, .74, dt);         // głowa dogania motocykl
   // chowanie się za szybę: im szybciej i na gazie, tym niżej; hamowanie podnosi
   const fast=smooth((p.v-18)/32);              // pełne schowanie ok. 180 km/h
@@ -1541,7 +1638,7 @@ function update(dt){
     if (near>0){ const f=near*(c.type==='truck'?1:.45)*Math.pow(p.v/70,2); gust-=Math.sign(dx)*f*1.5; air=Math.max(air,f); }
   }
   p.buffet=lerp(p.buffet,air,ease(10,dt));
-  const wander=CANYON?0:hs*(Math.sin(time*2.3)*Math.sin(time*3.7+1))*.22;
+  const wander=BENT?0:hs*(Math.sin(time*2.3)*Math.sin(time*3.7+1))*.22;
   const vxT=Math.sin(p.lean)*(5+p.v*.078)*clamp(p.v/9,0,1) - k*p.v*p.v*.22;
   const counter=-p.leanVel*1.2*clamp((p.v-6)/15,0,1);      // przeciwskręt: na moment ucieka w przeciwną stronę
   if (CANYON){
@@ -1558,10 +1655,10 @@ function update(dt){
     } else if (Math.abs(p.lean)<.5) p.knee=false;
     for (const q of sparks){ q.t-=dt; q.vy-=12*dt; q.s+=q.vs*dt; q.x+=q.vx*dt; q.y+=q.vy*dt; if (q.y<.03){ q.y=.03; q.vy*=-.4; } }
     sparks=sparks.filter(q=>q.t>0);
-  } else p.vx=lerp(p.vx, vxT+counter, ease(lerp(20,6,hs)/weight,dt));
+  } else if (!TEST) p.vx=lerp(p.vx, vxT+counter, ease(lerp(20,6,hs)/weight,dt));
   const lay=Math.abs(p.lean);
-  const spin = cfg.slip && !CANYON && gas>.8 && p.gear<=2 && lay>.24 && p.v>5 && p.v<38;          // pełny gaz w złożeniu
-  const skid = cfg.slip && !CANYON && (hard||brk>.8) && lay>.2 && p.v>14;                          // ostre hamowanie w złożeniu
+  const spin = cfg.slip && !BENT && gas>.8 && p.gear<=2 && lay>.24 && p.v>5 && p.v<38;          // pełny gaz w złożeniu
+  const skid = cfg.slip && !BENT && (hard||brk>.8) && lay>.2 && p.v>14;                          // ostre hamowanie w złożeniu
   if (spin||skid){
     if (p.slip<.05){ popup('UŚLIZG!',0,'#5ee7ff'); buzz(60); }
     p.slip=Math.min(1,p.slip+dt*(skid?3.5:2.5));
@@ -1570,7 +1667,9 @@ function update(dt){
   if (p.slip>.3) shake=Math.max(shake,p.slip*.18);
   if (p.rough>.5 && p.v>15 && time-lastBuzz>.25) buzz(15);
   p.x+=(p.vx + gust + wander + slide + p.buffet*Math.sin(time*23)*.5)*dt;
-  const move=p.v*dt; p.s+=move; stats.dist+=move; stats.max=Math.max(stats.max,p.v*3.6);
+  const from=p.s, move=p.v*dt*(TEST?Math.cos(p.psi)/Math.max(.5,1-curv(p.s)*p.x):1);
+  p.s+=move; stats.dist+=move; stats.max=Math.max(stats.max,p.v*3.6);
+  if (TEST) ringStep(p,from);
   // nawierzchnia: tarki przed robotami, pobocze, odblaski na liniach
   let rough=0;
   for (let i=1;i<sections.length;i++){
@@ -1580,7 +1679,7 @@ function update(dt){
   if (Math.abs(p.x)>halfAt(p.s)-.55) rough=Math.max(rough,.8);
   const n0=sections[secAt(p.s)].n, lx=(p.x+n0*LANE/2)/LANE;
   if (Math.abs(lx-Math.round(lx))*LANE<.12 && (p.s%12)>7.7 && (p.s%12)<8.3) rough=Math.max(rough,.55);
-  if (CANYON && Math.abs(p.lean)>.35) rough=0;                  // w złożeniu obraz zostaje spokojny
+  if (BENT && Math.abs(p.lean)>.35) rough=0;                  // w złożeniu obraz zostaje spokojny
   p.rough=Math.max(rough, p.rough-dt*7);
 
   traffic(dt);
@@ -1588,7 +1687,7 @@ function update(dt){
   if (CANYON){ if (p.v>.5 || p.t>0) p.t+=dt; if (p.s>=FINISH) return finishRun(); }
 
   // paliwo: ok. 9 km na baku przy spokojnej jeździe, mniej przy wysokich obrotach
-  if (p.fuel>0 && !p.ign && !CANYON) p.fuel=Math.max(0, p.fuel - dt*(.06 + gas*(p.rpm/RED_RPM)**2*.9));
+  if (p.fuel>0 && !p.ign && !BENT) p.fuel=Math.max(0, p.fuel - dt*(.06 + gas*(p.rpm/RED_RPM)**2*.9));
   const st=stationAt(p.s);
   p.refuel = p.v<2 && Math.abs(st-p.s)<24 && p.x>halfAt(p.s)-LANE*1.35 && p.fuel<100;
   if (p.refuel) p.fuel=Math.min(100,p.fuel+dt*28);
@@ -1596,7 +1695,15 @@ function update(dt){
 
   // barierki
   const h=halfAt(p.s);
-  if (Math.abs(p.x)>h-.35){
+  if (TEST){
+    const front=p.x+Math.sin(p.psi)*WB, worst=Math.abs(front)>Math.abs(p.x)?front:p.x;
+    if (Math.abs(worst)>h-.35){
+      const side=Math.sign(worst);
+      if (p.vx*side>11 && p.v>20) return crash('Przednie koło w barierę.');
+      p.x-=side*(Math.abs(worst)-(h-.35)); if (p.psi*side>0) p.psi*=-.25; p.v*=1-dt*.5; shake=Math.max(shake,.15);
+    }
+  }
+  else if (Math.abs(p.x)>h-.35){
     const side=Math.sign(p.x);
     if (p.vx*side>(CANYON?4.8:4.2) && p.v>(CANYON?17:24)) return crash(!CANYON?'Uderzenie w barierkę.':side===wallSide(p.s)?'Uderzenie w skałę.':'Wypadłeś z zakrętu na barierkę.');
     p.x=side*(h-.35); p.lean*=.6; p.v*=1-dt*.5; shake=.35; breakCombo();
@@ -1663,7 +1770,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.28';
+const VERSION='0.29';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1790,7 +1897,7 @@ const sound={
       n.buffer=this.noise; n.loop=true; bp.type='bandpass'; bp.frequency.value=1500; bp.Q.value=1.4; gn.gain.value=0;
       n.connect(bp); bp.connect(gn); gn.connect(this.master); n.start(0,Math.random()); this.scrapeG=gn;
     }
-    this.scrapeG.gain.setTargetAtTime(on && CANYON && p.scrape ? .16*(.7+Math.random()*.6) : 0,t,.035);
+    this.scrapeG.gain.setTargetAtTime(on && BENT && p.scrape ? .16*(.7+Math.random()*.6) : 0,t,.035);
     if (!this.echo){                                   // echo silnika w tunelu
       const d=this.ctx.createDelay(.3), fb=this.ctx.createGain(), wet=this.ctx.createGain();
       d.delayTime.value=.085; fb.gain.value=.5; wet.gain.value=0;
@@ -2035,6 +2142,32 @@ function qDecal(){
   const cv = canvasOf(256,256), c = cv.getContext('2d');
   drawQ(c,128,128,210,true); return cv;
 }
+/* przednie koło z lagami i błotnikiem (w układzie modelu: y=0 to asfalt); aCol.a=1, więc skręca z kierownicą */
+function frontWheel(whiteTex){
+  const V=[], I=[], CY=.30, CZ=-.80;
+  const vert=(p,n,c)=>{ V.push([p,n,c]); return V.length-1; };
+  const grid=(nu,nv,f,col)=>{ const id=[]; for (let i=0;i<=nu;i++){ id.push([]); for (let j=0;j<=nv;j++){ const [p,n]=f(i/nu,j/nv); id[i].push(vert(p,n,col)); } }
+    for (let i=0;i<nu;i++) for (let j=0;j<nv;j++) I.push(id[i][j],id[i+1][j],id[i+1][j+1], id[i][j],id[i+1][j+1],id[i][j+1]); };
+  const torus=(R,rx,rr,col,a0=0,a1=6.2832)=>grid(48,14,(u,v)=>{ const a=a0+(a1-a0)*u, b=v*6.2832, ca=Math.cos(a), sa=Math.sin(a), cb=Math.cos(b), sb=Math.sin(b);
+    return [[sb*rx, CY+sa*(R+cb*rr), CZ+ca*(R+cb*rr)], [sb*.8, sa*cb, ca*cb]]; }, col);
+  const rod=(a,b,r,col)=>{ const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], l=Math.hypot(...d), z=d.map(q=>q/l);
+    let u=[z[2]*1-z[1]*0, 0, -z[0]]; if (Math.hypot(...u)<.1) u=[0,z[2],-z[1]]; const ul=Math.hypot(...u); u=u.map(q=>q/ul);
+    const w=[z[1]*u[2]-z[2]*u[1], z[2]*u[0]-z[0]*u[2], z[0]*u[1]-z[1]*u[0]];
+    grid(1,10,(i,j)=>{ const t=j*6.2832, n=[0,1,2].map(k=>u[k]*Math.cos(t)+w[k]*Math.sin(t)); return [[0,1,2].map(k=>a[k]+d[k]*i+n[k]*r), n]; }, col); };
+  torus(.24,.062,.06,[22,22,25]);                      // opona: dół dokładnie na y=0
+  torus(.175,.045,.012,[70,72,80]);                    // felga
+  for (let i=0;i<5;i++){ const a=i/5*6.2832; rod([0,CY,CZ],[0,CY+Math.sin(a)*.175,CZ+Math.cos(a)*.175],.014,[70,72,80]); }
+  for (const x of [-.07,.07]) torus(.125,.004,.022,[140,142,150]);                   // (tarcze hamulcowe - środek wspólny z kołem)
+  rod([-.11,CY,CZ],[.11,CY,CZ],.022,[120,122,130]);
+  for (const x of [-.11,.11]){ rod([x,CY,CZ],[x,.58,-.72],.028,[170,130,50]); rod([x,.58,-.72],[x,.88,-.60],.036,[30,30,34]); }
+  torus(.325,.072,.008,[150,20,28],.6,2.5);            // błotnik
+  const buf=new ArrayBuffer(V.length*28), dv=new DataView(buf);
+  V.forEach(([p,n,c],i)=>{ const o=i*28, l=Math.hypot(...n)||1; p.forEach((q,k)=>dv.setFloat32(o+k*4,q,true)); n.forEach((q,k)=>dv.setInt8(o+12+k,Math.round(q/l*127)));
+    dv.setFloat32(o+16,.5,true); dv.setFloat32(o+20,.5,true); c.forEach((q,k)=>dv.setUint8(o+24+k,q)); dv.setUint8(o+27,255); });
+  const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(I),gl.STATIC_DRAW);
+  return {kind:'wheel', vb, ib, n:I.length, base:whiteTex, orm:null, nm:null, mat:[0,.55,0,1]};
+}
 async function loadBike(progress){
   const dir = '../models/r6/';
   const [list, bin] = await Promise.all([
@@ -2049,6 +2182,7 @@ async function loadBike(progress){
   const white = canvasOf(1,1); { const c=white.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,1,1); }
   const whiteTex = texture(white), decalTex = texture(qDecal(), true);
   bike.dash = canvasOf(512,512); bike.dashTex = texture(bike.dash);
+  bike.wheel = frontWheel(whiteTex);
   bike.parts = list.map(c=>{
     if (c.kind==='gauge'){                       // powiększ tarczę zegarów i unieś ją nad ramkę
       const f=new Float32Array(bin, c.vo, c.vn*7), m=[0,0,0];
@@ -2231,6 +2365,7 @@ const SECTOR=10400;                                   // tyle drogi mieści jedn
 const POI={city:['Miasto','#8f9bb8',150], gas:['Stacja','#4ad07a',300], shib:['Shibuya','#ff4f9a',150], stack:['Węzeł','#c9b48a',260],
   finish:['Meta','#ffffff',0], tun:['Tunel','#f6c316',450], bridge:['Most','#e0603c',200], power:['Linia WN','#7f8796',0]};
 function places(from,to){
+  if (TEST) return [];
   if (CANYON) return [{s:ROCKTUN[0],type:'tun'},{s:GORGE[0],type:'bridge'},{s:FINISH,type:'finish'}].filter(q=>q.s>=from && q.s<to);
   const out=[], add=(type,first,gap)=>{ for (let q=first+Math.max(0,Math.ceil((from-first)/gap))*gap; q<to; q+=gap) out.push({s:q,type}); };
   add('city',400,2600); add('gas',STATION0,STATION_GAP); add('shib',SHIB0,SPEC_GAP); add('stack',STACK0,SPEC_GAP); add('tun',TUN0,TUN_GAP); add('bridge',BR0,SPEC_GAP);
@@ -2262,7 +2397,7 @@ function paintPhone(){
   c.fillStyle='#0b0d12'; c.fillRect(0,H_-52,W_,52);
   c.fillStyle='#fff'; c.textAlign='left'; c.font='800 26px system-ui,sans-serif'; c.fillText(Math.round(p.v*3.6)+'',20,H_-19); c.font='600 12px system-ui,sans-serif'; c.fillStyle='#9aa0b4'; c.fillText('km/h',68,H_-19);
   const z=sections[secAt(p.s)+1]; c.textAlign='right'; c.fillStyle=z&&z.s-p.s<600?'#ffb020':'#9aa0b4';
-  c.fillText(z&&z.s-p.s<600 ? z.n+' pasy · '+metres(z.s-p.s) : CANYON?'RR 337':'I-35 N',W_-18,H_-19);
+  c.fillText(z&&z.s-p.s<600 ? z.n+' pasy · '+metres(z.s-p.s) : TEST?'TOR':CANYON?'RR 337':'I-35 N',W_-18,H_-19);
   c.restore();
 }
 function drawPhone(){
@@ -2285,6 +2420,7 @@ function drawPhone(){
 function paintMap(){
   const cv=$('mapCv'), r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2), W_=r.width, H_=r.height;
   cv.width=W_*dpr; cv.height=H_*dpr; const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0);
+  if (TEST) return paintRingMap(c,W_,H_);
   if (CANYON) return paintCanyonMap(c,W_,H_);
   const from=Math.floor(player.s/SECTOR)*SECTOR, list=[firstCurve()];
   while (list[list.length-1].e<from+SECTOR) list.push(nextCurve(list[list.length-1]));
@@ -2342,7 +2478,8 @@ function toggleMap(){
   const add=(label,go)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=go; box.appendChild(b); };
   add('Start',()=>{ start(); });
   // najbliższe takie miejsce przed nami, a gdy już minięte — pierwsze na tej mapie
-  $('map').querySelector('b').textContent=CANYON?'MAPA · CANYON RUN':'MAPA · I-35 NORTH';
+  $('map').querySelector('b').textContent=TEST?'MAPA · TOR TESTOWY':CANYON?'MAPA · CANYON RUN':'MAPA · I-35 NORTH';
+  if (TEST) return paintMap();
   if (CANYON){
     for (const [label,q] of [['Seria nawrotów',TRACK.find(c=>c.k<-1/50).s-120],['Tunel',ROCKTUN[0]-120],['Most',GORGE[0]-120],['Przed metą',FINISH-450]]) add(label,()=>teleport(q));
     return paintMap();
@@ -2358,7 +2495,7 @@ function toggleMap(){
 function teleport(to){
   if (state!=='play') start();
   const p=player;
-  Object.assign(p,{cheat:true,t:.01,psi:0,scrape:0,knee:false,body:0,hold:0,holdDir:0,hang:0,hangVel:0,s:to,x:CANYON?LANE/2:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
+  Object.assign(p,{cheat:true,t:.01,psi:0,scrape:0,knee:false,body:0,hold:0,holdDir:0,hang:0,hangVel:0,s:to,x:CANYON?LANE/2:0,delta:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
   resetRoad(); extend(to+FAR+600);
   if (CANYON) cars=cars.filter(c=>c.s>to+60); else { cars=[]; for (let q=to+60;q<to+FAR;q+=rnd(38,70)) spawn(q); }
   oncoming=[]; popups=[]; sparks=[]; Object.assign(mult,{combo:0,comboT:0,line:null,cross:[],lastSlot:null});
@@ -2372,11 +2509,11 @@ function drawBike(aspect){
   // ekran: ile motocykla widać w poziomie (pion telefonu -> większy kąt w pionie)
   const fov = clamp(2*Math.atan(.9/aspect), 1.05, 1.5) + (cfg.fov-62)*.006 + .06*Math.pow(clamp(p.v/82,0,1),2.2);
   const proj = mat(fov,aspect); proj[10]=-1.002; proj[14]=-.04004;       // bliska płaszczyzna 2 cm
-  proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6 + (CANYON ? .12*Math.min(1,Math.abs(p.hang)) : 0);      // w złożeniu motocykl schodzi niżej, żeby było widać drogę
+  proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6 + (BENT ? .12*Math.min(1,Math.abs(p.hang)) : 0);      // w złożeniu motocykl schodzi niżej, żeby było widać drogę
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
-  const hang=CANYON?p.hang*sens:0;
-  const eye=[(CANYON ? hang*.5 : side*.14)-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) + .14*Math.abs(hang) + .05*p.tuck*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens*(1-.7*Math.abs(hang)) + .075*Math.abs(hang) + p.gz*.05*cfg.fx];
+  const hang=BENT?p.hang*sens:0;
+  const eye=[(BENT ? hang*.5 : side*.14)-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) + .14*Math.abs(hang) + .05*p.tuck*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens*(1-.7*Math.abs(hang)) + .075*Math.abs(hang) + p.gz*.05*cfg.fx];
   const tilt=.40 - .085*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
   const by=p.look*.6*sens, cy=Math.cos(by), sy=Math.sin(by);
@@ -2384,8 +2521,8 @@ function drawBike(aspect){
   const shift=[1,0,0,0, 0,1,0,0, 0,0,1,0, -eye[0],-eye[1],-eye[2],1];
   // na ekranie motocykl jest przechylony o tyle, o ile złożył się bardziej niż głowa
   // kierowca zwieszony obok przejmuje część złożenia: motocykl stoi wyżej i nie sięga owiewką asfaltu
-  const ride=CANYON && state!=='crash' ? clamp(p.vis - .17*Math.sign(p.vis)*Math.min(1,Math.abs(p.hang))*Math.min(1,Math.abs(p.vis)/.4), -.75, .75) : p.vis;
-  const a=-(ride - p.head*(CANYON?.27:HEAD_ROLL)*sens)*(CANYON?.52:.62)*cfg.lean, c=Math.cos(a), s=Math.sin(a), py=-.55, pz=-.6;
+  const ride=BENT && state!=='crash' ? clamp(p.vis - .17*Math.sign(p.vis)*Math.min(1,Math.abs(p.hang))*Math.min(1,Math.abs(p.vis)/.4), -.75, .75) : p.vis;
+  const a=-(ride - p.head*(BENT?.27:HEAD_ROLL)*sens)*(BENT?.52:.62)*cfg.lean, c=Math.cos(a), s=Math.sin(a), py=-.55, pz=-.6;
   const roll=[c,s,0,0, -s,c,0,0, 0,0,1,0, s*py, py-c*py, 0,1];
   let vm = mul(roll, mul(look, mul(turn, shift)));
   if (state==='crash' && p.fall){
@@ -2418,6 +2555,7 @@ function drawBike(aspect){
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_INT, 0);
   };
   for (const q of bike.parts) if (q.kind!=='glass' && q.kind!=='decal') draw(q);
+  if (TEST) draw(bike.wheel);                    // na razie tylko na torze testowym
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   for (const q of bike.parts) if (q.kind==='decal') draw(q);
   for (const q of bike.parts) if (q.kind==='glass') draw(q);
@@ -2429,11 +2567,28 @@ function text(str,x,y,size,color,align='left',weight=700){
   g.fillStyle='rgba(0,0,0,.6)'; g.fillText(str,x+1.5,y+1.5); g.fillStyle=color; g.fillText(str,x,y);
 }
 function panel(x,y,w,h){ g.fillStyle='rgba(8,9,14,.55)'; g.beginPath(); if (g.roundRect) g.roundRect(x,y,w,h,10); else g.rect(x,y,w,h); g.fill(); }
+function telemetry(x,y){                       // podgląd fizyki: oba koła z góry, przechył od przodu
+  const p=player; panel(x,y,138,176);
+  text('FIZYKA',x+10,y+17,10,'#9aa0b4');
+  const cx=x+36, rear=y+104, front=y+50, a=clamp(p.delta*6,-.7,.7);
+  g.strokeStyle='#4a5266'; g.lineWidth=3; g.beginPath(); g.moveTo(cx,rear); g.lineTo(cx,front); g.stroke();
+  const wheel=(cy,ang,col)=>{ g.strokeStyle=col; g.lineWidth=7; g.lineCap='round'; g.beginPath(); g.moveTo(cx-Math.sin(ang)*13,cy+Math.cos(ang)*13); g.lineTo(cx+Math.sin(ang)*13,cy-Math.cos(ang)*13); g.stroke(); g.lineCap='butt'; };
+  wheel(rear,0,'#6d7388'); wheel(front,a,'#5ee7ff');
+  const bx=x+100, by=y+100, L=34, s=Math.sin(p.lean), c=Math.cos(p.lean);
+  g.strokeStyle='#4a5266'; g.lineWidth=2; g.beginPath(); g.moveTo(x+70,by); g.lineTo(x+130,by); g.stroke();
+  g.strokeStyle='#ff2f43'; g.lineWidth=5; g.beginPath(); g.moveTo(bx,by); g.lineTo(bx+s*L,by-c*L); g.stroke();
+  const hx=bx+s*L+p.hang*8, hy=by-c*L+Math.abs(p.hang)*6; g.fillStyle='#fff'; g.beginPath(); g.arc(hx,hy,7,0,7); g.fill();
+  text('przód '+(p.delta*180/Math.PI).toFixed(1)+'° (rys. ×6)',x+10,y+128,10,'#5ee7ff');
+  text('przechył '+Math.round(p.lean*180/Math.PI)+'°',x+10,y+142,10,'#ff6b78');
+  const g_=Math.abs(Math.tan(p.lean)), R=Math.abs(p.delta)>.0008?Math.round(WB/Math.abs(Math.tan(p.delta))):0;
+  text('boczne '+g_.toFixed(2)+' g',x+10,y+156,10,'#cfd3e0'); text('promień '+(R&&R<5000?R+' m':'prosto'),x+10,y+170,10,'#cfd3e0');
+}
 function hud(){
   const k=clamp(Math.min(W/1000,H/620),.62,1.15);
   g.save();
   g.scale(k,k); const w=W/k;
-  if (CANYON){ panel(10,10,172,92); text('CANYON RUN',22,34,15,'#fff'); text('wyprzedzone blisko  '+stats.near,22,56,11,'#9aa0b4'); text('maks. '+Math.round(stats.max)+' km/h',22,74,11,'#ffd23f'); }
+  if (TEST){ panel(10,10,172,92); text('TOR TESTOWY',22,34,15,'#fff'); text('pętla 3 km · szer. 39 m',22,56,11,'#9aa0b4'); text('maks. '+Math.round(stats.max)+' km/h',22,74,11,'#ffd23f'); }
+  else if (CANYON){ panel(10,10,172,92); text('CANYON RUN',22,34,15,'#fff'); text('wyprzedzone blisko  '+stats.near,22,56,11,'#9aa0b4'); text('maks. '+Math.round(stats.max)+' km/h',22,74,11,'#ffd23f'); }
   else {
   panel(10,10,172,92);
   text('WYNIK',22,30,11,'#9aa0b4'); text(Math.floor(stats.score).toLocaleString('pl-PL'),22,56,26,'#fff');
@@ -2452,6 +2607,16 @@ function hud(){
   text(sound.muted?'DŹWIĘK WYŁ. · N':'DŹWIĘK WŁ. · N',w-22,93,11,'#9aa0b4','right');
   // mnożnik
   const cx=w/2, narrow=w<620, top=narrow?108:10;
+  if (TEST){
+    const cur=p.t-p.lapStart;
+    panel(cx-135,top,270,82);
+    text(clock(cur),cx,top+34,30,'#fff','center',800);
+    text('rekord '+(bestLap?clock(bestLap):'—')+'   ·   ostatnie '+(p.lastLap?clock(p.lastLap):'—'),cx,top+54,11,'#ffd23f','center',600);
+    g.fillStyle='#23262f'; g.fillRect(cx-115,top+68,230,4); g.fillStyle='#ff2f43'; g.fillRect(cx-115,top+68,230*((p.s%RING_LEN)/RING_LEN),4);
+    telemetry(w-148,128);
+    popups.forEach((q,j)=>text(q.text,cx,top+112+j*30,20,q.color,'center',800));
+    g.restore(); return;
+  }
   if (CANYON){
     panel(cx-135,top,270,82);
     text(clock(p.t),cx,top+34,30,'#fff','center',800);
@@ -2682,6 +2847,7 @@ function signList(ps){
     }
     return out;
   }
+  if (TEST) return [];
   const out=[], end=ps+FAR-30, each=(step,off,fn,ahead=0)=>{ for (let k=Math.ceil((ps-20-off)/step); k*step+off<end+ahead; k++) if (k*step+off>0) fn(k,k*step+off); };
   // bramownice co 900 m: kierunek po lewej, po prawej najbliższe ważne miejsce
   each(900,350,(k,s)=>{
@@ -2769,7 +2935,7 @@ function drawSigns(proj,vm){
   for (const q of roadSigns){
     const ds=q.s-p.s; if (ds<-3 || ds>FAR-35) continue;
     const x=at(CX,ds)+q.x-p.x, y=at(CY,ds)+q.y, z=-ds, a=x-q.w/2, b=x+q.w/2, lo=y-q.h/2, hi=y+q.h/2;
-    const [ax,az]=CANYON?bend(a,z,p.x):[a,z], [bx,bz]=CANYON?bend(b,z,p.x):[b,z];
+    const [ax,az]=BENT?bend(a,z,p.x):[a,z], [bx,bz]=BENT?bend(b,z,p.x):[b,z];
     signData.set([ax,lo,az,0,1, bx,lo,bz,1,1, bx,hi,bz,1,0, ax,lo,az,0,1, bx,hi,bz,1,0, ax,hi,az,0,0]);
     gl.bindTexture(gl.TEXTURE_2D,signTexture(q));
     gl.bufferData(gl.ARRAY_BUFFER,signData,gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES,0,6);
@@ -2790,7 +2956,7 @@ function drawScene(proj,vm,mir){
     const ds=c.s-p.s;
     if (ds<-BACK+6 || ds>FAR-30) continue;
     if (mir>0 ? ds<-9 : ds>2) continue;
-    if (CANYON){ const [bx,bz]=bend(c.x-p.x,-ds,p.x); gl.uniform3f(U.uOff,bx,at(CY,ds),bz); gl.uniform1f(U.uYaw,at(TH,ds)); }
+    if (BENT){ const [bx,bz]=bend(c.x-p.x,-ds,p.x); gl.uniform3f(U.uOff,bx,at(CY,ds),bz); gl.uniform1f(U.uYaw,at(TH,ds)); }
     else { gl.uniform3f(U.uOff, at(CX,ds)+c.x-p.x, at(CY,ds), -ds);
       gl.uniform1f(U.uYaw, clamp((at(CX,ds+4)-at(CX,ds-4))/8,-.5,.5)); }
     gl.uniform3fv(U.uTint,c.color);
@@ -2838,7 +3004,7 @@ function drawWet(proj,vm){
   const p=player; let n=0;
   const quad4=(P,uv,col,a)=>{ for (const i of [0,1,2,0,2,3]) wetData.set([P[i][0],P[i][1],P[i][2],col[0],col[1],col[2],a,uv[i][0],uv[i][1]], n++*9); };
   const vis=cars.filter(c=>c.s-p.s>-BACK+6 && c.s-p.s<FAR-40);
-  const pt=(ds,x,y)=>{ if (!CANYON) return [at(CX,ds)+x-p.x, at(CY,ds)+y, -ds]; const q=bend(x-p.x,-ds,p.x); return [q[0], at(CY,ds)+y, q[1]]; };
+  const pt=(ds,x,y)=>{ if (!BENT) return [at(CX,ds)+x-p.x, at(CY,ds)+y, -ds]; const q=bend(x-p.x,-ds,p.x); return [q[0], at(CY,ds)+y, q[1]]; };
   for (const c of vis){                    // cienie
     const ds=c.s-p.s, w=c.m.w/2+.35, l=c.m.len/2+.45;
     quad4([pt(ds-l,c.x-w,.02),pt(ds-l,c.x+w,.02),pt(ds+l,c.x+w,.02),pt(ds+l,c.x-w,.02)], [[-1,-1],[1,-1],[1,1],[-1,1]], [0,0,0], .8);
@@ -2863,8 +3029,8 @@ function drawWet(proj,vm){
   for (const c of vis) if (c.type==='police') pool(c.s-p.s, c.x+((time*4|0)%2?-1:1), 5, 11, (time*4|0)%2?[1,.08,.06]:[.1,.25,1], .55);
   for (let s=Math.ceil((p.s-20)/LAMP_STEP)*LAMP_STEP; s<p.s+220; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)) pool(s-p.s, halfAt(s)-.5, 8, 17, [1,.66,.3], .34);
   for (let s=Math.ceil((p.s-20)/36)*36; s<p.s+220; s+=36) if (shibAt(s)) pool(s-p.s, halfAt(s)-.5, 9, 18, [1,.72,.42], .3);
-  for (let s=Math.floor((p.s-10)/14)*14; s<p.s+200; s+=14) if (!CANYON && tunnelAt(s) && s>=p.s-20) pool(s-p.s, 0, halfAt(s), 7, [1,.62,.25], .2);
-  if (!CANYON) for (let s=Math.ceil((p.s-60-STATION0)/STATION_GAP)*STATION_GAP+STATION0; s<p.s+260; s+=STATION_GAP) pool(s-p.s, halfAt(s)+8, 13, 24, [1,.92,.75], .34);
+  for (let s=Math.floor((p.s-10)/14)*14; s<p.s+200; s+=14) if (!BENT && tunnelAt(s) && s>=p.s-20) pool(s-p.s, 0, halfAt(s), 7, [1,.62,.25], .2);
+  if (!BENT) for (let s=Math.ceil((p.s-60-STATION0)/STATION_GAP)*STATION_GAP+STATION0; s<p.s+260; s+=STATION_GAP) pool(s-p.s, halfAt(s)+8, 13, 24, [1,.92,.75], .34);
   if (!n) return;
   gl.useProgram(wetProg);
   for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
@@ -2880,7 +3046,7 @@ function drawWet(proj,vm){
 }
 function drawGlows(proj,vm,mirror){
   let n=0; const p=player;
-  const add=(x,y,z,col,size)=>{ if (CANYON) [x,z]=bend(x,z,p.x); if (n<512) glowData.set([x,y,z,col[0],col[1],col[2],size], n++*7); };
+  const add=(x,y,z,col,size)=>{ if (BENT) [x,z]=bend(x,z,p.x); if (n<512) glowData.set([x,y,z,col[0],col[1],col[2],size], n++*7); };
   if (mirror) for (const c of cars){                    // reflektory aut z tyłu rażą w lusterkach
     const ds=c.s-p.s; if (ds>-3 || ds<-BACK+6) continue;
     const x=at(CX,ds)+c.x-p.x, y=at(CY,ds)+.72, z=ds+c.m.len/2+.1, near=clamp(1+ds/70,.35,1);
@@ -2939,7 +3105,7 @@ function render(){
   const p=player, cw=glc.width, ch=glc.height;
   const tun=tunnelAt(p.s) ? clamp(Math.min(tunOff(p.s),TUN_LEN-tunOff(p.s))/25,0,1) : 0;
   env.amb=[lerp(.27,.62,tun), lerp(.27,.46,tun), lerp(.34,.33,tun)];
-  path(p.s); if (CANYON){ curvePath(p.s); buildCanyon(p.s,p.x); } else buildRoad(p.s,p.x);
+  path(p.s); if (BENT){ curvePath(p.s); (TEST?buildRing:buildCanyon)(p.s,p.x); } else buildRoad(p.s,p.x);
   const aspect=cw/ch;
   // FOV rośnie nieliniowo z prędkością
   const fov=(aspect<1?cfg.fov*1.38:cfg.fov)*Math.PI/180 + .36*Math.pow(clamp(p.v/82,0,1),2) + .05*clamp(p.gz,-1,1)*cfg.fx;     // gaz „rozciąga” obraz
@@ -2949,11 +3115,11 @@ function render(){
   const jx=(noise(83,1)*(p.rpm/RED_RPM)**2*.0022 + noise(47,2)*p.rough*.006 + noise(29,3)*p.buffet*.006)*calm;
   const jy=(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(71,7)*smooth((p.v-40)/40)*.0035 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
   computeFeel();
-  const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*(CANYON?.27:HEAD_ROLL)*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
+  const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*(BENT?.27:HEAD_ROLL)*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
   const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
-  const headX=(CANYON ? p.hang*.72 : Math.sin(p.head)*.72)*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
+  const headX=(BENT ? p.hang*.72 : Math.sin(p.head)*.72)*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
-  const eyeY=1.22 - .17*p.tuck*cfg.sens + (CANYON ? .1*Math.abs(p.hang)*cfg.sens : 0);            // schowany za szybą jest niżej
+  const eyeY=1.22 - .17*p.tuck*cfg.sens + (BENT ? .1*Math.abs(p.hang)*cfg.sens : 0);            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -3070,14 +3236,14 @@ for (const b of document.querySelectorAll('[data-k]')){
 for (const b of document.querySelectorAll('[data-shift]')) b.addEventListener('pointerdown',e=>{ e.preventDefault(); shiftGear(+b.dataset.shift); });
 $('go').onclick=start; $('again').onclick=start;
 function chooseMap(id){
-  CANYON=id==='canyon'; try{ localStorage.setItem('split.map',id); }catch(e){}
+  CANYON=id==='canyon'; TEST=id==='test'; BENT=CANYON||TEST; try{ localStorage.setItem('split.map',id); }catch(e){}
   for (const b of document.querySelectorAll('[data-map]')) b.classList.toggle('on',b.dataset.map===id);
   signCache.forEach(t=>gl.deleteTexture(t)); signCache.clear(); reset(); player.v=0;
 }
 for (const b of document.querySelectorAll('[data-map]')) b.onclick=()=>chooseMap(b.dataset.map);
 $('toMenu').onclick=()=>{ state='menu'; $('end').hidden=true; $('start').hidden=false; reset(); };
 addEventListener('resize',resize);
-player={s:0,x:0,v:0}; reset(); resize(); { let id='hw'; try{ id=localStorage.getItem('split.map')||'hw'; }catch(e){} chooseMap(id==='canyon'?'canyon':'hw'); } requestAnimationFrame(loop);
+player={s:0,x:0,v:0}; reset(); resize(); { let id='hw'; try{ id=localStorage.getItem('split.map')||'hw'; }catch(e){} chooseMap(id==='canyon'||id==='test'?id:'hw'); } requestAnimationFrame(loop);
 function loadSky(){
   [['../models/sky/moon.jpg',4]].forEach(([src,unit])=>{
     const set=img=>{ gl.activeTexture(gl.TEXTURE0+unit); const t=texture(img||black); gl.activeTexture(gl.TEXTURE0); };
