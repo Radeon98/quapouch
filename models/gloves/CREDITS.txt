@@ -1,0 +1,4 @@
+"Black Gloves" by volvor (https://sketchfab.com/volvor)
+Source: https://sketchfab.com/3d-models/black-gloves-d4c6e50292c34d539d384d05450ab1df
+License: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes: fingers bent around the handlebar grip, scaled and positioned for the game, left hand mirrored from the right, textures re-encoded as JPEG.
