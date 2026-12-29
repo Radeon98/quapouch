@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.7</title>
+<title>SPLIT v0.8</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.7</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.8</span></div>
   <p>Nocna autostrada w Teksasie. Przeciskaj się między autami: im bliżej i szybciej, tym więcej punktów.</p>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -454,7 +454,7 @@ const MODELS = Object.fromEntries(Object.keys(CARS).map(k=>[k,makeCar(k)]));
 const TRAFFIC = [['hatch',.16],['sedan',.2],['wagon',.12],['cabrio',.07],['sport',.08],['suv',.17],['van',.09],['truck',.11]];
 function pickType(){ let r=Math.random(); for (const [k,w] of TRAFFIC){ if ((r-=w)<0) return k; } return 'sedan'; }
 const PAINT = [[.75,.77,.8],[.12,.13,.15],[.62,.04,.07],[.07,.2,.5],[.9,.9,.92],[.35,.38,.42],[.8,.55,.08],[.06,.35,.3]];
-const roadMesh = new Mesh(120000);
+const roadMesh = new Mesh(200000);
 
 /* ---------- droga ---------- */
 let curves, sections;
@@ -514,8 +514,128 @@ function updateOncoming(dt){                  // ruch z naprzeciwka (tylko scene
     oncoming.push({s,lane,v:26+lane*2,type:pickType(),color:PAINT[Math.random()*PAINT.length|0]});
   }
 }
+/* ---------- życie przy drodze ---------- */
+const FONT={'A':[14,17,17,31,17,17,17],'B':[30,17,30,17,17,17,30],'C':[14,17,16,16,16,17,14],'D':[30,17,17,17,17,17,30],'E':[31,16,30,16,16,16,31],'F':[31,16,30,16,16,16,16],'G':[14,17,16,23,17,17,14],'H':[17,17,31,17,17,17,17],'I':[31,4,4,4,4,4,31],'J':[7,2,2,2,2,18,12],'L':[16,16,16,16,16,16,31],'M':[17,27,21,21,17,17,17],'N':[17,25,21,19,17,17,17],'O':[14,17,17,17,17,17,14],'P':[30,17,17,30,16,16,16],'Q':[14,17,17,17,21,18,13],'R':[30,17,17,30,20,18,17],'S':[15,16,16,14,1,1,30],'T':[31,4,4,4,4,4,4],'U':[17,17,17,17,17,17,14],'X':[17,10,4,4,4,10,17],'Y':[17,17,10,4,4,4,4],'0':[14,19,21,21,21,25,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,6,8,16,31],'4':[2,6,10,18,31,2,2],'6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,2,12],'.':[0,0,0,0,0,12,12]};
+let beacons=[];                                   // neony i czerwone lampki (poświata w drawGlows)
+function buildScenery(m,ps,px,box,signs){
+  beacons=[];
+  const X=(ds,x)=>at(CX,ds)+x-px, Y=(ds,y)=>at(CY,ds)+y;
+  const text=(ds,x,y,str,u,col,em=.9)=>{                       // napis z „pikseli” zwrócony do jadącego
+    let cx=X(ds,x)-(str.length*6-1)*u/2; const top=Y(ds,y)+3.5*u, z=-ds;
+    for (const ch of str){
+      const gl_=FONT[ch];
+      if (gl_) for (let r=0;r<7;r++) for (let c=0;c<5;){
+        if (!(gl_[r]>>(4-c)&1)){ c++; continue; }
+        let e=c; while (e<5 && gl_[r]>>(4-e)&1) e++;
+        const a=cx+c*u, b=cx+e*u, t=top-r*u, d=t-u;
+        m.quad([a,d,z],[b,d,z],[b,t,z],[a,t,z],col,em); c=e;
+      }
+      cx+=6*u;
+    }
+  };
+  const bar=(a,b,t,col,em=0)=>{                                // belka między dwoma punktami
+    m.quad([a[0]-t,a[1],a[2]],[a[0]+t,a[1],a[2]],[b[0]+t,b[1],b[2]],[b[0]-t,b[1],b[2]],col,em);
+    m.quad([a[0],a[1]-t,a[2]],[a[0],a[1]+t,a[2]],[b[0],b[1]+t,b[2]],[b[0],b[1]-t,b[2]],col,em);
+  };
+  const P=(ds,x,y)=>[X(ds,x),Y(ds,y),-ds];
+  const beacon=(ds,x,y,col,size)=>beacons.push([X(ds,x),Y(ds,y),-ds,col,size]);
+  const busy=(s,a=90,b=45)=>{ const st=Math.abs(s-stationAt(s)), o=Math.abs(((s-1700)%2600+3900)%2600-1300); return st<a || o<b; };
+  const each=(step,off,behind,fn)=>{ for (let k=Math.ceil((ps-behind-off)/step); k*step+off<ps+FAR-20; k++) fn(k, k*step+off, k*step+off-ps); };
+
+  for (const q of signs) text(q[0],q[1],q[2],q[3],q[4],[.93,.96,.93],.85);
+
+  // druty na słupach po prawej
+  each(55,0,20,(k,s,ds)=>{ for (const dx of [-.8,.8]){
+    const a=P(ds,halfAt(s)+14+dx,8.7), b=P(ds+55,halfAt(s+55)+14+dx,8.7), mid=P(ds+27.5,(halfAt(s)+halfAt(s+55))/2+14+dx,8.25);
+    bar(a,mid,.018,[.05,.05,.06]); bar(mid,b,.018,[.05,.05,.06]);
+  }});
+  // kępy suchej trawy tuż za barierką
+  each(5,0,12,(k,s,ds)=>{ if (ds>150) return;
+    for (const side of [-1,1]){
+      const r=hash(k*3+side); if (r<.45 || (side>0 && busy(s,30,0))) continue;
+      const x=side*(halfAt(s)+(side>0?3.2+r*8:16.8+r*9)), h=.2+hash(k+side*7)*.35;
+      m.tri(P(ds,x-.35,0),P(ds,x,h),P(ds,x+.1,0),[.3,.27,.13]); m.tri(P(ds,x,0),P(ds,x+.3,h*.8),P(ds,x+.4,0),[.24,.22,.11]);
+    }
+  });
+  // billboardy
+  const ADS=[['QUAPOUCH.PL','GRAJ ZA DARMO',[.55,.04,.07]],['SPLIT','RIDE THE LINE',[.04,.05,.09]],['BIG JOE BBQ','EXIT 17',[.6,.25,.03]],
+             ['RIDE SAFE','LOOK TWICE',[.03,.22,.4]],['STAR MOTEL','2 MI AHEAD',[.3,.05,.35]],['ICE COLD SODA','24H',[.02,.3,.22]]];
+  each(390,170,20,(k,s,ds)=>{
+    if (busy(s) || ds<-10) return;
+    const ad=ADS[((k%ADS.length)+ADS.length)%ADS.length], x=halfAt(s)+9, W2=Math.max(ad[0].length,7)*.6+.9;
+    for (const dx of [-W2*.3,W2*.3]) box(ds+.2,x+dx,2.2,.3,4.4,.3,[.22,.23,.26]);
+    box(ds+.1,x,6.2,W2+.3,3.9,.1,[.75,.77,.8],.25); box(ds,x,6.2,W2,3.6,.1,ad[2],.6);
+    text(ds-.12,x,6.75,ad[0],.1,[1,.97,.9],.95); text(ds-.12,x,5.35,ad[1],.065,[1,.85,.35],.9);
+  });
+  // zabudowa: motele, bary, domy, wieże ciśnień
+  each(170,60,30,(k,s,ds)=>{
+    const r=hash(k*1.7), side=hash(k*2.9)<.5?-1:1; if (side>0 && busy(s,110,50) || busy(s,0,35)) return;
+    const h=halfAt(s), x=side*(h+(side>0?25:30));
+    const windows=(w,cnt,y,face)=>{ for (let i=0;i<cnt;i++){ const lit=hash(k*13+i+y)>.35;
+      box(face,x-w/2+(i+.5)*w/cnt,y,w/cnt*.45,.9,.05,lit?[1,.78,.42]:[.07,.08,.12],lit?.85:0); } };
+    if (r<.24){                                          // motel
+      box(ds,x,1.7,17,3.4,6,[.27,.2,.19]); box(ds,x,3.55,17.6,.3,6.6,[.12,.09,.09]); windows(16,7,1.6,ds-3.05);
+      const sx=x-side*11.5; box(ds,sx,3,.25,6,.25,[.3,.3,.34]); box(ds,sx,6.7,4.4,1.7,.2,[.06,.03,.1]);
+      text(ds-.15,sx,6.7,'MOTEL',.13,[1,.2,.55]); beacon(ds-.3,sx,6.7,[.45,.05,.22],7);
+    } else if (r<.44){                                   // bar przy drodze
+      box(ds,x,2,11,4,7,[.16,.2,.25]); box(ds,x,4.15,11.4,.3,7.4,[.7,.1,.12],.35); windows(10,4,1.8,ds-3.55);
+      box(ds-3.6,x,3.45,11,.07,.05,[.2,.9,1],1); box(ds,x,5.2,4.6,1.5,.2,[.04,.05,.09]);
+      text(ds-.15,x,5.2,hash(k)<.5?'DINER':'BAR',.13,[.3,.95,1]); beacon(ds-.3,x,5.2,[.05,.28,.35],7);
+    } else if (r<.66){                                   // domy
+      for (let i=0;i<3;i++){
+        const hx=x+side*(i*10+hash(k+i)*4), dz=(hash(k*5+i)-.5)*30, w=5+hash(k+i*.3)*3;
+        box(ds+dz,hx,1.5,w,3,5,[.2,.17,.16]);
+        m.quad(P(ds+dz-2.6,hx-w/2-.3,3),P(ds+dz-2.6,hx+w/2+.3,3),P(ds+dz,hx,4.6),P(ds+dz,hx,4.6),[.14,.07,.07]);
+        for (const q of [-.28,.28]) if (hash(k*7+i+q)>.3) box(ds+dz-2.55,hx+q*w,1.6,.9,.9,.05,[1,.8,.45],.85);
+      }
+    } else if (r<.78){                                   // wieża ciśnień
+      const tx=x+side*14;
+      for (const [a,b] of [[-2.6,-2.6],[2.6,-2.6],[-2.6,2.6],[2.6,2.6]]) bar(P(ds+b,tx+a,0),P(ds+b*.55,tx+a*.55,12),.14,[.34,.36,.4]);
+      box(ds,tx,14,6,4,6,[.5,.53,.58],.12); box(ds,tx,16.4,3.6,.8,3.6,[.4,.42,.46]); text(ds-3.05,tx,14,'TEXAS',.15,[.1,.12,.2],.3);
+      box(ds,tx,17.1,.2,.5,.2,RED,1); if (((time*1.2+k*.3)|0)%2) beacon(ds,tx,17.4,[1,.05,.03],2.4);
+    }
+  });
+  // pompy naftowe (kiwają się)
+  each(230,135,20,(k,s,ds)=>{
+    const side=hash(k*4.3)<.45?1:-1; if (side>0 && busy(s,110,50)) return;
+    for (let i=0;i<2;i++){
+      const d=ds+i*22, x=side*(halfAt(s)+(side>0?28:31)+hash(k+i)*18), a=Math.sin(time*1.4+k+i*2)*.28, C=[.34,.29,.14];
+      box(d,x,.2,5,.4,1.4,[.15,.15,.17]); bar(P(d,x-.9,.3),P(d,x,3.3),.13,C); bar(P(d,x+.9,.3),P(d,x,3.3),.13,C);
+      const L=[x-Math.cos(a)*2.6,3.3-Math.sin(a)*2.6], R=[x+Math.cos(a)*2,3.3+Math.sin(a)*2];
+      bar(P(d,L[0],L[1]),P(d,R[0],R[1]),.17,C); box(d,L[0],L[1]-.25,.55,1,.6,C); bar(P(d,L[0],L[1]-.6),P(d,L[0],.3),.04,[.3,.3,.32]);
+      box(d,R[0],R[1],.9,.8,.7,[.12,.12,.13]); if (i===0){ box(d,x,3.75,.18,.18,.18,RED,1); }
+    }
+  });
+  // wiatraki i maszty daleko na horyzoncie
+  each(150,20,0,(k,s,ds)=>{
+    const r=hash(k*8.1), side=hash(k*3.3)<.5?-1:1, x=side*(halfAt(s)+75+hash(k*6)*60), on=((time*.9+hash(k)*2)|0)%2;
+    if (r<.45){
+      bar(P(ds,x,0),P(ds,x,30),.3,[.42,.45,.52],.12);
+      for (let i=0;i<3;i++){ const a=time*.9+k+i*2.094; bar(P(ds,x,30),P(ds,x+Math.cos(a)*11,30+Math.sin(a)*11),.22,[.5,.53,.6],.15); }
+      if (on) beacon(ds,x,30.6,[1,.05,.03],3.2);
+    } else if (r<.65){
+      for (const a of [-1.8,1.8]) bar(P(ds,x+a,0),P(ds,x,34),.14,[.4,.15,.12],.1);
+      for (let y=5;y<32;y+=6){ const w=1.8*(1-y/34); bar(P(ds,x-w,y),P(ds,x+w,y),.07,[.4,.4,.45],.1); }
+      if (on){ beacon(ds,x,34.5,[1,.05,.03],3.4); beacon(ds,x,18,[.7,.03,.02],2.2); }
+    }
+  });
+  // miasteczka z oświetlonymi oknami
+  each(1100,520,0,(k,s,ds)=>{
+    const side=k&1?1:-1;
+    for (let i=0;i<14;i++){
+      const d=ds+(hash(k*31+i)-.5)*150, x=side*(halfAt(s)+62+hash(k*17+i)*75), w=5+hash(i+k)*7, h=4+hash(i*3+k)**2*18;
+      if (d<-20 || d>FAR-25) continue;
+      box(d,x,h/2,w,h,w,[.09,.09,.13]);
+      for (let y=1.6;y<h-.8;y+=2.4) for (let q=-w/2+1.2;q<w/2-.8;q+=2){
+        if (hash(k*7+i*19+y*3+q*5)<.6) continue;
+        const a=X(d,x+q), t=Y(d,y), z=-d+w/2+.05;
+        m.quad([a,t,z],[a+.8,t,z],[a+.8,t+1,z],[a,t+1,z],hash(i+y+q)<.8?[1,.76,.4]:[.6,.8,1],.9);
+      }
+    }
+  });
+}
 function buildRoad(ps,px){
-  const m=roadMesh; m.n=0;
+  const m=roadMesh; m.n=0; const signs=[];
   const P=(ds,x,y=0)=>[at(CX,ds)+x-px, at(CY,ds)+y, -ds];
   const strip=(d0,d1,a0,a1,b0,b1,y,col,em=0)=>m.quad(P(d0,a0,y),P(d0,b0,y),P(d1,b1,y),P(d1,a1,y),col,em);
   const box=(ds,x,y,w,h,d,col,em=0)=>m.box(at(CX,ds)+x-px, at(CY,ds)+y, -ds, w,h,d,col,em);
@@ -596,7 +716,7 @@ function buildRoad(ps,px){
     box(ds,x,5.1,9,.5,16,[.75,.1,.12],.35); box(ds,x,4.82,8.4,.06,15.4,[1,.96,.86],1);
     for (const dz of [-5,5]){ box(ds+dz,x,2.4,.35,4.8,.35,[.6,.6,.64]); box(ds+dz,x-1.6,.8,.6,1.6,.9,[.75,.1,.12],.2); box(ds+dz,x-1.92,1.15,.04,.45,.6,[.7,.95,1],.9); }
     box(ds,x+8,2,4,4,13,[.3,.29,.3]); for (let dz=-4.5; dz<=4.5; dz+=3) box(ds+dz,x+5.97,1.7,.05,1.9,2.4,[1,.83,.52],.9);
-    box(ds-19,h+4,3.5,.3,7,.3,[.3,.3,.34]); box(ds-19,h+4,7.6,2.4,1.5,.3,[.85,.08,.1],.9); box(ds-19.2,h+4,7.6,1.6,.35,.06,[.95,.95,.92],.95);
+    box(ds-19,h+4,3.5,.3,7,.3,[.3,.3,.34]); box(ds-19,h+4,7.6,2.4,1.5,.3,[.85,.08,.1],.9); signs.push([ds-19.2,h+4,7.6,'GAS',.13]);
   }
   // bramownice z zielonymi tablicami
   for (let s=Math.ceil((ps-20)/900)*900+350; s<ps+FAR-30; s+=900){
@@ -604,10 +724,12 @@ function buildRoad(ps,px){
     const h=halfAt(s);
     for (const side of [-1,1]) box(ds,side*(h+2.9),3.6,.3,7.2,.3,[.3,.32,.35]);
     box(ds,0,7.1,h*2+6,.28,.28,[.3,.32,.35]);
-    for (const x of [-h*.45,h*.45]){
-      box(ds,x,6.55,4.6,1.9,.08,[.75,.8,.78],.35); box(ds+.06,x,6.55,4.4,1.7,.08,[.02,.3,.18],.45);
-      box(ds+.12,x,6.9,3.2,.22,.06,[.8,.85,.82],.55); box(ds+.12,x-.6,6.4,2,.22,.06,[.8,.85,.82],.55);
-    }
+    const n=Math.round(s/900), DEST=[['AUSTIN','42 MI'],['EXIT 17','GAS FOOD'],['DALLAS','96 MI'],['HOUSTON','128 MI'],['EL PASO','219 MI']];
+    [-h*.45,h*.45].forEach((x,i)=>{
+      const d=DEST[(((n*2+i)%DEST.length)+DEST.length)%DEST.length];
+      box(ds,x,6.55,4.6,1.9,.08,[.75,.8,.78],.35); box(ds-.06,x,6.55,4.4,1.7,.08,[.02,.3,.18],.45);
+      signs.push([ds-.13,x,6.9,d[0],.085], [ds-.13,x,6.15,d[1],.065]);
+    });
   }
   // roboty: tablice 400/250/120 m, tarki, strzałki, pachołki
   for (let i=1;i<sections.length;i++){
@@ -634,7 +756,7 @@ function buildRoad(ps,px){
       box(ds,x,1.9,1.9,1.1,.12,[.05,.05,.06]);
       // grot skierowany do środka jezdni (tam, gdzie trzeba zjechać)
       if (blink) for (const [t,h] of [[-.6,0],[-.3,0],[0,0],[.3,0],[.6,0],[.3,.22],[.3,-.22],[0,.4],[0,-.4]])
-        box(ds+.09,x-side*t,1.9+h,.15,.15,.04,[1,.68,.05],1);
+        box(ds-.09,x-side*t,1.9+h,.15,.15,.04,[1,.68,.05],1);
     }
     for (let s=z.s-30; s<=z.s+TAPER; s+=7){
       const ds=s-ps; if (ds<-12||ds>FAR-30) continue;
@@ -646,6 +768,7 @@ function buildRoad(ps,px){
       for (const side of [-1,1]) cone(m, at(CX,ds)+side*(halfAt(s)+.35)-px, at(CY,ds), -ds);
     }
   }
+  buildScenery(m,ps,px,box,signs);
   m.upload(gl.DYNAMIC_DRAW);
 }
 function cone(m,x,y,z){
@@ -988,7 +1111,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.7';
+const VERSION='0.8';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1742,6 +1865,7 @@ function drawGlows(proj,vm,mirror){
   for (let s=Math.ceil((p.s-5)/LAMP_STEP)*LAMP_STEP; s<p.s+FAR-30; s+=LAMP_STEP) if (lampZone(s)){
     const ds=s-p.s; add(at(CX,ds)+halfAt(s)+1.3-p.x, at(CY,ds)+7.75, -ds, [1,.66,.3], 3.2);
   }
+  for (const b of beacons) add(b[0],b[1],b[2],b[3],b[4]);
   for (const q of sparks){ const ds=q.s-p.s; add(at(CX,ds)+q.x-p.x, at(CY,ds)+q.y, -ds, [1,.62+Math.random()*.25,.2], .16+q.t*.2); }
   for (const c of cars){
     const ds=c.s-p.s; if (ds<-3 || ds>FAR-30) continue;
