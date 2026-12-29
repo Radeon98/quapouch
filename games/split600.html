@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.24</title>
+<title>SPLIT v0.25</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -60,7 +60,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.24</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.25</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -1619,7 +1619,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.24';
+const VERSION='0.25';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2322,11 +2322,11 @@ function drawBike(aspect){
   // ekran: ile motocykla widać w poziomie (pion telefonu -> większy kąt w pionie)
   const fov = clamp(2*Math.atan(.9/aspect), 1.05, 1.5) + (cfg.fov-62)*.006 + .06*Math.pow(clamp(p.v/82,0,1),2.2);
   const proj = mat(fov,aspect); proj[10]=-1.002; proj[14]=-.04004;       // bliska płaszczyzna 2 cm
-  proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6;
+  proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6 + (CANYON ? .2*Math.min(1,Math.abs(p.hang)) : 0);      // w złożeniu motocykl schodzi niżej, żeby było widać drogę
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
   const hang=CANYON?p.hang*sens:0;
-  const eye=[(CANYON ? hang*.33 : side*.14)-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) - .085*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens - .06*Math.abs(hang) + p.gz*.05*cfg.fx];
+  const eye=[(CANYON ? hang*.33 : side*.14)-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) + .035*Math.abs(hang) + .05*p.tuck*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens*(1-.5*Math.abs(hang)) + p.gz*.05*cfg.fx];
   const tilt=.40 - .085*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
   const by=p.look*.6*sens, cy=Math.cos(by), sy=Math.sin(by);
@@ -2901,7 +2901,7 @@ function render(){
   const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
   const headX=(CANYON ? p.hang*.62 : Math.sin(p.head)*.72)*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
-  const eyeY=1.22 - .17*p.tuck*cfg.sens - (CANYON ? .14*Math.abs(p.hang)*cfg.sens : 0);            // schowany za szybą jest niżej
+  const eyeY=1.22 - .17*p.tuck*cfg.sens - (CANYON ? .02*Math.abs(p.hang)*cfg.sens : 0);            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
