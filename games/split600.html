@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.19</title>
+<title>SPLIT v0.20</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -47,7 +47,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.19</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.20</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -861,18 +861,18 @@ function buildRoad(ps,px){
     box(ds,x+8,2,4,4,13,[.3,.29,.3]); for (let dz=-4.5; dz<=4.5; dz+=3) box(ds+dz,x+5.97,1.7,.05,1.9,2.4,[1,.83,.52],.9);
     box(ds-19,h+4,3.5,.3,7,.3,[.3,.3,.34]); box(ds-19,h+4,7.6,2.4,1.5,.3,[.85,.08,.1],.9); signs.push([ds-19.2,h+4,7.6,'GAS',.13]);
   }
-  // bramownice z zielonymi tablicami
-  for (let s=Math.ceil((ps-20)/900)*900+350; s<ps+FAR-30; s+=900){
-    const ds=s-ps; if (ds<-15 || tunnelAt(s,25)) continue;
-    const h=halfAt(s);
-    for (const side of [-1,1]) box(ds,side*(h+2.9),3.6,.3,7.2,.3,[.3,.32,.35]);
-    box(ds,0,7.1,h*2+6,.28,.28,[.3,.32,.35]);
-    const n=Math.round(s/900), DEST=[['AUSTIN','42 MI'],['EXIT 17','GAS FOOD'],['DALLAS','96 MI'],['HOUSTON','128 MI'],['EL PASO','219 MI']];
-    [-h*.45,h*.45].forEach((x,i)=>{
-      const d=DEST[(((n*2+i)%DEST.length)+DEST.length)%DEST.length];
-      box(ds,x,6.55,4.6,1.9,.08,[.75,.8,.78],.35); box(ds-.06,x,6.55,4.4,1.7,.08,[.02,.3,.18],.45);
-      signs.push([ds-.13,x,6.9,d[0],.085], [ds-.13,x,6.15,d[1],.065]);
-    });
+  // bramownice i słupki pod tablice drogowe (same tablice rysuje drawSigns)
+  roadSigns=signList(ps);
+  for (const q of roadSigns){
+    const ds=q.s-ps, h=halfAt(q.s);
+    if (q.gantry){
+      for (const side of [-1,1]){ box(ds+.3,side*(h+2.9),4.1,.28,8.2,.28,[.36,.38,.42],.12); box(ds+.3,side*(h+2.9)-side*.5,7.9,1,.12,.12,[.36,.38,.42],.12); }
+      for (const y of [5.9,8.05]) box(ds+.3,0,y,h*2+6,.14,.14,[.36,.38,.42],.12);
+      for (let x=-h-2; x<h+2; x+=2.2) box(ds+.3,x,6.97,.07,2.15,.07,[.3,.32,.36],.1);
+      for (let x=-h+1; x<h; x+=3.4) box(ds-.55,x,5.35,.5,.08,.25,[1,.93,.75],1);     // lampki podświetlające
+    } else if (q.post){
+      for (const dx of q.w>2 ? [-q.w*.32,q.w*.32] : [0]) box(ds+.08,q.x+dx,(q.y-q.h/2)/2,.12,q.y-q.h/2,.12,[.36,.38,.42]);
+    }
   }
   // roboty: tablice 400/250/120 m, tarki, strzałki, pachołki
   for (let i=1;i<sections.length;i++){
@@ -1291,7 +1291,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.19';
+const VERSION='0.20';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2129,6 +2129,91 @@ function drawSky(aspect,tan,roll,horizon,mir,pitch=0,yaw=0){
   gl.depthMask(true);
 }
 let heading=0;
+/* ---------- tablice drogowe jak w USA ---------- */
+const MI=1609.34;
+const usDist = m => m<300 ? Math.round(m*3.281/100)*100+' FT' : m<.375*MI ? '1/4 MILE' : m<.625*MI ? '1/2 MILE' : m<.875*MI ? '3/4 MILE' : (Math.round(m/MI*2)/2)+(m<1.25*MI?' MILE':' MILES');
+const nextAt = (s,first,gap) => first + Math.max(0,Math.ceil((s-first)/gap))*gap;
+const DEST=[['35','Austin',42],['35E','Dallas',96],['45','Houston',128],['10','San Antonio',57],['20','Fort Worth',31],['10','El Paso',219]];
+let roadSigns=[];
+function signList(ps){
+  const out=[], end=ps+FAR-30, each=(step,off,fn,ahead=0)=>{ for (let k=Math.ceil((ps-20-off)/step); k*step+off<end+ahead; k++) if (k*step+off>0) fn(k,k*step+off); };
+  // bramownice co 900 m: kierunek po lewej, po prawej najbliższe ważne miejsce
+  each(900,350,(k,s)=>{
+    if (tunnelAt(s,25)) return;
+    const h=halfAt(s), d=DEST[k%DEST.length], w=Math.min(6.4,h*.9);
+    const tun=nextAt(s,TUN0,TUN_GAP)-s, gas=nextAt(s,STATION0,STATION_GAP)-s;
+    out.push({s,x:-w/2-.35,y:6.95,w,h:2.5,gantry:true,t:'dest',a:[d[0],d[1],d[2]]});
+    out.push({s,x:w/2+.35,y:6.95,w,h:2.5,t:tun<gas?'tunnel':'gas',a:[usDist(Math.max(80,Math.min(tun,gas)))]});
+  });
+  // przed tunelem: żółte ostrzeżenie; przed stacją: niebieska tablica
+  const side=(s,w,h,y,t,a)=>{ if (s>ps-20 && s<end && s>0 && !tunnelAt(s,10)) out.push({s,x:halfAt(s)+3.9+w/2,y,w,h,post:true,t,a}); };
+  each(TUN_GAP,TUN0,(k,s)=>{ side(s-420,2.3,2.3,3.1,'warn',['TUNNEL','AHEAD']); side(s-190,2.4,1.5,2.7,'lights',[]); },600);
+  each(STATION_GAP,STATION0,(k,s)=>{ side(s-520,3.4,2.2,3.2,'services',[usDist(520)]); },600);
+  each(1300,760,(k,s)=>{ if (Math.abs(nextAt(s-60,STATION0,STATION_GAP)-s)>80 && Math.abs(nextAt(s-500,TUN0,TUN_GAP)-s)>100) side(s,1.25,1.6,2.4,'limit',['75']); });
+  each(MI,200,(k,s)=>{ side(s,.55,1.25,1.5,'mile',[String(237+k)]); });
+  return out;
+}
+const signCache=new Map();
+function signTexture(q){
+  const key=q.t+q.a.join('|')+Math.round(q.w*10)+'x'+Math.round(q.h*10);
+  let e=signCache.get(key); if (e) return e;
+  const u=q.w<1?220:q.w<3?110:80, cv=canvasOf(Math.round(q.w*u),Math.round(q.h*u)), c=cv.getContext('2d'), W_=cv.width, H_=cv.height;
+  const F=(px,wt=700)=>{ c.font=`${wt} ${px}px "Highway Gothic","Overpass",Arial,sans-serif`; };
+  const txt=(str,x,y,px,col='#fff',max=W_*.94,wt=700)=>{ F(px,wt); c.fillStyle=col; c.textAlign='center'; c.textBaseline='middle'; c.fillText(str,x,y,max); };
+  const board=(bg,fg='#f4f6f4',r=.09)=>{ const rr=Math.min(W_,H_)*r, b=Math.min(W_,H_)*.028;
+    c.fillStyle=bg; c.beginPath(); c.roundRect(0,0,W_,H_,rr); c.fill(); c.strokeStyle=fg; c.lineWidth=b; c.beginPath(); c.roundRect(b*1.3,b*1.3,W_-b*2.6,H_-b*2.6,rr*.75); c.stroke(); };
+  const shield=(num,x,y,sz)=>{                                  // tarcza Interstate
+    const path=()=>{ c.beginPath(); c.moveTo(x-sz*.5,y-sz*.36); c.quadraticCurveTo(x-sz*.56,y+sz*.24,x,y+sz*.52); c.quadraticCurveTo(x+sz*.56,y+sz*.24,x+sz*.5,y-sz*.36);
+      c.quadraticCurveTo(x+sz*.3,y-sz*.3,x+sz*.18,y-sz*.44); c.quadraticCurveTo(x,y-sz*.34,x-sz*.18,y-sz*.44); c.quadraticCurveTo(x-sz*.3,y-sz*.3,x-sz*.5,y-sz*.36); c.closePath(); };
+    c.save(); path(); c.fillStyle='#1f4f9e'; c.fill(); c.clip(); c.fillStyle='#b9202c'; c.fillRect(x-sz,y-sz,sz*2,sz*.76); c.restore();
+    path(); c.strokeStyle='#fff'; c.lineWidth=sz*.045; c.stroke(); txt(num,x,y+sz*.08,sz*.44,'#fff',sz*.8,800);
+  };
+  const arrow=(x,y,l,ang)=>{ c.save(); c.translate(x,y); c.rotate(ang); c.fillStyle='#fff'; c.beginPath(); c.moveTo(0,l*.5); c.lineTo(-l*.3,l*.08); c.lineTo(-l*.09,l*.08); c.lineTo(-l*.09,-l*.5); c.lineTo(l*.09,-l*.5); c.lineTo(l*.09,l*.08); c.lineTo(l*.3,l*.08); c.closePath(); c.fill(); c.restore(); };
+  const green='#046a3b';
+  if (q.t==='dest'){ board(green); shield(q.a[0],W_*.15,H_*.3,H_*.36); txt('NORTH',W_*.62,H_*.17,H_*.13); txt(q.a[1],W_*.62,H_*.4,H_*.25,'#fff',W_*.68);
+    txt(q.a[2]+' MILES',W_*.62,H_*.62,H_*.15); arrow(W_*.3,H_*.83,H_*.22,0); arrow(W_*.72,H_*.83,H_*.22,0); }
+  else if (q.t==='tunnel'){ board(green); txt('Lone Star Tunnel',W_/2,H_*.3,H_*.23); txt(q.a[0],W_/2,H_*.57,H_*.2); txt('HEADLIGHTS ON',W_/2,H_*.82,H_*.13,'#ffd84a'); }
+  else if (q.t==='gas'){ board(green); txt('Gas - Food',W_/2,H_*.3,H_*.24); txt(q.a[0],W_*.45,H_*.58,H_*.2); arrow(W_*.83,H_*.6,H_*.3,-Math.PI*.25);
+    c.fillStyle='#f4c81e'; c.fillRect(W_*.28,H_*.74,W_*.44,H_*.18); txt('EXIT ONLY',W_/2,H_*.835,H_*.13,'#111'); }
+  else if (q.t==='warn'){ c.translate(W_/2,H_/2); c.rotate(Math.PI/4); c.fillStyle='#f6c316'; const d=W_*.68; c.beginPath(); c.roundRect(-d/2,-d/2,d,d,d*.07); c.fill(); c.strokeStyle='#111'; c.lineWidth=d*.03; c.strokeRect(-d*.45,-d*.45,d*.9,d*.9); c.setTransform(1,0,0,1,0,0);
+    txt(q.a[0],W_/2,H_*.42,H_*.14,'#111',W_*.72,800); txt(q.a[1],W_/2,H_*.6,H_*.14,'#111',W_*.72,800); }
+  else if (q.t==='lights'){ board('#f4f4ef','#111'); txt('TURN ON',W_/2,H_*.32,H_*.26,'#111'); txt('HEADLIGHTS',W_/2,H_*.68,H_*.26,'#111'); }
+  else if (q.t==='services'){ board('#17459a'); txt('GAS  FOOD  LODGING',W_/2,H_*.22,H_*.14);
+    for (let i=0;i<3;i++){ c.fillStyle='#fff'; c.fillRect(W_*(.1+i*.29),H_*.36,W_*.22,H_*.3); txt(['TEXCO','BIG JOE','STAR'][i],W_*(.21+i*.29),H_*.51,H_*.13,['#c0121f','#a4560d','#4a1d8f'][i],W_*.2,800); }
+    txt('NEXT RIGHT  '+q.a[0],W_/2,H_*.82,H_*.13); }
+  else if (q.t==='limit'){ board('#f4f4ef','#111'); txt('SPEED',W_/2,H_*.17,H_*.15,'#111'); txt('LIMIT',W_/2,H_*.34,H_*.15,'#111'); txt(q.a[0],W_/2,H_*.68,H_*.42,'#111',W_*.9,800); }
+  else { board(green,'#f4f6f4',.14); txt('MILE',W_/2,H_*.2,H_*.15); txt(q.a[0][0],W_/2,H_*.4,H_*.22); txt(q.a[0][1],W_/2,H_*.62,H_*.22); txt(q.a[0][2]||'',W_/2,H_*.84,H_*.22); }
+  e=texture(cv,false); signCache.set(key,e);
+  if (signCache.size>48){ const old=signCache.keys().next().value; gl.deleteTexture(signCache.get(old)); signCache.delete(old); }
+  return e;
+}
+const signProg=program(`
+attribute vec3 aPos; attribute vec2 aUv; uniform mat4 uProj, uView; varying vec2 vUv; varying float vD;
+void main(){ vUv=aUv; vD=length(aPos.xz)*.42; gl_Position=uProj*uView*vec4(aPos,1.); }`, `
+precision mediump float; uniform sampler2D uTex; uniform vec3 uFog; uniform float uDensity; varying vec2 vUv; varying float vD;
+void main(){ vec4 t=texture2D(uTex,vUv); if (t.a<.5) discard;
+  float f=1.-exp(-pow(vD*uDensity,2.));
+  gl_FragColor=vec4(mix(t.rgb*.8, uFog, clamp(f,0.,1.)),1.); }`);
+const SP={pos:gl.getAttribLocation(signProg,'aPos'), uv:gl.getAttribLocation(signProg,'aUv')};
+const SU={}; for (const n of ['uProj','uView','uTex','uFog','uDensity']) SU[n]=gl.getUniformLocation(signProg,n);
+const signBuf=gl.createBuffer(), signData=new Float32Array(30);
+function drawSigns(proj,vm){
+  const p=player; if (!roadSigns.length) return;
+  gl.useProgram(signProg);
+  for (let i=0;i<4;i++) gl.disableVertexAttribArray(i);
+  gl.bindBuffer(gl.ARRAY_BUFFER,signBuf); gl.enableVertexAttribArray(SP.pos); gl.enableVertexAttribArray(SP.uv);
+  gl.vertexAttribPointer(SP.pos,3,gl.FLOAT,false,20,0); gl.vertexAttribPointer(SP.uv,2,gl.FLOAT,false,20,12);
+  gl.uniformMatrix4fv(SU.uProj,false,proj); gl.uniformMatrix4fv(SU.uView,false,vm);
+  gl.uniform3fv(SU.uFog,env.fog); gl.uniform1f(SU.uDensity,env.density); gl.uniform1i(SU.uTex,0); gl.activeTexture(gl.TEXTURE0);
+  for (const q of roadSigns){
+    const ds=q.s-p.s; if (ds<-3 || ds>FAR-35) continue;
+    const x=at(CX,ds)+q.x-p.x, y=at(CY,ds)+q.y, z=-ds, a=x-q.w/2, b=x+q.w/2, lo=y-q.h/2, hi=y+q.h/2;
+    signData.set([a,lo,z,0,1, b,lo,z,1,1, b,hi,z,1,0, a,lo,z,0,1, b,hi,z,1,0, a,hi,z,0,0]);
+    gl.bindTexture(gl.TEXTURE_2D,signTexture(q));
+    gl.bufferData(gl.ARRAY_BUFFER,signData,gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES,0,6);
+  }
+  gl.disableVertexAttribArray(SP.pos); gl.disableVertexAttribArray(SP.uv);
+}
 function drawScene(proj,vm,mir){
   gl.useProgram(scene);
   for (const n in A) gl.enableVertexAttribArray(A[n]);
@@ -2318,6 +2403,7 @@ function render(){
   const bounce=fall ? Math.abs(Math.sin(p.fall.t*11))*Math.max(0,.22-p.fall.t*.16) : 0;
   const vm=view(camRoll,pitch,lerp(eyeY-.2*(1-Math.cos(p.head)),.42,fall)+bounce,headX*(1-fall),yaw*(1-fall));
   drawScene(main,vm,1);
+  drawSigns(main,vm);
   drawWet(main,vm);
   drawGlows(main,vm);
   postFx(cw,ch,lift,yaw);
