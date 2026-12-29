@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.75</title>
+<title>SPLIT v0.76</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.75</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.76</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -767,7 +767,9 @@ function extend(to){
   let z=sections[sections.length-1];
   while (!TEST && z.s < to){                         // roboty drogowe: 5 -> 3 lub 2 -> 5
     const s = sections.length===1 ? 1100 : z.s + (z.n===5 ? rnd(1300,2400) : rnd(420,620));
-    z={s, n: z.n===5 ? (Math.random()<.65?3:2) : 5}; sections.push(z);
+    const n=z.n===5 ? (Math.random()<.65?3:2) : 5; let at_=s;
+    if (n<5 && tollNext(at_-300)<at_+950) at_=tollNext(at_-300)+360;          // bez zwężeń przy bramkach
+    z={s:at_, n}; sections.push(z);
   }
   while (curves.length>2 && curves[1].e < player.s-200) curves.shift();
   while (sections.length>2 && sections[2].s < player.s-300) sections.shift();
@@ -810,6 +812,13 @@ const cityZone = s => !TEST && ((s+2200)%2600)<650;              // centrum mias
 const TUN0=2900, TUN_GAP=5200, TUN_LEN=420;             // tunel co ok. 5 km
 const tunOff = s => ((s-TUN0)%TUN_GAP+TUN_GAP)%TUN_GAP;
 const tunnelAt = (s,pad=0) => !TEST && s>TUN0-pad && (tunOff(s+pad)<TUN_LEN+2*pad);
+/* bramki poboru opłat: wysepki między pasami, przejazd ma ok. 3 m */
+const TOLL0=5600, TOLL_GAP=10400, TOLL_HALF=7.5;
+const tollNext = s => TEST ? 1e12 : TOLL0+Math.max(0,Math.ceil((s-TOLL0)/TOLL_GAP))*TOLL_GAP;
+const tollAt = s => { const t=tollNext(s-TOLL_GAP/2); return t; };          // najbliższa bramka (przed lub za)
+/* stacja: szerokość placu po prawej, który zastępuje barierkę */
+const YARD=13;
+function yardAt(s){ const d=s-stationAt(s); return d>-55 && d<45 ? YARD*smooth((d+55)/18)*smooth((45-d)/18) : 0; }
 const nearStation = s => { const d=((s-STATION0)%STATION_GAP+STATION_GAP)%STATION_GAP; return d<40 || d>STATION_GAP-40; };
 let oncoming=[];
 function updateOncoming(dt){                  // ruch z naprzeciwka (tylko sceneria)
@@ -1198,11 +1207,11 @@ function buildRoad(ps,px){
       strip(ds,e,side*h0,side*h1,side*(h0+2.4),side*(h1+2.4),-.02,[.24,.215,.185]);          // żwir
       strip(ds,e,side*(h0+2.4),side*(h1+2.4),side*(h0+16),side*(h1+16),-.06,[.23,.18,.135]);  // pustynia
       strip(ds,e,side*(h0+16),side*(h1+16),side*(h0+150),side*(h1+150),-.1,[.2,.16,.12]);
-      if (!workAt(s+step/2)) m.quad(P(ds,side*(h0+2.5),.48),P(e,side*(h1+2.5),.48),P(e,side*(h1+2.5),.78),P(ds,side*(h0+2.5),.78),[.46,.47,.5]);
+      if (!workAt(s+step/2) && !(side>0 && yardAt(s+step/2)>1.5)) m.quad(P(ds,side*(h0+2.5),.48),P(e,side*(h1+2.5),.48),P(e,side*(h1+2.5),.78),P(ds,side*(h0+2.5),.78),[.46,.47,.5]);
     }
     s+=step;
   }
-  buildWorks(m,ps,px,strip,box,P); buildEvents(m,ps,px,strip,box,P);
+  buildWorks(m,ps,px,strip,box,P); buildEvents(m,ps,px,strip,box,P); buildStops(m,ps,px,strip,box,P);
   for (const s of jointsIn(ps-20, ps+190)){               // stalowe łączenie w poprzek jezdni
     const ds=s-ps, h=halfAt(s);
     strip(ds-.17,ds+.17,-h,-h,h,h,.006,[.028,.028,.032]);
@@ -1219,7 +1228,7 @@ function buildRoad(ps,px){
   for (let s=Math.ceil((ps-6)/12)*12; s<ps+130; s+=12) for (const side of [-1,1]) box(s-ps, side*(halfAt(s)-.52), .022, .11,.03,.14, side<0?[1,.66,.1]:[.9,.93,1], 1);   // kocie oczka
   // słupki barierek z odblaskami
   for (let s=Math.ceil((ps-20)/8)*8; s<ps+170; s+=8) for (const side of [-1,1]){
-    if (workAt(s)) continue;
+    if (workAt(s) || (side>0 && yardAt(s)>1)) continue;
     const ds=s-ps, x=side*(halfAt(s)+2.52);
     box(ds,x,.35,.1,.7,.1,[.3,.3,.33]);
     if (s%24===0) box(ds,x-side*.07,.72,.04,.1,.06,side<0?[1,.6,.08]:[.8,.85,.9],.85);
@@ -1229,6 +1238,7 @@ function buildRoad(ps,px){
     if (tunnelAt(s,4) || workAt(s)) continue;
     const ds=s-ps;
     for (const side of [-1,1]){
+      if (side>0 && yardAt(s)>1) continue;
       const x=side*(halfAt(s)+2.95);
       box(ds,x,.42,.07,.84,.07,[.2,.2,.23]); box(ds,x,.9,.09,.13,.05,(s%16===0)?[1,.65,.1]:[.75,.8,.9],.8);
     }
@@ -1287,7 +1297,7 @@ function buildRoad(ps,px){
   for (let s=Math.ceil((ps-30)/LAMP_STEP)*LAMP_STEP; s<ps+FAR-30; s+=LAMP_STEP){
     if (!lampZone(s) || tunnelAt(s,30)) continue;
     const ds=s-ps, x=halfAt(s)+3.3, L=-(halfAt(s+28)+3.3);
-    box(ds,x,4,.18,8,.18,[.28,.3,.36]); box(ds,x-1,8,2.1,.1,.1,[.28,.3,.36]); box(ds,x-2,7.9,.7,.14,.34,[.82,.9,1],1);
+    if (!yardAt(s) && Math.abs(s-tollAt(s))>16){ box(ds,x,4,.18,8,.18,[.28,.3,.36]); box(ds,x-1,8,2.1,.1,.1,[.28,.3,.36]); box(ds,x-2,7.9,.7,.14,.34,[.82,.9,1],1); }
     box(ds+28,L,4,.18,8,.18,[.28,.3,.36]); box(ds+28,L+1,8,2.1,.1,.1,[.28,.3,.36]); box(ds+28,L+2,7.9,.7,.14,.34,[.82,.9,1],1);
   }
   // wiadukty nad drogą
@@ -1301,7 +1311,14 @@ function buildRoad(ps,px){
   // stacje benzynowe po prawej
   for (let s=Math.ceil((ps-60-STATION0)/STATION_GAP)*STATION_GAP+STATION0; s<ps+FAR-30; s+=STATION_GAP){
     const ds=s-ps, h=halfAt(s), x=h+10;
-    strip(ds-16,ds+16,h+2.6,h+2.6,h+19,h+19,-.03,[.16,.16,.18]);
+    // plac: zjazd, asfalt, linie, krawężnik przy sklepie
+    for (let a=-56;a<46;a+=4){ const w0=yardAt(s+a), w1=yardAt(s+a+4), e0=halfAt(s+a), e1=halfAt(s+a+4);
+      strip(ds+a,ds+a+4,e0,e1,e0+Math.max(2.6,w0+1.2),e1+Math.max(2.6,w1+1.2),.004,[.1,.103,.115]);
+      if (a<-30) strip(ds+a,ds+a+2,e0-.3,e1-.3,e0-.1,e1-.1,.016,[.92,.92,.9],.12); }
+    strip(ds-38,ds+28,h+13.4,h+13.4,h+19,h+19,.01,[.16,.16,.18]);
+    for (const a of [-30,-24,-18,14,20,26]) strip(ds+a-3,ds+a-2.85,h+13.6,h+13.6,h+18,h+18,.02,[.85,.85,.82],.1);      // miejsca postojowe
+    for (const a of [-34,-32]) { strip(ds+a,ds+a+.5,h+3,h+3,h+9,h+9,.018,[.9,.75,.1],.2); }
+    for (const dz of [-5,5]) box(ds+dz,h+8.4,.09,1.5,.18,3,[.75,.72,.5],.2);
     box(ds,x,5.1,9,.5,16,[.75,.1,.12],.35); box(ds,x,4.82,8.4,.06,15.4,[1,.96,.86],1);
     for (const dz of [-5,5]){ box(ds+dz,x,2.4,.35,4.8,.35,[.6,.6,.64]); box(ds+dz,x-1.6,.8,.6,1.6,.9,[.75,.1,.12],.2); box(ds+dz,x-1.92,1.15,.04,.45,.6,[.7,.95,1],.9); }
     box(ds,x+8,2,4,4,13,[.3,.29,.3]); for (let dz=-4.5; dz<=4.5; dz+=3) box(ds+dz,x+5.97,1.7,.05,1.9,2.4,[1,.83,.52],.9);
@@ -1445,6 +1462,35 @@ function buildEvents(m,ps,px,strip,box,P){
     if (c.pilot){ const h=c.m.h||2.27; box(ds-.3,c.x,h+.08,.9,.16,.3,[1,.6,.05],lit); box(ds-c.m.len/2-.05,c.x,1.75,1.7,.34,.04,[1,.72,.05],.5); }
   }
 }
+function buildStops(m,ps,px,strip,box,P){
+  // parkujące motocykle na stacjach
+  for (let s=Math.ceil((ps-40-STATION0)/STATION_GAP)*STATION_GAP+STATION0; s<ps+220 && !TEST; s+=STATION_GAP){
+    const h=halfAt(s);
+    [[18,'#'],[19.6,'#'],[21.2,'#']].forEach(([a],i)=>{
+      const ds=s+a-ps, x=h+12.6, col=[[.55,.03,.05],[.05,.1,.4],[.6,.6,.62]][i], BK=[.02,.02,.024];
+      for (const o of [-.68,.68]){ box(ds,x+o,.31,.3,.62,.14,BK); box(ds,x+o,.31,.62,.3,.14,BK); box(ds,x+o,.31,.16,.16,.17,[.45,.46,.5]); }
+      box(ds,x,.52,.8,.34,.24,BK); box(ds,x-.1,.83,.55,.28,.34,col,.12); box(ds,x+.42,.8,.55,.14,.24,BK); box(ds,x+.72,.86,.34,.16,.2,col,.12);
+      box(ds,x-.5,.9,.24,.34,.3,col,.12); box(ds,x-.56,1.12,.07,.09,.66,BK); box(ds,x-.66,.93,.06,.14,.18,[1,.95,.8],.6);
+    });
+  }
+  // bramki poboru opłat
+  const T=tollAt(ps), d=T-ps; if (TEST || d<-30 || d>FAR-30) return;
+  const h=halfAt(T), CONC=[.3,.29,.27], ROOF=[.16,.17,.2];
+  box(d,0,5.75,h*2+3,.5,11,ROOF); box(d-5.5,0,5.75,h*2+3,.62,.12,[.3,.12,.5],.35);
+  for (const x of [-(h+1.1),h+1.1]) for (const o of [-4,4]) box(d+o,x,2.75,.4,5.5,.4,[.5,.52,.56]);
+  for (let l=0;l<5;l++){ const x=(l-2)*LANE;                      // lampy pod dachem i strzałki nad pasami
+    for (const o of [-3,3]) box(d+o,x,5.47,1.6,.06,.4,[1,.96,.86],1);
+    box(d-5.6,x,5.18,.42,.42,.06,[.02,.02,.02]); box(d-5.64,x,5.18,.1,.28,.02,[.1,1,.35],1); box(d-5.64,x,5.09,.26,.1,.02,[.1,1,.35],1);
+    strip(d-24,d-8,x-1.3,x-1.3,x-1.15,x-1.15,.018,[.92,.92,.9],.12); strip(d-24,d-8,x+1.15,x+1.15,x+1.3,x+1.3,.018,[.92,.92,.9],.12);
+  }
+  for (let l=1;l<5;l++){ const x=(l-2.5)*LANE;                    // wysepki z budkami
+    box(d,x,.18,.8,.36,15,CONC);
+    for (let i=0;i<5;i++) box(d-7.55,x,.14+i*.2,.8-i*.03,.2,.1,i%2?[.03,.03,.03]:[1,.72,.05],i%2?0:.45);
+    box(d+1,x,1.0,.66,1.3,2.6,[.45,.47,.52]); box(d+1,x,1.98,.64,.66,2.4,[.95,.82,.55],.7); box(d+1,x,2.42,.8,.2,2.8,[.3,.12,.5],.2);
+    box(d-4.2,x,1.9,.12,3.2,.12,[.9,.9,.9]); box(d-4.2,x,3.6,.14,.3,.14,[.85,.05,.04],.8);
+    box(d,x,3.9,.14,3.3,.14,[.5,.52,.56]);
+  }
+}
 function cone(m,x,y,z){
   m.box(x,y+.03,z,.36,.06,.36,DARK);
   m.slab([.14,z-.14,z+.14,y+.06],[.09,z-.09,z+.09,y+.34],[1,.35,.02],0,.55,x);
@@ -1582,8 +1628,8 @@ function updateEvents(){
   events=events.filter(e=>e.s>p.s-120 || (e.type==='convoy' && cars.some(c=>c.wide && c.s>p.s-90)));
   if (state!=='menu' && evNext<p.s+FAR+40){
     const s=Math.max(evNext,p.s+260);
-    if ([-150,-60,0,60,150].every(d=>at5(s+d)) && !tunnelAt(s,120) && !bridgeAt(s,80) && !chase){
-      const list=['crash','hazard','tyre','convoy'].filter(t=>t!==evLast);
+    if ([-150,-60,0,60,150].every(d=>at5(s+d)) && !tunnelAt(s,120) && !bridgeAt(s,80) && Math.abs(s-tollAt(s))>220 && Math.abs(s-stationAt(s))>100 && !chase){
+      const list=['crash','hazard','tyre','convoy'].filter(t=>t!==evLast && (t!=='convoy' || tollNext(s)-s>1500));
       evLast=list[Math.random()*list.length|0]; makeEvent(evLast,s); evNext=s+rnd(1100,2000);
     } else evNext=s+120;
   }
@@ -1687,6 +1733,8 @@ function traffic(dt){
       if (c.blinkT<=0 && c.pending!==undefined){ c.lane=Math.min(c.pending,n-1); c.pending=undefined; c.blinkT=1.8; c.moving=true; }
       else if (c.blinkT<=0){ c.blink=0; c.moving=false; }
     }
+    const dT=c.s-tollAt(c.s), gate=dT>-110 && dT<12;
+    if (gate){ c.next=Math.max(c.next,2); if (c.pending!==undefined){ c.pending=undefined; c.blink=0; c.blinkT=0; } }
     const tx=(c.lane-(n-1)/2)*LANE+(c.off||0);
     c.x+=clamp(tx-c.x,-1.5*dt,1.5*dt);
     // jazda za poprzedzającym autem
@@ -1699,6 +1747,7 @@ function traffic(dt){
     if (c.slowT>0){ c.slowT-=dt; target=c.want*.6; }
     if (lead && gap<22) target=Math.min(target, lead.v*clamp((gap-3)/12,0,1.05));
     let brakeMin=0;
+    if (gate && !c.wide && !c.pilot){ const t=Math.sqrt(100+5*Math.max(0,-dT-9)); if (t<target){ target=t; brakeMin=8; } }
     if (obst!==null){ const t=Math.sqrt(9*Math.max(0,obst-5)); if (t<target){ target=t; brakeMin=10; } }
     c.hornT=Math.max(0,c.hornT-dt);
     let brake=7;                                  // kierowca z tyłu widzi motocykl i hamuje z wyprzedzeniem
@@ -2255,16 +2304,27 @@ function update(dt){
   // paliwo: ok. 9 km na baku przy spokojnej jeździe, mniej przy wysokich obrotach
   if (p.fuel>0 && !p.ign && !TEST) p.fuel=Math.max(0, p.fuel - dt*(.06 + gas*(p.rpm/RED_RPM)**2*.9));
   const st=stationAt(p.s);
-  p.refuel = p.v<2 && Math.abs(st-p.s)<24 && p.x>halfAt(p.s)-LANE*1.35 && p.fuel<100;
+  p.refuel = p.v<2 && Math.abs(st-p.s)<10 && p.x>halfAt(p.s)+4.5 && p.x<halfAt(p.s)+11.5 && p.fuel<100;
   if (p.refuel) p.fuel=Math.min(100,p.fuel+dt*28);
   if (p.fuel<=0 && p.v<.5 && !p.refuel) return outOfFuel();
 
   // barierki
-  const h=halfAt(p.s);
-  if (Math.abs(p.x)>h-.35){
+  const h=halfAt(p.s), lim=h+(p.x>0&&!TEST?yardAt(p.s):0);
+  if (Math.abs(p.x)>lim-.35){
     const side=Math.sign(p.x);
     if (p.vx*side>4.2 && p.v>24) return crash('Uderzenie w barierkę.');
-    p.x=side*(h-.35); p.lean*=.6; if (p.psi*side>0) p.psi*=-.25; p.v*=1-dt*.5; shake=.35; breakCombo();
+    p.x=side*(lim-.35); p.lean*=.6; if (p.psi*side>0) p.psi*=-.25; p.v*=1-dt*.5; shake=.35; breakCombo();
+  }
+  if (!TEST){                                    // dystrybutory i bramki
+    const d=p.s-stationAt(p.s);
+    if ((Math.abs(d-5)<.9 || Math.abs(d+5)<.9) && Math.abs(p.x-(h+8.4))<.65){ if (p.v>8) return crash('Uderzenie w dystrybutor.'); p.x=h+8.4+(p.x<h+8.4?-.66:.66); p.v*=.5; }
+    const T=tollAt(p.s), dt_=p.s-T;
+    if (Math.abs(dt_)<TOLL_HALF){
+      for (let l=1;l<5;l++){ const xi=(l-2.5)*LANE;
+        if (Math.abs(p.x-xi)<.66){ if (p.v>9) return crash('Uderzenie w bramkę poboru opłat.'); p.x=xi+(p.x<xi?-.67:.67); p.v*=.6; } }
+    }
+    if (dt_>=0 && dt_<40 && p.toll!==T){ p.toll=T; const kmh=Math.round(p.v*3.6);
+      if (kmh>80){ const pts=kmh*4; stats.score+=pts; popup('BRAMKA '+kmh+' km/h',pts,'#c79bff'); sound.whoosh(1,.9,.6); sound.whoosh(-1,.9,.6); } }
   }
   // opona na jezdni
   for (const e of events) if (e.type==='tyre' && !e.hit && Math.abs(e.s-p.s)<Math.max(.8,move) && Math.abs(p.x-e.x)<.85){
@@ -2338,7 +2398,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.75';
+const VERSION='0.76';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -3102,11 +3162,11 @@ function paintKey(dt){
 /* ---------- nawigacja: telefon na motocyklu i pełna mapa ---------- */
 const SECTOR=10400;                                   // tyle drogi mieści jedna mapa
 const POI={city:['Miasto','#8f9bb8',150], gas:['Stacja','#4ad07a',300], shib:['Shibuya','#ff4f9a',150], stack:['Węzeł','#c9b48a',260],
-  finish:['Meta','#ffffff',0], tun:['Tunel','#f6c316',450], bridge:['Most','#e0603c',200], power:['Linia WN','#7f8796',0]};
+  finish:['Meta','#ffffff',0], toll:['Bramki','#c79bff',320], tun:['Tunel','#f6c316',450], bridge:['Most','#e0603c',200], power:['Linia WN','#7f8796',0]};
 function places(from,to){
   if (TEST) return [];
   const out=[], add=(type,first,gap)=>{ for (let q=first+Math.max(0,Math.ceil((from-first)/gap))*gap; q<to; q+=gap) out.push({s:q,type}); };
-  add('city',400,2600); add('gas',STATION0,STATION_GAP); add('shib',SHIB0,SPEC_GAP); add('stack',STACK0,SPEC_GAP); add('tun',TUN0,TUN_GAP); add('bridge',BR0,SPEC_GAP);
+  add('city',400,2600); add('gas',STATION0,STATION_GAP); add('toll',TOLL0,TOLL_GAP); add('shib',SHIB0,SPEC_GAP); add('stack',STACK0,SPEC_GAP); add('tun',TUN0,TUN_GAP); add('bridge',BR0,SPEC_GAP);
   return out.sort((a,b)=>a.s-b.s);
 }
 const metres = d => d<950 ? Math.round(d/50)*50+' m' : (d/1000).toFixed(1)+' km';
@@ -3231,7 +3291,7 @@ function toggleMap(){
   // najbliższe takie miejsce przed nami, a gdy już minięte — pierwsze na tej mapie
   $('map').querySelector('b').textContent=TEST?'MAPA · TOR TESTOWY':'MAPA · I-35 NORTH';
   const all=places(from,from+SECTOR);
-  for (const type of ['city','gas','shib','stack','tun','bridge']){
+  for (const type of ['city','gas','toll','shib','stack','tun','bridge']){
     const list=all.filter(q=>q.type===type), q=list.find(u=>u.s-POI[type][2]>player.s+50) || list[0];
     if (q) add(POI[type][0]+' · '+(q.s/1000).toFixed(1)+' km',()=>teleport(q.s-POI[type][2]));
   }
@@ -3418,7 +3478,7 @@ function hud(){
   if (!phoneOn && nx && nx.n<sections[i].n && nx.s-p.s<240)
     text('⚠ ZWĘŻENIE: '+nx.n+(nx.n===1?' PAS':nx.n<5?' PASY':' PASÓW')+' ZA '+Math.ceil((nx.s-p.s)/10)*10+' m',cx,top+110,17,(time*4|0)%2?'#ffd23f':'#fff','center');
   const dst=stationAt(p.s+STATION_GAP/2-30)-p.s;
-  const msg = p.refuel ? 'TANKOWANIE '+Math.floor(p.fuel)+'%' : p.fuel>=100 ? '' : (dst<450 && dst>-24 && p.fuel<70) ? (dst>24?'⛽ STACJA ZA '+Math.ceil(dst/10)*10+' m · prawy pas':'⛽ STÓJ NA PRAWYM PASIE') : p.fuel<=0 ? 'BRAK PALIWA' : p.fuel<20 ? 'REZERWA' : '';
+  const msg = p.refuel ? 'TANKOWANIE '+Math.floor(p.fuel)+'%' : p.fuel>=100 ? '' : (dst<450 && dst>-24 && p.fuel<70) ? (dst>24?'⛽ STACJA ZA '+Math.ceil(dst/10)*10+' m · zjazd po prawej':'⛽ ZJEDŹ W PRAWO I STAŃ PRZY DYSTRYBUTORZE') : p.fuel<=0 ? 'BRAK PALIWA' : p.fuel<20 ? 'REZERWA' : '';
   if (msg) text(msg,cx,top+132,15,'#5ee7ff','center');
   popups.forEach((q,j)=>{
     const a=1-clamp((q.t-.7)/.5,0,1); g.globalAlpha=a;
@@ -3637,6 +3697,7 @@ function signList(ps){
       out.push({s,x:w/2+.35,y:6.95,w,h:2.5,t:'jp',a:['新宿','Shinjuku','4 km']});
       return;
     }
+    if (Math.abs(s-tollAt(s))<60) return;
     out.push({s,x:-w/2-.35,y:6.95,w,h:2.5,gantry:true,t:'dest',a:[d[0],d[1],d[2]]});
     out.push({s,x:w/2+.35,y:6.95,w,h:2.5,t:tun<gas?'tunnel':'gas',a:[usDist(Math.max(80,Math.min(tun,gas)))]});
   });
@@ -3646,6 +3707,8 @@ function signList(ps){
   each(STATION_GAP,STATION0,(k,s)=>{ side(s-520,3.4,2.2,3.2,'services',[usDist(520)]); },600);
   each(1300,760,(k,s)=>{ if (Math.abs(nextAt(s-60,STATION0,STATION_GAP)-s)>80 && Math.abs(nextAt(s-500,TUN0,TUN_GAP)-s)>100) side(s,1.25,1.6,2.4,'limit',['75']); });
   each(MI,200,(k,s)=>{ side(s,.55,1.25,1.5,'mile',[String(237+k)]); });
+  each(TOLL_GAP,TOLL0,(k,s)=>{ side(s-500,3,2,3,'toll',['TOLL PLAZA',usDist(500)]); side(s-200,3,2,3,'toll',['TOLL PLAZA','KEEP LANE']);
+    if (s>ps-20 && s<end) out.push({s:s-6.2,x:0,y:6.25,w:7,h:1.1,t:'toll',a:['TXTAG EXPRESS','NO STOP']}); },600);
   each(95,40,(k,s)=>{ if (shibAt(s,-20) && s>ps-20) out.push({...shibScreen(k,s),t:'screen',a:[String((k+Math.floor(time/6))&3)]}); });
   return out;
 }
@@ -3679,6 +3742,7 @@ function signTexture(q){
   else if (q.t==='tunnel'){ board(green); txt('Lone Star Tunnel',W_/2,H_*.3,H_*.23); txt(q.a[0],W_/2,H_*.57,H_*.2); txt('HEADLIGHTS ON',W_/2,H_*.82,H_*.13,'#ffd84a'); }
   else if (q.t==='gas'){ board(green); txt('Gas - Food',W_/2,H_*.3,H_*.24); txt(q.a[0],W_*.45,H_*.58,H_*.2); arrow(W_*.83,H_*.6,H_*.3,-Math.PI*.25);
     c.fillStyle='#f4c81e'; c.fillRect(W_*.28,H_*.74,W_*.44,H_*.18); txt('EXIT ONLY',W_/2,H_*.835,H_*.13,'#111'); }
+  else if (q.t==='toll'){ board('#4a1d7a'); txt(q.a[0],W_/2,H_*.36,H_*.3,'#fff',W_*.9,800); txt(q.a[1],W_/2,H_*.72,H_*.22,'#ffd84a',W_*.9); }
   else if (q.t==='warn'){ c.translate(W_/2,H_/2); c.rotate(Math.PI/4); c.fillStyle='#f6c316'; const d=W_*.68; c.beginPath(); c.roundRect(-d/2,-d/2,d,d,d*.07); c.fill(); c.strokeStyle='#111'; c.lineWidth=d*.03; c.strokeRect(-d*.45,-d*.45,d*.9,d*.9); c.setTransform(1,0,0,1,0,0);
     txt(q.a[0],W_/2,H_*.42,H_*.14,'#111',W_*.72,800); txt(q.a[1],W_/2,H_*.6,H_*.14,'#111',W_*.72,800); }
   else if (q.t==='lights'){ board('#f4f4ef','#111'); txt('TURN ON',W_/2,H_*.32,H_*.26,'#111'); txt('HEADLIGHTS',W_/2,H_*.68,H_*.26,'#111'); }
@@ -3745,6 +3809,14 @@ function drawScene(proj,vm,mir){
     } else if (env.night>.1) M.head.draw();
     if (c.hazard){ if (blink){ M.left.draw(); M.right.draw(); } } else if (c.blink && blink) (c.blink<0?M.left:M.right).draw();
     if (M.red) ((time*4|0)%2 ? M.red : M.blue).draw();
+  }
+  if (!TEST){                                          // auta zaparkowane przy stacji (prawdziwe modele)
+    const st=stationAt(p.s+180), ds0=st-p.s;
+    if (ds0>-40 && ds0<240) [['sedan',-27,3],['pickup',-21,1],['suv',21+3,6]].forEach(([type,a,col])=>{
+      const l=CARLIB[type], M=l?l[0]:MODELS[type], ds=ds0+a; if (ds<-12 || (mir<=0)) return;
+      gl.uniform3f(U.uOff, at(CX,ds)+halfAt(st+a)+15.8-p.x, at(CY,ds), -ds); gl.uniform1f(U.uYaw,Math.PI/2);
+      gl.uniform3fv(U.uTint,PAINT[col]); gl.uniform1f(U.uCar,1); M.body.draw(); gl.uniform1f(U.uCar,0);
+    });
   }
   if (mir>0) for (const o of oncoming){
     const ds=o.s-p.s; if (ds<-12 || ds>FAR-30) continue;
