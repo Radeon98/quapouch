@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.47</title>
+<title>SPLIT v0.48</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.47</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.48</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -179,6 +179,8 @@ button.alt{background:#2a2d3a}
     <div class="hint" id="hpInfo"></div>
     <label>Waga motocykla<input type="range" name="weight" min="0.5" max="1.6" step="0.1"><span></span></label>
     <label>Ręczne biegi (Q / E)<input type="range" name="manual" min="0" max="1" step="1"><span></span></label>
+    <label>Strzały i burble z wydechu<input type="range" name="pops" min="0" max="1" step="0.05"><span></span></label>
+    <div class="hint">Typ wydechu: zakładka 6 Wygląd albo garaż.</div>
   </div>
   <div class="page" data-page="2" hidden>
     <label>Asysta skrętu<input type="range" name="assist" min="0" max="1" step="0.05"><span></span></label>
@@ -1205,7 +1207,7 @@ function cone(m,x,y,z){
 const env = {top:[.012,.028,.085], hor:[.06,.11,.21], fog:[.05,.07,.115], amb:[.25,.3,.42], sun:[.17,.24,.4], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, skel:0, assist:.65, vibe:1, rain:.5, weight:.8, fx:1, fov:62, hp:120, high:0};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, skel:0, assist:.65, vibe:1, rain:.5, weight:.8, fx:1, fov:62, hp:120, high:0, pops:.5};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -1869,7 +1871,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.47';
+const VERSION='0.48';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1948,7 +1950,12 @@ const sound={
     this.filter=c.createBiquadFilter(); this.filter.type='lowpass'; this.filter.Q.value=.8;
     this.body=c.createBiquadFilter(); this.body.type='peaking'; this.body.frequency.value=900; this.body.Q.value=.9;
     this.eng=c.createGain(); this.eng.gain.value=0;
-    this.filter.connect(this.body); this.body.connect(this.eng); this.eng.connect(this.master);
+    this.tone=c.createBiquadFilter(); this.tone.type='lowshelf'; this.tone.frequency.value=180;
+    this.shaper=c.createWaveShaper(); { const k=new Float32Array(1024); for (let i=0;i<1024;i++){ const x=i/511.5-1; k[i]=Math.tanh(x*4)/Math.tanh(4); } this.shaper.curve=k; }
+    this.raspF=c.createBiquadFilter(); this.raspF.type='bandpass'; this.raspF.frequency.value=1400; this.raspF.Q.value=.7; this.rasp=c.createGain(); this.rasp.gain.value=0;
+    this.filter.connect(this.body); this.body.connect(this.tone); this.tone.connect(this.eng); this.eng.connect(this.master);
+    this.body.connect(this.shaper); this.shaper.connect(this.raspF); this.raspF.connect(this.rasp); this.rasp.connect(this.eng);
+    this.fx=c.createGain(); this.fx.gain.value=1; this.fx.connect(this.master);
     const buf=c.createBuffer(1,c.sampleRate*2,c.sampleRate), d=buf.getChannelData(0);
     for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
     this.noise=buf;
@@ -1999,7 +2006,7 @@ const sound={
     if (!this.echo){                                   // echo silnika w tunelu
       const d=this.ctx.createDelay(.3), fb=this.ctx.createGain(), wet=this.ctx.createGain();
       d.delayTime.value=.085; fb.gain.value=.5; wet.gain.value=0;
-      this.eng.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(this.master); this.echo=wet;
+      this.eng.connect(d); this.fx.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(this.master); this.echo=wet;
     }
     this.echo.gain.setTargetAtTime(tunnelAt(p.s)?.75:0,t,.15);
     if (!this.layers) return;
@@ -2030,9 +2037,40 @@ const sound={
     if (p.shift) vol*=.35;
     if (t-this.blipAt<.14) vol*=1.35;
     vol*=1-.38*smooth((p.v-35)/45)*(1-.5*clamp(p.tuck,0,1));      // wiatr przykrywa silnik
-    this.eng.gain.setTargetAtTime(running?vol:0,t,running?(p.shift?.012:.05):.04);
-    this.filter.frequency.setTargetAtTime(load?2200+rpm*.32:800+rpm*.15,t,.06);
+    const ex=cfg.exhaust|0, EX=[{vol:.85,cut:.72,low:0,rasp:0},{vol:1,cut:1,low:3,rasp:.12},{vol:1.18,cut:1.25,low:6,rasp:.26}][ex];
+    this.eng.gain.setTargetAtTime(running?vol*EX.vol:0,t,running?(p.shift?.012:.05):.04);
+    this.filter.frequency.setTargetAtTime((load?2200+rpm*.32:800+rpm*.15)*EX.cut,t,.06);
     this.body.gain.setTargetAtTime(load?5:0,t,.08);
+    this.tone.gain.setTargetAtTime(EX.low,t,.1);
+    this.rasp.gain.setTargetAtTime(running?EX.rasp*(load?1:.4)*(.4+.6*rpm/RED_RPM):0,t,.05);
+    // strzały przy zmianie biegu w górę i burble po puszczeniu gazu
+    const POP=[.25,.65,1][ex]*cfg.pops;
+    if (running && this.lastGear && p.gear>this.lastGear && this.lastRpm>11000 && Math.random()<POP*.45) this.pop(1+(Math.random()<POP*.5), .55+.35*ex/2);
+    if (running && this.wasLoad && !load && !p.shift && rpm>6500 && POP>0) this.burbleUntil=t+(.45+.9*POP)*(rpm/RED_RPM+.3);
+    if (running && !load && t<(this.burbleUntil||0) && t>(this.nextCrackle||0)){
+      const left=(this.burbleUntil-t);
+      this.crackle(clamp(left,.15,1)*(.16+.2*ex/2)*(.5+POP*.6));
+      this.nextCrackle=t+rnd(.03,.13)*(1.3-POP*.5);
+    }
+    if (load) this.burbleUntil=0;
+    this.wasLoad=load; this.lastGear=p.gear; this.lastRpm=rpm;
+  },
+  pop(n,v){                                     // strzał: krótki huk z niskim „tąpnięciem”
+    const c=this.ctx;
+    for (let k=0;k<n;k++){ const t=c.currentTime+.035+k*rnd(.05,.09);
+      const s=c.createBufferSource(), f=c.createBiquadFilter(), gn=c.createGain(); s.buffer=this.noise;
+      f.type='lowpass'; f.frequency.setValueAtTime(2600,t); f.frequency.exponentialRampToValueAtTime(260,t+.07);
+      gn.gain.setValueAtTime(.0001,t); gn.gain.exponentialRampToValueAtTime(v,t+.004); gn.gain.exponentialRampToValueAtTime(.0001,t+.09);
+      s.connect(f); f.connect(gn); gn.connect(this.fx); s.start(t,Math.random()); s.stop(t+.1);
+      const o=c.createOscillator(), og=c.createGain(); o.frequency.setValueAtTime(95,t); o.frequency.exponentialRampToValueAtTime(40,t+.08);
+      og.gain.setValueAtTime(v*.9,t); og.gain.exponentialRampToValueAtTime(.0001,t+.1); o.connect(og); og.connect(this.fx); o.start(t); o.stop(t+.11);
+    }
+  },
+  crackle(v){                                   // trzask z wydechu przy zamkniętym gazie
+    const c=this.ctx, t=c.currentTime, d=rnd(.012,.035), s=c.createBufferSource(), f=c.createBiquadFilter(), gn=c.createGain(); s.buffer=this.noise;
+    f.type='bandpass'; f.frequency.value=rnd(500,1700); f.Q.value=.9;
+    gn.gain.setValueAtTime(.0001,t); gn.gain.exponentialRampToValueAtTime(Math.max(.002,v),t+.003); gn.gain.exponentialRampToValueAtTime(.0001,t+d);
+    s.connect(f); f.connect(gn); gn.connect(this.fx); s.start(t,Math.random()); s.stop(t+d+.01);
   },
   jingle(v){
     if (!this.ctx || v<.008) return;
@@ -3256,13 +3294,14 @@ function computeFeel(){
 }
 /* ---------- garaż i wygląd ---------- */
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const LOOK_DEF={paint:'#1c1d21', finish:0, glove:'#1e2026', helmet:'#111216', keyText:'SPLIT', keyColor:'#c41628', dashColor:'#4fc3ff', dashType:0, suit:'#1e2026'};
+const LOOK_DEF={paint:'#1c1d21', finish:0, glove:'#1e2026', helmet:'#111216', keyText:'SPLIT', keyColor:'#c41628', dashColor:'#4fc3ff', dashType:0, suit:'#1e2026', exhaust:1};
 for (const k in LOOK_DEF) if (cfg[k]===undefined) cfg[k]=LOOK_DEF[k];
 const SW=['#1c1d21','#e9ebf0','#c41628','#ff7a00','#ffd400','#19a35b','#1463ff','#7a2cff'];
 // [klucz, etykieta, typ, opcje, widok w garażu]
 const LOOK=[
   ['paint','Lakier','color',null,'bike'],
   ['finish','Wykończenie','pick',['Połysk','Mat','Carbon'],'bike'],
+  ['exhaust','Wydech','pick',['Seryjny','Sportowy','Przelotowy'],'bike'],
   ['helmet','Kask','color',null,'bike'],
   ['suit','Kombinezon','color',null,'cockpit'],
   ['glove','Rękawice','color',null,'cockpit'],
@@ -3518,7 +3557,7 @@ function showTab(n){
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>showTab(+b.dataset.tab);
 const SWITCHES=['manual','vibe','skel'];
 for (const i of document.querySelectorAll('#cfg input[type=range]:not([name=hp])')){
-  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):i.name.startsWith('assist')?Math.round(i.value*100)+'%':i.value; }; show();
+  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):(i.name.startsWith('assist')||i.name==='pops')?Math.round(i.value*100)+'%':i.value; }; show();
   i.oninput=()=>{ cfg[i.name]=+i.value; show(); saveCfg(); };
 }
 function toggleBeam(){ cfg.high=cfg.high?0:1; saveCfg(); $('qBeam').classList.toggle('on',!!cfg.high); popup(cfg.high?'DŁUGIE ŚWIATŁA':'ŚWIATŁA MIJANIA','', '#7fb4ff'); }
