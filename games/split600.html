@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.23</title>
+<title>SPLIT v0.24</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -60,7 +60,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.23</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.24</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -1217,7 +1217,7 @@ let best=0; try{ best=+localStorage.getItem('split600.best')||0; }catch(e){}
 const keys={gas:false,brake:false,left:false,right:false,space:false};
 
 function reset(){
-  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,psi:0,knee:false,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
+  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hang:0,hangVel:0,psi:0,knee:false,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
   resetRoad(); extend(FAR+600);
   cars=[]; copT=rnd(35,60);
   if (CANYON) [420,900,1500,2150,2900,3600,4300,5000].filter(q=>q<FINISH-150).forEach(q=>{ const type=['sedan','suv','hatch','pickup'].find(t=>MODELS[t])||pickType(); const t2=pickType();
@@ -1457,21 +1457,29 @@ function update(dt){
   const input=clamp((keys.right?1:0)-(keys.left?1:0) + gpad.steer + tilt.steer, -1, 1);
   p.steer+=(input-p.steer)*ease(CANYON ? (cfg.assist?10:4) : lerp(12,6.5,hs),dt);
   const quick=keys.space?1.45:1, weight=cfg.weight, heavy=smooth((p.v-10)/55);
-  let target=p.steer*(keys.space?.8:lerp(.6,.66,hs))*clamp(p.v/11,.3,1)*(1-.22*brk);   // hamulec prostuje motocykl
   if (CANYON){
-    // kąt, jakiego wymaga łuk przy tej prędkości: tan(θ) = v²/(g·R)
-    const ahead=curv(p.s+p.v*.22), need=Math.atan(p.v*p.v*ahead/9.81), st=p.steer;
-    if (!cfg.assist) target=st*LEAN_MAX;
-    else if (Math.abs(need)>.05) target = st*need>0 ? need*Math.min(1,Math.abs(st)*1.05) + st*.2 : st*.6;
-    else target = st*.36;
-    target=clamp(target,-LEAN_MAX,LEAN_MAX)*clamp(p.v/9,.3,1)*(1-.18*brk);
-  }
+    // 1) kierowca przenosi ciężar: płynnie, im dłużej trzymasz, tym głębiej schodzi z siedzenia
+    const rate=(Math.abs(input)>Math.abs(p.body) || input*p.body<0 ? 2.9 : 2.0)*(keys.space?1.35:1);
+    p.body+=clamp(input-p.body,-rate*dt,rate*dt);
+    spring(p,'hang', p.body, 9, 1, dt);
+    // 2) motocykl kładzie się za ciałem: sprężyna bez szarpnięć, im szybciej i ciężej, tym spokojniej
+    const need=Math.atan(p.v*p.v*curv(p.s+p.v*.25)/9.81);       // tan(θ) = v²/(g·R)
+    let gain=LEAN_MAX;                                           // bez asysty pełny zakres
+    if (cfg.assist) gain=lerp(.5, clamp(Math.abs(need)+.28,.45,LEAN_MAX), smooth(p.hang*Math.sign(need)*3+.5));
+    const target=p.hang*gain*clamp(p.v/9,.3,1)*(1-.18*brk);
+    spring(p,'lean', target, lerp(8.8,6.4,smooth((p.v-10)/55))/Math.sqrt(cfg.weight), .9, dt);
+    p.lean=clamp(p.lean,-LEAN_MAX,LEAN_MAX);
+    // kierownica: lekki przeciwskręt na wejściu, potem prawie prosto
+    p.bar=lerp(p.bar, -(target-p.lean)*.4 + p.lean*.06 + p.hang*.3*(1-clamp(p.v/17,0,1)), ease(10,dt));
+  } else {
+  let target=p.steer*(keys.space?.8:lerp(.6,.66,hs))*clamp(p.v/11,.3,1)*(1-.22*brk);   // hamulec prostuje motocykl
   const err=target-p.lean;
   const snap=CANYON?1.3:1, maxRate=lerp(2.5,1.3,heavy)*quick*snap/weight, maxAcc=lerp(13,6,heavy)*quick*snap/(weight*weight);
   const rate=Math.sign(err)*Math.min(maxRate, Math.abs(err)*6.5, Math.sqrt(1.5*maxAcc*Math.abs(err)));   // wyhamowanie przechyłu przed celem
   const roll_a=clamp((rate-p.leanVel)*14, -maxAcc, maxAcc);
   p.leanVel+=roll_a*dt; p.lean+=p.leanVel*dt;
   p.bar=lerp(p.bar, -err*lerp(.18,.55,hs) - roll_a*.022*clamp(p.v/15,0,1) + p.lean*.07 + p.steer*.34*(1-clamp(p.v/17,0,1)), ease(12,dt));
+  }
   const k=curv(p.s);
   p.vis=CANYON ? p.lean : p.lean + Math.atan(p.v*p.v*k/9.81)*.6;   // przechył = skręt kierowcy + łuk drogi
   spring(p,'head', p.vis, 7.5, .74, dt);         // głowa dogania motocykl
@@ -1481,7 +1489,7 @@ function update(dt){
   spring(p,'tuck', tuckT, 4.2, .85, dt);
   // wzrok: w zakręt, przy zmianie pasa zerka w tę stronę, na postoju lekko się rozgląda
   const idleLook=p.v<1 ? Math.sin(time*.55)*Math.sin(time*.23)*.07 : 0;
-  spring(p,'look', (CANYON ? p.head*.12 + curv(p.s+10+p.v*.45)*(9+p.v*.4)*.75 : p.head*.2 + p.v*p.v*k*.012) + p.steer*.055 + idleLook, 6, .9, dt);
+  spring(p,'look', (CANYON ? p.hang*.07 + curv(p.s+10+p.v*.45)*(9+p.v*.4)*.75 : p.head*.2 + p.v*p.v*k*.012) + p.steer*.055 + idleLook, 6, .9, dt);
   // podmuchy od ciężarówek i lekkie myszkowanie
   let gust=0, air=0;
   for (const c of cars){
@@ -1497,7 +1505,7 @@ function update(dt){
     // kierunek względem drogi: złożenie skręca motocykl, łuk drogi „ucieka” spod kół
     const grip=clamp(p.v/6,0,1);
     p.psi+=(9.81*Math.tan(p.lean)/Math.max(p.v,7) - p.v*k)*grip*dt;
-    p.psi-=p.psi*(cfg.assist?2.3:1.5)*dt;
+    p.psi-=p.psi*(cfg.assist?1.5:1.1)*dt;
     p.psi=clamp(p.psi,-.5,.5);
     p.vx=p.v*Math.sin(p.psi)*grip + counter*.5;
     // kolano na asfalcie
@@ -1611,7 +1619,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.23';
+const VERSION='0.24';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2300,7 +2308,7 @@ function toggleMap(){
 function teleport(to){
   if (state!=='play') start();
   const p=player;
-  Object.assign(p,{cheat:true,t:.01,psi:0,s:to,x:CANYON?LANE/2:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
+  Object.assign(p,{cheat:true,t:.01,psi:0,body:0,hang:0,hangVel:0,s:to,x:CANYON?LANE/2:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
   resetRoad(); extend(to+FAR+600);
   if (CANYON) cars=cars.filter(c=>c.s>to+60); else { cars=[]; for (let q=to+60;q<to+FAR;q+=rnd(38,70)) spawn(q); }
   oncoming=[]; popups=[]; sparks=[]; Object.assign(mult,{combo:0,comboT:0,line:null,cross:[],lastSlot:null});
@@ -2317,14 +2325,15 @@ function drawBike(aspect){
   proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6;
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
-  const eye=[side*.14-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens + p.gz*.05*cfg.fx];
+  const hang=CANYON?p.hang*sens:0;
+  const eye=[(CANYON ? hang*.33 : side*.14)-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) - .085*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens - .06*Math.abs(hang) + p.gz*.05*cfg.fx];
   const tilt=.40 - .085*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
   const by=p.look*.6*sens, cy=Math.cos(by), sy=Math.sin(by);
   const turn=[cy,0,sy,0, 0,1,0,0, -sy,0,cy,0, 0,0,0,1];                   // obrót głowy w zakręt
   const shift=[1,0,0,0, 0,1,0,0, 0,0,1,0, -eye[0],-eye[1],-eye[2],1];
   // na ekranie motocykl jest przechylony o tyle, o ile złożył się bardziej niż głowa
-  const a=-(p.vis - p.head*(CANYON?.52:HEAD_ROLL)*sens)*.62*cfg.lean, c=Math.cos(a), s=Math.sin(a), py=-.55, pz=-.6;
+  const a=-(p.vis - p.head*(CANYON?.27:HEAD_ROLL)*sens)*(CANYON?.52:.62)*cfg.lean, c=Math.cos(a), s=Math.sin(a), py=-.55, pz=-.6;
   const roll=[c,s,0,0, -s,c,0,0, 0,0,1,0, s*py, py-c*py, 0,1];
   let vm = mul(roll, mul(look, mul(turn, shift)));
   if (state==='crash' && p.fall){
@@ -2888,11 +2897,11 @@ function render(){
   const jx=(noise(83,1)*(p.rpm/RED_RPM)**2*.0022 + noise(47,2)*p.rough*.006 + noise(29,3)*p.buffet*.006)*calm;
   const jy=(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(71,7)*smooth((p.v-40)/40)*.0035 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
   computeFeel();
-  const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*(CANYON?.52:HEAD_ROLL)*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
+  const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*(CANYON?.27:HEAD_ROLL)*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
   const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
-  const headX=Math.sin(p.head)*.72*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
+  const headX=(CANYON ? p.hang*.62 : Math.sin(p.head)*.72)*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
-  const eyeY=1.22 - .17*p.tuck*cfg.sens;            // schowany za szybą jest niżej
+  const eyeY=1.22 - .17*p.tuck*cfg.sens - (CANYON ? .14*Math.abs(p.hang)*cfg.sens : 0);            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
