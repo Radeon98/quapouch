@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.72</title>
+<title>SPLIT v0.73</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.72</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.73</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.72';
+const VERSION='0.73';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2831,6 +2831,7 @@ function chainStep(dt){
   if (state==='play' && sp>.13 && chain.ring<0 && p.v<30){ chain.ring=rnd(.09,.22); sound.jingle(clamp(sp*.14,0,.07)*(1-p.v/30)); }
 }
 function drawKey(dt){                        // ozdoba: błąd w niej nie może zatrzymać gry
+  if (!cfg.keyOn){ chain.p=null; return; }              // wyłączony w garażu / ustawieniach: ani rysunku, ani dzwonienia
   g.save(); try{ paintKey(dt); }catch(e){ console.error('brelok',e); } finally{ g.restore(); }
 }
 function paintKey(dt){
@@ -3687,7 +3688,7 @@ function computeFeel(){
 /* ---------- garaż i wygląd ---------- */
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const VINYLS=['Brak','Ostrza','Odłamki','Tribal','Wyścigowe'];
-const LOOK_DEF={exh:0, vinyl:0, vinylColor:'#0b0c0f', screenOp:35, screenColor:'#232833', paint:'#1c1d21', finish:0, glove:'#1e2026', helmet:'#111216', keyText:'SPLIT', keyColor:'#c41628', dashColor:'#4fc3ff', dashType:0, tribal:'#e9ebf0', exhaust:1};
+const LOOK_DEF={exh:0, vinyl:0, vinylColor:'#0b0c0f', screenOp:35, screenColor:'#232833', paint:'#1c1d21', finish:0, glove:'#1e2026', helmet:'#111216', keyText:'SPLIT', keyColor:'#c41628', dashColor:'#4fc3ff', dashType:0, keyOn:1, tribal:'#e9ebf0', exhaust:1};
 for (const k in LOOK_DEF) if (cfg[k]===undefined) cfg[k]=LOOK_DEF[k];
 if (!(cfg.vinyl<VINYLS.length)) cfg.vinyl=0;
 if (cfg.dashType>1) cfg.dashType=1;
@@ -3705,6 +3706,7 @@ const LOOK=[
   ['helmet','Kask','color',null,'bike'],
   ['dashType','Zegary','pick',['Analogowe','Cyfrowe TFT'],'cockpit'],
   ['dashColor','Podświetlenie zegarów','color',null,'cockpit'],
+  ['keyOn','Brelok','pick',['Wyłączony','Włączony'],'cockpit'],
   ['keyText','Napis na breloku','text',null,'cockpit'],
   ['keyColor','Kolor breloka','color',null,'cockpit'],];
 const garage={view:'bike', spin:.9, drag:null};
