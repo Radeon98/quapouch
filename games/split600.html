@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.32</title>
+<title>SPLIT v0.33</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -72,7 +72,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.32</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.33</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button><button type="button" class="alt" data-map="test">Tor testowy<small>szeroka pętla do testów</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -112,7 +112,8 @@ button.alt{background:#2a2d3a}
     <label>Ręczne biegi (Q / E)<input type="range" name="manual" min="0" max="1" step="1"><span></span></label>
   </div>
   <div class="page" data-page="2" hidden>
-    <label>Asysta skrętu<input type="range" name="assist" min="0" max="1" step="0.05"><span></span></label>
+    <label>Asysta – autostrada<input type="range" name="assist" min="0" max="1" step="0.05"><span></span></label>
+    <label>Asysta – canyon i tor<input type="range" name="assistBends" min="0" max="1" step="0.05"><span></span></label>
     <button id="tilt" type="button">Sterowanie przechyłem telefonu: WYŁ.</button>
   </div>
   <div class="page" data-page="3" hidden>
@@ -1283,7 +1284,7 @@ function cone(m,x,y,z){
 const env = {top:[.02,.03,.075], hor:[.115,.1,.135], fog:[.085,.075,.098], amb:[.27,.27,.34], sun:[.17,.2,.29], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, assist:1, vibe:1, rain:.5, weight:1, fx:1, fov:62, hp:120};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, assist:1, assistBends:0, vibe:1, rain:.5, weight:1, fx:1, fov:62, hp:120};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -1503,9 +1504,9 @@ function speedFeel(dt, prev){
 const WB=1.375, COM_H=.62;
 // TUNE: autostrada ma szybsze przełożenie ciała (przeciskanie między autami), canyon i tor spokojniejsze
 const TUNE={road:{full:[.6,.8], start:.7, rate:[4,3.2], wn:[6.4,5.6], range:[.44,.44], manual:.62, fix:1.2, roll:1.6, fast:1, back:.17, hang:.18, hr:[.55,1]},
-            bends:{full:[1.5,2.3], start:.4, rate:[2.2,1.5], wn:[5.6,4.3], range:[.65,.35], manual:.92, fix:1.1, roll:2, fast:.68, back:.4, hang:1, hr:[.5,.6]}};
+            bends:{full:[1.1,1.6], start:.4, rate:[2.4,1.9], wn:[5.6,4.6], range:[.65,.35], manual:.92, fix:1.1, roll:1.8, fast:.8, back:.4, hang:.65, hr:[.45,1]}};
 function bikePhysics(p,input,dt,brk){
-  const T=BENT?TUNE.bends:TUNE.road, aid=clamp(cfg.assist,0,1);
+  const T=BENT?TUNE.bends:TUNE.road, aid=clamp(BENT?cfg.assistBends:cfg.assist,0,1);   // na zakrętach domyślnie 0: o przechyle decyduje gracz
   // kierowca: ciało narasta z czasem trzymania, przy prędkości wolniej i płycej
   const quickness=smooth((p.v-25)/45), full=lerp(T.full[0],T.full[1],quickness);
   if (Math.abs(input)>.15){
@@ -1544,7 +1545,7 @@ function bikePhysics(p,input,dt,brk){
   // kierowca jako osobna bryła: wzrok idzie pierwszy, biodra za nim, motocykl toczy się pod kaskiem, głowa dogania
   spring(p,'hr', p.lean*T.hr[0], 4.6, T.hr[1], dt);                    // na autostradzie głowa nie buja się po skręcie
   p.hv=p.hang*T.hang;                                                 // ile zwieszenia widać w kamerze i na motocyklu
-  spring(p,'hx', p.hv*.66+p.lean*.14, 5.2, BENT?.62:1, dt);
+  spring(p,'hx', p.hv*.66+p.lean*.14, 5.2, 1, dt);
   // kierunek jazdy wynika z obu kół: kąt przodu i rozstaw osi
   const yawRate=p.v*Math.tan(p.delta)/WB;
   p.psi=clamp(p.psi+(yawRate - p.v*Math.cos(p.psi)*kp)*dt, -1.2, 1.2);
@@ -1732,7 +1733,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.32';
+const VERSION='0.33';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -3166,7 +3167,7 @@ function showTab(n){
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>showTab(+b.dataset.tab);
 const SWITCHES=['manual','vibe'];
 for (const i of document.querySelectorAll('#cfg input[type=range]:not([name=hp])')){
-  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):i.name==='assist'?Math.round(i.value*100)+'%':i.value; }; show();
+  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):i.name.startsWith('assist')?Math.round(i.value*100)+'%':i.value; }; show();
   i.oninput=()=>{ cfg[i.name]=+i.value; show(); saveCfg(); };
 }
 $('cfgClose').onclick=togglePanel;
