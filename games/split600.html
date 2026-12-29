@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.15</title>
+<title>SPLIT v0.16</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.15</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.16</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -1283,7 +1283,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.15';
+const VERSION='0.16';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1831,7 +1831,7 @@ function drawKey(dt){
   g.lineTo(c.x-n2[0],c.y-n2[1]); g.lineTo(b.x-n1[0],b.y-n1[1]); g.lineTo(a.x-n0[0],a.y-n0[1]); g.closePath(); g.fill();
   g.strokeStyle=lit(235,120,130); g.lineWidth=Math.max(1,u*.0009); g.setLineDash([u*.004,u*.003]); g.stroke(); g.setLineDash([]);
   if (face>.35){
-    let ang=Math.atan2(c.y-a.y,c.x-a.x); if (Math.cos(ang)<0) ang+=Math.PI;
+    const ang=Math.atan2(c.y-a.y,c.x-a.x);              // napis przyszyty do tasiemki: zawsze od kółka w dół
     g.translate((a.x+c.x+2*b.x)/4,(a.y+c.y+2*b.y)/4); g.rotate(ang); g.scale(1,face);
     g.fillStyle=lit(245,240,240); g.font=`italic 900 ${Math.max(7,c.s*.022)}px system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('SPLIT',0,0);
   }
