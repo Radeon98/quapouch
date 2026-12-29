@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.73</title>
+<title>SPLIT v0.74</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.73</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.74</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -195,7 +195,9 @@ button.alt{background:#2a2d3a}
   <div class="page" data-page="4" hidden>
     <label>Rozmycie prędkości<input type="range" name="blur" min="0" max="1.5" step="0.1"><span></span></label>
     <label>Poświata świateł<input type="range" name="glow" min="0" max="1.5" step="0.1"><span></span></label>
-    <label>Deszcz na szybce<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
+    <label>Deszcz (siła)<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
+    <label>Pogoda<input type="range" name="wx" min="0" max="1" step="1"><span></span></label>
+    <label>Pora nocy<input type="range" name="tod" min="0" max="3" step="1"><span></span></label>
   </div>
   <div class="page" data-page="5" hidden>
     <label>Tłumienie drgań<input type="range" name="damp" min="0" max="1" step="0.05"><span></span></label>
@@ -367,7 +369,7 @@ precision mediump float;
 #endif
 varying vec2 v;
 uniform vec3 uTop, uFog, uSea;
-uniform float uAspect, uTan, uRoll, uHorizon, uPitch, uMir, uTime, uHeading, uCity;
+uniform float uAspect, uTan, uRoll, uHorizon, uPitch, uMir, uTime, uHeading, uCity, uDawn, uMist;
 uniform sampler2D uMoon;
 float h21(vec2 p){ p = mod(p, 97.); return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
@@ -384,7 +386,7 @@ void main(){
   if (uMir > 0.) {                                      // księżyc stoi w miejscu na ekranie
     vec2 d = (v - vec2(.64, .5))*vec2(uAspect, 1.)/.085;
     float r = length(d);
-    vec3 moon = texture2D(uMoon, clamp(d*vec2(.5,-.5)*.72 + .5, 0., 1.)).rgb;
+    vec3 moon = texture2D(uMoon, clamp(d*vec2(.5,-.5)*.72 + .5, 0., 1.)).rgb*(1. - .7*uDawn);
     col = mix(col, max(col, moon), 1. - smoothstep(.95, 1.25, r));
     col += vec3(.55,.62,.8)*.09*exp(-r*r*.3);
   }
@@ -396,6 +398,7 @@ void main(){
     float cl = smoothstep(.47, .78, fbm(q*vec2(1.3, 1.6)))*smoothstep(.015, .08, e)*(1. - smoothstep(.45, .8, e));
     float under = fbm(q*vec2(1.3, 1.6) + vec2(0., .22));                               // grubość tuż pod: jaśniejszy spód
     vec3 lit = mix(vec3(.035,.038,.062), vec3(.19,.105,.085)*(.45 + .75*uCity), exp(-e*4.5)*(.4 + .9*under));
+    lit = mix(lit, vec3(.62,.30,.22)*(.6 + .7*under), uDawn*exp(-e*3.5));
     col = mix(col, lit, cl*.85);
     for (int i = 0; i < 2; i++) {                                                      // samoloty: czerwone, zielone i biały błysk
       float k = float(i), t = fract(uTime*(.0085 - .0022*k) + .13 + .47*k);
@@ -406,6 +409,8 @@ void main(){
               + vec3(1.)*lamp(d, .0032)*(.22 + strobe*1.1))*fade;
     }
   }
+  col += vec3(1.05,.50,.16)*uDawn*exp(-max(e,0.)*8.)*(.55 + .45*cos(az - .5))*smoothstep(-.02,.01,e);   // zorza
+  col = mix(col, uFog*1.15, uMist*(.35 + .65*exp(-max(e, 0.)*5.)));                  // mgła i ulewa zasłaniają niebo
   if (e < 0.) col = mix(uFog, uSea, smoothstep(0., -.09, e));
   gl_FragColor = vec4(col, 1.);
 }`);
@@ -421,7 +426,7 @@ const glowBuf = gl.createBuffer(), glowData = new Float32Array(7*512);
 const A = {}, U = {}, S = {};
 for (const n of ['aPos','aCol','aNor','aEm']) A[n] = gl.getAttribLocation(scene, n);
 for (const n of ['uVin','uVinyl','uVinA','uVinB','uVinQ','uBikePaint','uFade','uPaintCol','uTex','uCarTex','uAsph','uStudio','uCarbon','uMatte','uCarb','uMetal','uExh','uBeam','uLaneOff','uCone','uRot','uFill','uCar','uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
-for (const n of ['uTop','uHor','uFog','uSea','uHill','uAspect','uTan','uRoll','uHorizon','uPitch','uHeading','uMir','uTime','uStars','uMoon','uCity']) S[n] = gl.getUniformLocation(sky, n);
+for (const n of ['uTop','uHor','uFog','uSea','uHill','uAspect','uTan','uRoll','uHorizon','uPitch','uHeading','uMir','uTime','uStars','uMoon','uCity','uDawn','uMist']) S[n] = gl.getUniformLocation(sky, n);
 const skyA = gl.getAttribLocation(sky, 'a');
 const skyBuf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
@@ -1363,8 +1368,46 @@ function cone(m,x,y,z){
 /* ---------- noc ---------- */
 const env = {top:[.012,.028,.085], hor:[.06,.11,.21], fog:[.05,.07,.115], amb:[.25,.3,.42], sun:[.17,.24,.4], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
+/* ---------- pora nocy i pogoda: zmieniają się z przejechaną drogą ---------- */
+const atmo = {rain:.3, wet:1, fog:0, dry:0, late:0, dawn:0, traffic:1, zone:'', tz:''};
+const ENV0 = {top:env.top, hor:env.hor, fog:env.fog, sun:env.sun};
+const mix3 = (a,b,t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+const bump = (x,a,b,r) => smooth((x-a)/r)*smooth((b-x)/r);      // 1 wewnątrz [a,b], łagodne brzegi o długości r
+const TOD_LEN=15000, WX_LEN=7300;
+function updateAtmo(dt){                       // dt<0: ustaw od razu (nowa jazda)
+  const s=player.s, t=s%TOD_LEN, w=s%WX_LEN;
+  let late=smooth((t-4500)/900)*smooth((10500-t)/900), dawn=smooth((t-9800)/2500)*smooth((TOD_LEN-t)/1200);
+  if (cfg.tod){ late=cfg.tod==2?1:0; dawn=cfg.tod==3?1:0; }
+  let rain=cfg.rain, fog=0, dry=0;
+  if (!cfg.wx && !TEST){
+    const wall=bump(w,4500,6100,140), br=((s-BR0-BR_LEN/2+SPEC_GAP/2)%SPEC_GAP+SPEC_GAP)%SPEC_GAP-SPEC_GAP/2;
+    dry=bump(w,1700,3600,350); fog=s>BR0-900?smooth(1-(Math.abs(br)-150)/450):0;
+    rain=cfg.rain*(.35*(1-dry)*(1-wall) + 2*wall)*(1-.7*fog);
+  }
+  const k=dt<0?1:Math.min(1,dt*.8);
+  const wet=cfg.wx||TEST ? 1 : clamp(1-dry+fog*.3, 0, 1);
+  atmo.rain=Math.min(1,rain); atmo.wet+=(wet-atmo.wet)*(dt<0?1:Math.min(1,dt*.25));
+  atmo.fog+=(fog-atmo.fog)*k; atmo.dry+=(dry-atmo.dry)*k; atmo.late+=(late-atmo.late)*k; atmo.dawn+=(dawn-atmo.dawn)*k;
+  atmo.traffic=1-.75*atmo.late-.3*atmo.dawn;
+  const zone = atmo.rain>.6?'ŚCIANA DESZCZU':fog>.5?'MGŁA NAD RZEKĄ':dry>.6?'SUCHY ODCINEK':'';
+  const tz = late>.6?'3:00 · PUSTA DROGA':dawn>.35?'ŚWITA':'';
+  if (dt>=0 && state==='play'){
+    if (zone && zone!==atmo.zone) popup(zone,'','#9fd4ff');
+    if (tz && tz!==atmo.tz) popup(tz,'','#ffc98a');
+  }
+  atmo.zone=zone; atmo.tz=tz;
+  const d=atmo.dawn, l=atmo.late, f=atmo.fog, y=atmo.dry, r=cfg.wx?0:atmo.rain*atmo.rain;
+  env.top=mix3(mix3(ENV0.top,[.006,.012,.042],l), [.11,.2,.4], d);
+  env.hor=mix3(mix3(ENV0.hor,[.03,.055,.12],l), [.7,.38,.22], d);
+  let col=mix3(mix3(ENV0.fog,[.028,.04,.072],l), [.3,.21,.19], d);
+  col=mix3(col,[.11,.085,.065],y*.6*(1-d));
+  col=mix3(col,mix3([.13,.15,.19],[.34,.29,.29],d),f);
+  env.fog=mix3(col,[.085,.1,.135],r*.8);
+  env.sun=mix3(ENV0.sun,[.55,.34,.24],d);
+  atmo.dens=.0095*f + .0046*r - .0009*y;
+}
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, skel:0, assist:.65, vibe:1, rain:.5, weight:.8, fx:1, fov:62, hp:120, high:0, pops:.5};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, skel:0, assist:.65, vibe:1, rain:.5, weight:.8, fx:1, fov:62, hp:120, high:0, pops:.5, tod:0, wx:0};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -1374,7 +1417,7 @@ function setPower(hp){
   cfg.hp=Math.round(clamp(+hp||STOCK_HP,50,200)); POWER=Math.cbrt(cfg.hp/STOCK_HP); GEARS=BASE_GEARS.map(g=>Math.round(g*POWER));
 }
 setPower(cfg.hp);
-let player, cars, state='menu', stats, mult, popups=[], shake=0, time=0;
+let atmoT=0, player, cars, state='menu', stats, mult, popups=[], shake=0, time=0;
 let best=0; try{ best=+localStorage.getItem('split600.best')||0; }catch(e){}
 const keys={gas:false,brake:false,left:false,right:false,space:false};
 
@@ -1382,7 +1425,7 @@ function reset(){
   player={beam:cfg.high,s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,body:0,hold:0,holdDir:0,hang:0,hangVel:0,hv:0,seg:newSeg(),com:0,eps:0,push:0,psi:0,delta:0,phase:0,trace:[],hr:0,hrVel:0,hx:0,hxVel:0,knee:false,scrape:0,t:0,cheat:false,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,kick:0,kickVel:0,rearHit:0,blip:0,pass:null,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100,wh:0,whv:0,sp:0,spv:0,air:0,airT:0};
   chase=null;
   resetRoad(); extend(FAR+600);
-  cars=[]; copT=rnd(35,60);
+  cars=[]; copT=rnd(35,60); updateAtmo(-1);
   if (!TEST) for (let s=60;s<FAR;s+=rnd(38,70)) spawn(s);
   stats={score:0,near:0,split:0,max:0,dist:0,cones:{}};
   mult={speed:1,close:1,style:1,total:1,heat:0,combo:0,comboT:0,hold:0,line:null,cross:[],lastSlot:null,label:''};
@@ -1503,7 +1546,7 @@ function traffic(dt){
   }
   // dogęszczanie ruchu
   const n=sections[secAt(p.s+300)].n, density=cars.filter(c=>c.s>p.s).length;
-  if (density < 2+n) spawn(p.s+rnd(260,FAR));
+  if (density < (2+n)*atmo.traffic) spawn(p.s+rnd(260,FAR));
   if (p.v>12 && p.v<20 && Math.random()<dt*.4) spawn(p.s-rnd(70,85));
 }
 
@@ -2121,7 +2164,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.73';
+const VERSION='0.74';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2247,7 +2290,7 @@ const sound={
       n.buffer=this.noise; n.loop=true; hp.type='highpass'; hp.frequency.value=3200; gn.gain.value=0;
       n.connect(hp); hp.connect(gn); gn.connect(this.master); n.start(0,Math.random()); this.rainG=gn;
     }
-    this.rainG.gain.setTargetAtTime(on && !tunnelAt(p.s)?cfg.rain*(.05+p.v/82*.06):0,t,.2);
+    this.rainG.gain.setTargetAtTime(on && !tunnelAt(p.s)?atmo.rain*(.05+p.v/82*.06):0,t,.2);
     if (!this.scrapeG){                                // ślizg kolana po asfalcie
       const n=this.ctx.createBufferSource(), bp=this.ctx.createBiquadFilter(), gn=this.ctx.createGain();
       n.buffer=this.noise; n.loop=true; bp.type='bandpass'; bp.frequency.value=1500; bp.Q.value=1.4; gn.gain.value=0;
@@ -3025,7 +3068,7 @@ function teleport(to){
   const p=player;
   Object.assign(p,{cheat:true,t:.01,psi:0,scrape:0,knee:false,body:0,hold:0,holdDir:0,hang:0,hangVel:0,hv:0,seg:newSeg(),com:0,eps:0,push:0,hr:0,hrVel:0,hx:0,hxVel:0,s:to,x:0,delta:0,v:22,gear:3,ign:0,lean:0,leanVel:0,vis:0,steer:0,fuel:100});
   resetRoad(); extend(to+FAR+600);
-  cars=[]; if (!TEST) for (let q=to+60;q<to+FAR;q+=rnd(38,70)) spawn(q);
+  cars=[]; updateAtmo(-1); if (!TEST) for (let q=to+60;q<to+FAR;q+=rnd(38,70)) spawn(q);
   oncoming=[]; popups=[]; sparks=[]; Object.assign(mult,{combo:0,comboT:0,line:null,cross:[],lastSlot:null});
   $('map').hidden=true; $('cfg').hidden=true; paused=false; document.activeElement.blur();
 }
@@ -3316,10 +3359,11 @@ function postFx(cw,ch,lift,yaw){
 
 let drops=[], rainT=0, rainLast=0;
 function drawRain(dt){                         // krople na wizjerze: pęd powietrza rozpycha je na boki i w górę
-  if (cfg.rain<=0){ drops=[]; return; }
+  const rain=atmo.rain;
+  if (rain<=.01 && !drops.length) return;
   const v=state==='play'||state==='crash'?player.v:0, cx=W/2, cy=H*.62, k=Math.min(W,H)/700;
   const dry=tunnelAt(player.s);
-  rainT+=dry?0:dt*cfg.rain*(10+v*.35);
+  rainT+=dry?0:dt*rain*(10+v*.35);
   while (rainT>1){ rainT--; if (drops.length<90) drops.push({x:Math.random()*W, y:Math.random()*H*.85, r:(2+Math.random()**3*6)*k, t:0, life:1.2+Math.random()*3}); }
   const wind=Math.max(0,v-14)*.0095;
   for (const d of drops){
@@ -3335,8 +3379,8 @@ function drawRain(dt){                         // krople na wizjerze: pęd powie
     g.fillStyle=`rgba(225,235,255,${.75*a})`; g.beginPath(); g.arc(d.x-d.r*.25,d.y+d.r*.3,d.r*.42,0,6.283); g.fill();
   }
   drops=drops.filter(d=>d.t<d.life && d.x>-20 && d.x<W+20 && d.y>-20 && d.y<H+20);
-  g.strokeStyle=`rgba(175,195,230,${.18*cfg.rain})`; g.lineWidth=1; g.beginPath();       // padający deszcz
-  for (let i=0;i<(dry?0:Math.round(70*cfg.rain));i++){
+  g.strokeStyle=`rgba(175,195,230,${.18*rain})`; g.lineWidth=1; g.beginPath();       // padający deszcz
+  for (let i=0;i<(dry?0:Math.round(70*rain+160*Math.max(0,rain-.6)));i++){
     const x=Math.random()*W, y=Math.random()*H, l=(10+Math.random()*22)*k*(1+v/60);
     const sx=(x-cx)/W*v*.02, sy=1-(v/82)*.4;
     g.moveTo(x,y); g.lineTo(x+sx*l,y+sy*l);
@@ -3394,7 +3438,7 @@ function drawSky(aspect,tan,roll,horizon,mir,pitch=0,yaw=0){
   gl.uniform1f(S.uAspect,aspect); gl.uniform1f(S.uTan,tan); gl.uniform1f(S.uRoll,roll); gl.uniform1f(S.uHorizon,horizon);
   gl.uniform1f(S.uHeading,heading+yaw); gl.uniform1f(S.uPitch,pitch);
   const off=TEST?1e9:((player.s+2200)%2600), near=off<650?1:Math.max(1-(off-650)/500, 1-(2600-off)/700, 0);   // łuna rośnie przy centrum
-  gl.uniform1f(S.uCity,.55+.45*smooth(near)); gl.uniform1f(S.uMir,mir);
+  gl.uniform1f(S.uCity,(.55+.45*smooth(near))*(1-.35*atmo.late)*(1-.6*atmo.dawn)*(1-atmo.fog)); gl.uniform1f(S.uMist,clamp(atmo.fog+(cfg.wx?0:.7*Math.max(0,atmo.rain-.4)/.6),0,.92)); gl.uniform1f(S.uDawn,atmo.dawn*(1-.8*atmo.fog)); gl.uniform1f(S.uMir,mir);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.depthMask(true);
 }
@@ -3562,14 +3606,14 @@ const WU={}; for (const n of ['uProj','uView','uShadow','uScroll']) WU[n]=gl.get
 const wetBuf=gl.createBuffer(), wetData=new Float32Array(9*6*460);
 function drawWet(proj,vm){
   const p=player; let n=0;
-  const quad4=(P,uv,col,a)=>{ for (const i of [0,1,2,0,2,3]) wetData.set([P[i][0],P[i][1],P[i][2],col[0],col[1],col[2],a,uv[i][0],uv[i][1]], n++*9); };
+  let wk=1; const quad4=(P,uv,col,a)=>{ for (const i of [0,1,2,0,2,3]) wetData.set([P[i][0],P[i][1],P[i][2],col[0],col[1],col[2],a*wk,uv[i][0],uv[i][1]], n++*9); };
   const vis=cars.filter(c=>c.s-p.s>-BACK+6 && c.s-p.s<FAR-40 && !(rp && c.hide));
   const pt=(ds,x,y)=>[at(CX,ds)+x-p.x, at(CY,ds)+y, -ds];
   for (const c of vis){                    // cienie
     const ds=c.s-p.s, w=c.m.w/2+.35, l=c.m.len/2+.45;
     quad4([pt(ds-l,c.x-w,.02),pt(ds-l,c.x+w,.02),pt(ds+l,c.x+w,.02),pt(ds+l,c.x-w,.02)], [[-1,-1],[1,-1],[1,1],[-1,1]], [0,0,0], .8);
   }
-  const shadows=n;
+  const shadows=n; wk=atmo.wet;
   for (const c of vis){                    // odbicia: od auta w stronę patrzącego
     const rear=c.s-p.s-c.m.len/2;
     if (rear<-2) continue;
@@ -3951,8 +3995,10 @@ function render(){
   if (state==='garage' && garage.view==='bike') return drawGarage();
   const p=player, cw=glc.width, ch=glc.height;
   const tun=tunnelAt(p.s) ? clamp(Math.min(tunOff(p.s),TUN_LEN-tunOff(p.s))/25,0,1) : 0;
-  env.amb=[lerp(.25,.62,tun), lerp(.3,.46,tun), lerp(.42,.33,tun)];
-  env.density=.0038 - .0012*p.beam;
+  updateAtmo(clamp(time-atmoT,0,.05)); atmoT=time;
+  const dw=atmo.dawn;
+  env.amb=[lerp(lerp(.25,.45,dw),.62,tun), lerp(lerp(.3,.39,dw),.46,tun), lerp(lerp(.42,.45,dw),.33,tun)];
+  env.density=.0038 - .0012*p.beam + atmo.dens*(1-tun);
   path(p.s); buildRoad(p.s,p.x);
   const aspect=cw/ch;
   // FOV rośnie nieliniowo z prędkością
@@ -4053,7 +4099,7 @@ function showTab(n){
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>showTab(+b.dataset.tab);
 const SWITCHES=['manual','vibe','skel'];
 for (const i of document.querySelectorAll('#cfg input[type=range]:not([name=hp])')){
-  i.value=cfg[i.name]; const show=()=>{ i.nextElementSibling.textContent=SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):(i.name.startsWith('assist')||i.name==='pops')?Math.round(i.value*100)+'%':i.value; }; show();
+  i.value=cfg[i.name]; const show=()=>{ const names={wx:['wg miejsca','stała'], tod:['z trasą','północ','3:00','świt']}[i.name]; i.nextElementSibling.textContent=names?names[+i.value]:SWITCHES.includes(i.name)?(+i.value?'wł.':'wył.'):(i.name.startsWith('assist')||i.name==='pops')?Math.round(i.value*100)+'%':i.value; }; show();
   i.oninput=()=>{ cfg[i.name]=+i.value; show(); saveCfg(); };
 }
 function toggleBeam(){ cfg.high=cfg.high?0:1; saveCfg(); $('qBeam').classList.toggle('on',!!cfg.high); popup(cfg.high?'DŁUGIE ŚWIATŁA':'ŚWIATŁA MIJANIA','', '#7fb4ff'); }
