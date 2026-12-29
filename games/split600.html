@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.77</title>
+<title>SPLIT v0.78</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -122,7 +122,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.77</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.78</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -759,7 +759,9 @@ const TAPER = 150;                                   // długość zwężenia w 
 let TEST=false;      // TEST: tor testowy — ta sama droga i fizyka co autostrada, tylko szeroka i bez ruchu
 function nextCurve(c){                               // długie proste, rzadkie łagodne łuki; zawsze te same, więc mapa = droga
   const i=c.i+1, r=n=>hash(i*3.17+n), straight=c.k!==0;
-  return {i, s:c.e, e:c.e+(straight?900+r(1)*1000:280+r(2)*200), k:straight?0:(r(3)<.5?-1:1)*(.00035+r(4)*.00045)};
+  if (TEST) return {i, s:c.e, e:c.e+(straight?900+r(1)*1000:280+r(2)*200), k:straight?0:(r(3)<.5?-1:1)*(.00035+r(4)*.00045)};
+  // autostrada: krótsze proste i długie łuki (promień od ok. 900 m)
+  return {i, s:c.e, e:c.e+(straight?350+r(1)*700:420+r(2)*520), k:straight?0:(r(3)<.5?-1:1)*(.00045+r(4)*.00062), ramp:200};
 }
 const firstCurve = () => ({i:0,s:-500,e:700,k:0});
 function resetRoad(){ curves=[firstCurve()]; sections=[{s:-500,n:TEST?10:5}]; }
@@ -786,7 +788,18 @@ function lanesAt(s){
   return lerp(a.n, b.n, smooth((s-b.s)/TAPER));
 }
 function halfAt(s){ return lanesAt(s)*LANE/2 + .7; }
-const hill = s => TEST ? 0 : 1.1*Math.sin(s/260) + .5*Math.sin(s/110+2);
+/* wzniesienie przed centrum (miasto wyłania się zza grzbietu), zjazd pod wiaduktem i mniejszy garb;
+   przy moście, tunelu, estakadzie, bramkach i stacjach droga zostaje płaska */
+const win = (x,c,w) => { const d=((x-c)%2600+3900)%2600-1300; return Math.abs(d)<w ? .5+.5*Math.cos(Math.PI*d/w) : 0; };   // okres 2600 m, bez skoków
+function flatness(s){
+  const away = (first,gap,a,b) => { const m=(a+b)/2, d=Math.abs((((s-first-m)%gap)+gap*1.5)%gap-gap/2)-(b-a)/2; return smooth(d/220); };
+  return Math.min(away(SHIB0,SPEC_GAP,0,SHIB_LEN), away(BR0,SPEC_GAP,0,BR_LEN), away(TUN0,TUN_GAP,0,TUN_LEN), away(TOLL0,TOLL_GAP,-40,40), away(STATION0,STATION_GAP,-60,50));
+}
+function hill(s){
+  if (TEST) return 0;
+  const x=(s+2200)%2600;
+  return 1.1*Math.sin(s/260) + .5*Math.sin(s/110+2) + (8*win(x,2420,360) - 3.6*win(x,1300,190) + 4.2*win(x,1900,260))*flatness(s);
+}
 const N = (BACK+FAR)/STEP+1, CX=new Float32Array(N), CY=new Float32Array(N), I0=BACK/STEP;
 function path(ps){
   const slope=(hill(ps+2)-hill(ps-2))/4;
@@ -2435,7 +2448,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.77';
+const VERSION='0.78';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
