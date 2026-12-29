@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.71</title>
+<title>SPLIT v0.72</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.71</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.72</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.71';
+const VERSION='0.72';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2713,15 +2713,30 @@ function makeDashFace(){                      // nieruchome tło: podświetlona 
   c.moveTo(590,460); c.lineTo(988,442); c.lineTo(988,640); c.lineTo(712,950); c.lineTo(400,952); c.lineTo(400,826); c.lineTo(590,660); c.closePath(); c.fill();
   return cv;
 }
+function drawNeedle(c,cx,cy,a){              // sztywna, zwężana wskazówka z przeciwwagą i piastą, wszystko na jednej osi
+  c.save(); c.translate(cx,cy); c.rotate(Math.atan2(Math.sin(a),-Math.cos(a)));      // oś x = w stronę grota
+  const shape=()=>{ c.beginPath(); c.moveTo(-84,-13); c.lineTo(0,-15); c.lineTo(262,-3); c.lineTo(268,0); c.lineTo(262,3); c.lineTo(0,15); c.lineTo(-84,13); c.closePath(); };
+  c.shadowColor='#ff2a12'; c.shadowBlur=34; c.fillStyle='#ff3d1f'; shape(); c.fill(); c.shadowBlur=0;
+  c.save(); shape(); c.clip();                                   // dwie ścianki: jaśniejsza i ciemniejsza, więc ostra krawędź przez środek
+  c.fillStyle='#ff6a3d'; c.fillRect(-90,-20,365,20); c.fillStyle='#c81e0c'; c.fillRect(-90,0,365,20);
+  c.fillStyle='#ffd9c4'; c.fillRect(20,-1.5,240,3);
+  c.fillStyle='#15161b'; c.fillRect(-90,-20,66,40);              // czarna przeciwwaga
+  c.restore();
+  const disc=(r,col)=>{ c.fillStyle=col; c.beginPath(); c.arc(0,0,r,0,7); c.fill(); };
+  c.shadowColor='rgba(0,0,0,.7)'; c.shadowBlur=16; disc(47,'#2a2c33'); c.shadowBlur=0;
+  c.rotate(-Math.atan2(Math.sin(a),-Math.cos(a)));               // światło na piaście stoi w miejscu
+  const ring=c.createLinearGradient(-40,-40,40,40); ring.addColorStop(0,'#f2f5fb'); ring.addColorStop(.45,'#7d8494'); ring.addColorStop(.6,'#3a3e49'); ring.addColorStop(1,'#b9c0ce');
+  disc(43,ring); disc(33,'#0c0d11');
+  const cap=c.createRadialGradient(-10,-12,2,0,0,31); cap.addColorStop(0,'#5b606d'); cap.addColorStop(.35,'#20222a'); cap.addColorStop(1,'#0a0b0e');
+  disc(29,cap);
+  c.restore();
+}
 function drawDash(){       // żywe zegary malowane na tarczy modelu
   const c = bike.dash.getContext('2d'), p = player, k = p.rpm;
   if (!dashFace) dashFace=makeDashFace();
   c.setTransform(1,0,0,1,0,0); c.drawImage(dashFace,0,0); c.setTransform(.5,0,0,.5,0,0);
-  const a=tachAngle(k + blipRpm(p) + Math.sin(time*67)*Math.sin(time*41)*260*(k/RED_RPM)**2*cfg.fx);   // drżąca wskazówka
-  c.lineCap='round'; c.shadowColor='#ff5a1f'; c.shadowBlur=30; c.strokeStyle='#ff6a2a'; c.lineWidth=17;
-  c.beginPath(); c.moveTo(309-Math.cos(a)*44,527+Math.sin(a)*-44); c.lineTo(309-Math.cos(a)*262,527+Math.sin(a)*262); c.stroke();
-  c.strokeStyle='#fff1e6'; c.lineWidth=5; c.stroke(); c.shadowBlur=0;
-  c.fillStyle='#10131a'; c.beginPath(); c.arc(309,527,36,0,7); c.fill(); c.strokeStyle='#cfe9ff'; c.lineWidth=5; c.stroke();
+  const a=tachAngle(k + blipRpm(p) + Math.sin(time*67)*Math.sin(time*41)*70*(k/RED_RPM)**2*cfg.fx);   // ledwie drży: sztywna wskazówka
+  drawNeedle(c, 309, 527, a);
   c.textBaseline='alphabetic'; c.textAlign='center';
   c.fillStyle='#04121a'; c.font='800 164px ui-monospace,monospace'; c.fillText(Math.round(p.v*3.6),764,614,318);
   c.font='800 38px system-ui,sans-serif'; c.fillText('km/h',764,656);
