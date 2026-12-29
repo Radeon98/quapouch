@@ -1,0 +1,6 @@
+"Motorcycle helmet - racing helmet" by ramyouny (https://sketchfab.com/ramiouni)
+https://sketchfab.com/3d-models/motorcycle-helmet-racing-helmet-b2ead0381b914a88810a8be9fc13f47a
+License: Sketchfab Standard (https://sketchfab.com/licenses)
+Changes: textures and visor logo removed, simplified, converted to the game's own format.
+This file is part of the game. It may not be republished, redistributed or used as a stand-alone file.
+Ten plik jest częścią gry. Nie wolno go publikować, rozpowszechniać ani używać osobno.
