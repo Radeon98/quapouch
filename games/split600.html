@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.60</title>
+<title>SPLIT v0.61</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.60</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.61</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -1367,8 +1367,8 @@ function spawnPolice(){
   cars.push({s,lane,x:(lane-(n-1)/2)*LANE, m:pickModel('police'), type:'police', v, want:v, color:[.07,.08,.1],
     blink:0, blinkT:0, braking:false, next:rnd(6,12), passed:false, nerve:0, slowT:0, hornT:0, yieldT:0});
 }
-/* Pościg: radiowóz jedzie za Tobą (maks. ok. 200 km/h). Uciekasz, gdy odjedziesz na CHASE_ESC metrów; stając przy nim — przegrywasz. */
-const CHASE_ESC=400, COP_VMAX=55;
+/* Pościg: radiowóz jedzie za Tobą (maks. ok. 220 km/h). Uciekasz, gdy odjedziesz na CHASE_ESC metrów; stając przy nim — przegrywasz. */
+const CHASE_ESC=400, COP_VMAX=61;               // 61 m/s ≈ 220 km/h: szybciej od tego da się uciec
 function startChase(c){
   chase=c; c.chase=true; c.slowT=0; c.braking=false; c.blink=0; c.pick=0; c.hold=0;
   popup('POŚCIG! UCIEKAJ','','#ff3b4c'); buzz([80,40,80]);
@@ -1377,18 +1377,18 @@ function updateChase(dt){
   const p=player, c=chase, gap=p.s-c.s, n=sections[secAt(c.s+170)].n;
   const free=l=>!cars.some(o=>o!==c && o.lane===l && o.s>c.s-4 && o.s-c.s<22);
   c.pick-=dt;
-  if (c.pick<0){ c.pick=.5;
+  if (c.pick<0){ c.pick=.3;
     const mine=clamp(Math.round(p.x/LANE+(n-1)/2),0,n-1);
-    const l=[mine,mine-1,mine+1,c.lane,c.lane-1,c.lane+1].find(l=>l>=0 && l<n && free(l));
+    const l=[mine,mine-1,mine+1,c.lane,c.lane-1,c.lane+1,...Array(n).keys()].find(l=>l>=0 && l<n && free(l));
     if (l!==undefined) c.lane=l;
   }
   c.lane=Math.min(c.lane,n-1);
-  c.x+=clamp((c.lane-(n-1)/2)*LANE-c.x, -3.2*dt, 3.2*dt);
-  let target=Math.min(COP_VMAX, p.v+10);
+  c.x+=clamp((c.lane-(n-1)/2)*LANE-c.x, -5*dt, 5*dt);
+  let target=Math.min(COP_VMAX, p.v+(gap>60?18:10));
   if (gap<10) target=Math.min(target,p.v);
-  for (const o of cars){ const d=o.s-c.s-(o.m.len+c.m.len)/2; if (o!==c && d>-1 && d<12 && Math.abs(o.x-c.x)<2) target=Math.min(target,o.v+4); }
+  for (const o of cars){ const d=o.s-c.s-(o.m.len+c.m.len)/2; if (o!==c && d>-1 && d<12 && Math.abs(o.x-c.x)<2) target=Math.min(target,o.v+16); }   // radiowóz na sygnale mało zwalnia
   c.braking=target<c.v-4;
-  c.v+=clamp(target-c.v, -12*dt, 5.5*dt);
+  c.v+=clamp(target-c.v, -12*dt, 9*dt);
   c.s=Math.min(c.s+c.v*dt, p.s-5);
   c.hold = p.s-c.s<18 && p.v<12 ? c.hold+dt : 0;
   if (p.s-c.s>CHASE_ESC){
@@ -1412,7 +1412,7 @@ function traffic(dt){
   }
   const cop=chase||cars.find(c=>c.type==='police');
   if (cop) for (const c of cars){                    // auta przed radiowozem zjeżdżają mu z pasa
-    const d=c.s-cop.s; if (c===cop || c.type==='truck' || d<8 || d>60 || c.lane!==cop.lane || c.blinkT>0) continue;
+    const d=c.s-cop.s; if (c===cop || c.type==='truck' || d<8 || d>90 || c.lane!==cop.lane || c.blinkT>0) continue;
     const n=sections[secAt(c.s+170)].n;
     const l=[c.lane+1,c.lane-1].find(l=>l>=0 && l<n && !cars.some(o=>o!==c && o.lane===l && Math.abs(o.s-c.s)<16) && !(Math.abs(c.s-p.s)<28));
     if (l!==undefined){ c.pending=l; c.blink=l>c.lane?1:-1; c.blinkT=.8; }
@@ -2060,7 +2060,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.60';
+const VERSION='0.61';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2661,9 +2661,10 @@ function bikeLight(){
   gl.uniform3fv(BU.uLP,pos); gl.uniform3fv(BU.uLC,col);
 }
 /* ---------- kluczyk w stacyjce z zawieszką (fizyka wahadła w układzie motocykla) ---------- */
+const KEYX=-.118, KEYY=.08;
 const AXK=[0,.914,.406], IGN=[0,.928,-.548];                 // oś stacyjki i jej położenie na półce
-const HEADK=[IGN[0], IGN[1]+AXK[1]*.045, IGN[2]+AXK[2]*.045];
-const SEG=[.016,.018,.018,.040,.040];                        // kółko, dwa ogniwa, tasiemka
+const HEADK=[KEYX, IGN[1]+AXK[1]*.045+KEYY, IGN[2]+AXK[2]*.045];   // zaczep z boku zegarów
+const SEG=[.016,.018,.018,.018,.040,.040];                  // kółko, trzy ogniwa, tasiemka
 const chain={p:null, q:null, lv:0, t:0, ring:0, tw:0, twv:0};
 function chainReset(){
   let y=HEADK[1];
@@ -2714,25 +2715,20 @@ function drawKey(dt){
   if (!chain.p) return;
   const M=bike.M, pr=q=>{ const w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
     return {x:((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, y:(.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H, s:bike.P5*H/2/w, w}; };
-  const P=chain.p.map(pr), ign=pr(IGN), hd=pr(HEADK); if (ign.w<=0) return;
+  const P=chain.p.map(pr), hd=pr(HEADK); if (hd.w<=0) return;
   const tun=tunnelAt(player.s), lit=(r,g_,b)=>tun?`rgb(${Math.min(255,r*1.25)|0},${g_*1|0},${b*.7|0})`:`rgb(${r},${g_},${b})`;
   g.save(); g.lineCap='round'; g.lineJoin='round';
   const u=hd.s;                                               // pikseli na metr
-  // stacyjka
-  g.fillStyle=lit(30,32,38); g.beginPath(); g.ellipse(ign.x,ign.y,u*.019,u*.013,0,0,7); g.fill();
-  g.strokeStyle=lit(120,126,140); g.lineWidth=u*.0025; g.stroke();
-  // trzonek i główka kluczyka
-  g.strokeStyle=lit(150,156,170); g.lineWidth=u*.006; g.beginPath(); g.moveTo(ign.x,ign.y); g.lineTo(hd.x,hd.y); g.stroke();
-  g.fillStyle=lit(22,23,28); g.beginPath(); g.ellipse(hd.x,hd.y,u*.015,u*.012,0,0,7); g.fill();
-  g.strokeStyle=lit(90,96,110); g.lineWidth=u*.0022; g.stroke();
+  // zaczep łańcuszka (stacyjka z kluczykiem jest w modelu)
+  g.strokeStyle=lit(120,126,140); g.lineWidth=u*.0035; g.beginPath(); g.arc(hd.x,hd.y,u*.008,0,7); g.stroke();
   // kółko i ogniwa
   g.strokeStyle=lit(175,182,196); g.lineWidth=u*.0028;
-  for (let i=0;i<3;i++){
+  for (let i=0;i<SEG.length-2;i++){
     const a=P[i], b=P[i+1], ang=Math.atan2(b.y-a.y,b.x-a.x), len=Math.hypot(b.x-a.x,b.y-a.y);
-    g.beginPath(); g.ellipse((a.x+b.x)/2,(a.y+b.y)/2, Math.max(len/2+u*.002,u*.006), u*(i===0?.008:i===1?.0035:.006), ang, 0, 7); g.stroke();
+    g.beginPath(); g.ellipse((a.x+b.x)/2,(a.y+b.y)/2, Math.max(len/2+u*.002,u*.006), u*(i===0?.008:i%2?.0035:.006), ang, 0, 7); g.stroke();
   }
   // czerwona tasiemka z napisem
-  const a=P[3], b=P[4], c=P[5], face=Math.cos(chain.tw), hw=c.s*.016*Math.max(.25,Math.abs(face));
+  const nk=SEG.length, a=P[nk-2], b=P[nk-1], c=P[nk], face=Math.cos(chain.tw), hw=c.s*.016*Math.max(.25,Math.abs(face));
   const nrm=(p0,p1)=>{ const l=Math.hypot(p1.x-p0.x,p1.y-p0.y)||1; return [-(p1.y-p0.y)/l*hw, (p1.x-p0.x)/l*hw]; };
   const n0=nrm(a,b), n1=nrm(a,c), n2=nrm(b,c);
   const kc=hex(cfg.keyColor).map(v=>v*255), pale=kc[0]*.3+kc[1]*.6+kc[2]*.1>150;
@@ -2907,8 +2903,9 @@ function drawBike(aspect){
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
   const hang=p.hv*sens;
-  const eye=[p.hx*.62*sens-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) + .14*Math.abs(hang) + .05*p.tuck*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012 + .11*p.air, -.05 - .16*p.tuck*sens*(1-.7*Math.abs(hang)) + .075*Math.abs(hang) + p.gz*.05*cfg.fx + .09*p.air];
-  const tilt=.40 - .085*p.tuck*sens - .06*p.air + .07*p.wh - .1*p.sp, ct=Math.cos(tilt), st=Math.sin(tilt);
+  const ts=Math.min(sens,1.3);   // schylenie za szybą nie rośnie przy dużej czułości
+  const eye=[p.hx*.62*sens-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*ts - .03*Math.abs(side) + .14*Math.abs(hang) + .05*p.tuck*Math.abs(hang) - CAM.jy*.3 + FEEL.y*.012 + .11*p.air, -.05 - .16*p.tuck*ts*(1-.7*Math.abs(hang)) + .075*Math.abs(hang) + p.gz*.05*cfg.fx + .09*p.air];
+  const tilt=.40 - .085*p.tuck*ts - .06*p.air + .07*p.wh - .1*p.sp, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
   const by=p.look*.6*sens, cy=Math.cos(by), sy=Math.sin(by);
   const turn=[cy,0,sy,0, 0,1,0,0, -sy,0,cy,0, 0,0,0,1];                   // obrót głowy w zakręt
@@ -3746,6 +3743,7 @@ function screenPt(q){                                   // punkt modelu (kokpit)
   const M=bike.M, w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
   return w>0 ? [((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, (.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H] : null;
 }
+const TFT_DROP=.74;
 function drawTFT(){
   if (!cfg.dashType || !bike.gaugeC) return;
   const hw=.098, hh=.059, UP=[0,.8,-.6], C=bike.gaugeC;
@@ -3754,7 +3752,8 @@ function drawTFT(){
   const cw_=480, ch_=288;
   if (tft.width!==cw_ || tft.height!==ch_){ tft.width=cw_; tft.height=ch_; tftT=0; }
   if (time-tftT>.05 || time<tftT){ paintTFT(); tftT=time; }
-  g.save(); g.transform((tr[0]-tl[0])/cw_,(tr[1]-tl[1])/cw_,(bl[0]-tl[0])/ch_,(bl[1]-tl[1])/ch_,tl[0],tl[1]); g.drawImage(tft,0,0); g.restore();
+  const dx=(bl[0]-tl[0])*TFT_DROP, dy=(bl[1]-tl[1])*TFT_DROP;
+  g.save(); g.transform((tr[0]-tl[0])/cw_,(tr[1]-tl[1])/cw_,(bl[0]-tl[0])/ch_,(bl[1]-tl[1])/ch_,tl[0]+dx,tl[1]+dy); g.drawImage(tft,0,0); g.restore();
 }
 const rear={x:0,y:0,w:0,h:0};
 function drawRear(cw,ch){                      // lusterko u góry ekranu, tylko w pościgu
@@ -3801,7 +3800,7 @@ function render(){
   const pitch=p.pitch*cfg.sens - .025 - p.wh*.24 + p.sp*.45 - p.air*.025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
   const headX=p.hx*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens + p.psi;                // patrzy tam, gdzie celuje motocykl (kierunek z obu kół), plus zerknięcie w zakręt
-  const eyeY=1.22 - .17*p.tuck*cfg.sens + .1*Math.abs(p.hv)*cfg.sens + p.wh*.5 + p.sp*.3 + .09*p.air;            // schowany za szybą jest niżej
+  const eyeY=1.22 - .17*p.tuck*Math.min(cfg.sens,1.3) + .1*Math.abs(p.hv)*cfg.sens + p.wh*.5 + p.sp*.3 + .09*p.air;            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
