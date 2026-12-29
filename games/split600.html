@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.26</title>
+<title>SPLIT v0.27</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -60,7 +60,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.26</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.27</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="canyon">Canyon run<small>zakręty, przejazd na czas</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -1459,12 +1459,14 @@ function update(dt){
   const quick=keys.space?1.45:1, weight=cfg.weight, heavy=smooth((p.v-10)/55);
   if (CANYON){
     // 1) kierowca przenosi ciężar: płynnie, im dłużej trzymasz, tym głębiej schodzi z siedzenia
+    const quickness=smooth((p.v-25)/45);                        // 0 przy 90 km/h, 1 przy 250 km/h
+    const full=lerp(1.5,2.3,quickness);                          // tyle sekund trzymania do pełnego wychylenia
     if (Math.abs(input)>.15){
       if (Math.sign(input)!==p.holdDir){ p.holdDir=Math.sign(input); p.hold=0; }
-      p.hold=Math.min(1.2, p.hold+dt*(keys.space?1.4:1));
+      p.hold=Math.min(full, p.hold+dt*(keys.space?1.4:1));
     } else p.hold=Math.max(0, p.hold-dt*4);                      // krótka korekta nie kasuje złożenia
-    const want=input*lerp(.58,1,smooth(p.hold/1.2));             // krótkie wciśnięcie = lekki łuk, trzymanie dokręca
-    const rate=(Math.abs(want)>Math.abs(p.body) || want*p.body<0 ? 2.9 : 2.0)*(keys.space?1.35:1);
+    const want=input*lerp(.4,1,smooth(p.hold/full)) * lerp(1,.68,smooth((p.v-30)/45));   // im szybciej, tym płycej
+    const rate=(want*p.body<0 ? 2.8 : Math.abs(want)>Math.abs(p.body) ? lerp(2.2,1.5,quickness) : 2.2)*(keys.space?1.35:1);
     p.body+=clamp(want-p.body,-rate*dt,rate*dt);
     spring(p,'hang', p.body, 9, 1, dt);
     // 2) motocykl kładzie się za ciałem: sprężyna bez szarpnięć, im szybciej i ciężej, tym spokojniej
@@ -1515,7 +1517,6 @@ function update(dt){
     p.vx=p.v*Math.sin(p.psi)*grip + counter*.5;
     // kolano na asfalcie
     p.scrape=Math.abs(p.lean)>.8 && p.hang*Math.sign(p.lean)>.7 && p.v>14 ? 1 : 0;   // kolano dotyka, owiewka nie
-    if (p.scrape && time-lastBuzz>.12) buzz(12);
     if (p.scrape){
       if (!p.knee){ p.knee=true; popup('KOLANO!',0,'#ffd23f'); buzz(30); }
     } else if (Math.abs(p.lean)<.5) p.knee=false;
@@ -1523,8 +1524,8 @@ function update(dt){
     sparks=sparks.filter(q=>q.t>0);
   } else p.vx=lerp(p.vx, vxT+counter, ease(lerp(20,6,hs)/weight,dt));
   const lay=Math.abs(p.lean);
-  const spin = cfg.slip && gas>.8 && p.gear<=2 && lay>.24 && p.v>5 && p.v<38;          // pełny gaz w złożeniu
-  const skid = cfg.slip && (hard||brk>.8) && lay>.2 && p.v>14;                          // ostre hamowanie w złożeniu
+  const spin = cfg.slip && !CANYON && gas>.8 && p.gear<=2 && lay>.24 && p.v>5 && p.v<38;          // pełny gaz w złożeniu
+  const skid = cfg.slip && !CANYON && (hard||brk>.8) && lay>.2 && p.v>14;                          // ostre hamowanie w złożeniu
   if (spin||skid){
     if (p.slip<.05){ popup('UŚLIZG!',0,'#5ee7ff'); buzz(60); }
     p.slip=Math.min(1,p.slip+dt*(skid?3.5:2.5));
@@ -1543,6 +1544,7 @@ function update(dt){
   if (Math.abs(p.x)>halfAt(p.s)-.55) rough=Math.max(rough,.8);
   const n0=sections[secAt(p.s)].n, lx=(p.x+n0*LANE/2)/LANE;
   if (Math.abs(lx-Math.round(lx))*LANE<.12 && (p.s%12)>7.7 && (p.s%12)<8.3) rough=Math.max(rough,.55);
+  if (CANYON && Math.abs(p.lean)>.35) rough=0;                  // w złożeniu obraz zostaje spokojny
   p.rough=Math.max(rough, p.rough-dt*7);
 
   traffic(dt);
@@ -1625,7 +1627,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.26';
+const VERSION='0.27';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2909,8 +2911,7 @@ function render(){
   const noise=(f,o)=>Math.sin(time*f+o)*Math.sin(time*f*.61+o*2.3);
   const calm=1-cfg.damp;
   const jx=(noise(83,1)*(p.rpm/RED_RPM)**2*.0022 + noise(47,2)*p.rough*.006 + noise(29,3)*p.buffet*.006)*calm;
-  const knee=CANYON && p.scrape ? noise(61,8)*.004 : 0;
-  const jy=knee+(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(71,7)*smooth((p.v-40)/40)*.0035 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
+  const jy=(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(71,7)*smooth((p.v-40)/40)*.0035 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
   computeFeel();
   const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*(CANYON?.27:HEAD_ROLL)*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
   const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
