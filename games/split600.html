@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.66</title>
+<title>SPLIT v0.67</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.66</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.67</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2121,7 +2121,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.66';
+const VERSION='0.67';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2859,14 +2859,14 @@ function drawKey(dt){
   g.strokeStyle=pale?lit(60,60,66):lit(...kc.map(v=>v+(255-v)*.55)); g.lineWidth=Math.max(1,u*.0009); g.setLineDash([u*.004,u*.003]); g.stroke(); g.setLineDash([]);
   if (face>.35){
     const ang=Math.atan2(c.y-a.y,c.x-a.x);              // napis przyszyty do tasiemki: zawsze od kółka w dół
-    g.translate((a.x+c.x+2*b.x)/4+Math.cos(ang)*u*.004,(a.y+c.y+2*b.y)/4+Math.sin(ang)*u*.004); g.rotate(ang); g.scale(1,face);
+    g.translate((a.x+c.x+2*b.x)/4+Math.cos(ang)*u*.007,(a.y+c.y+2*b.y)/4+Math.sin(ang)*u*.007); g.rotate(ang); g.scale(1,face);
     g.fillStyle=pale?lit(20,20,24):lit(245,240,240); let fs=Math.max(7,c.s*.022); g.font=`italic 900 ${fs}px system-ui,sans-serif`;
-    const room=Math.hypot(c.x-a.x,c.y-a.y)*.72, wide=g.measureText(cfg.keyText).width; if (wide>room) g.font=`italic 900 ${fs*room/wide}px system-ui,sans-serif`;
+    const room=Math.hypot(c.x-a.x,c.y-a.y)*.66, wide=g.measureText(cfg.keyText).width; if (wide>room) g.font=`italic 900 ${fs*room/wide}px system-ui,sans-serif`;
     g.textAlign='center'; g.textBaseline='middle'; g.fillText(cfg.keyText,0,0);
   }
   g.restore();
   g.save(); const ey=Math.atan2(b.y-a.y,b.x-a.x), ex=a.x+Math.cos(ey)*u*.006, wy=a.y+Math.sin(ey)*u*.006;      // nit z kółkiem
-  g.strokeStyle=lit(200,208,224); g.lineWidth=u*.0024; g.beginPath(); g.arc(ex,wy,u*.0038,0,7); g.stroke(); g.restore();
+  g.fillStyle=lit(190,198,214); g.beginPath(); g.arc(ex,wy,u*.0030,0,7); g.fill(); g.fillStyle=lit(34,36,44); g.beginPath(); g.arc(ex,wy,u*.0012,0,7); g.fill(); g.restore();
 }
 /* ---------- nawigacja: telefon na motocyklu i pełna mapa ---------- */
 const SECTOR=10400;                                   // tyle drogi mieści jedna mapa
