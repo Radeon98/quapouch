@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.61</title>
+<title>SPLIT v0.62</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -121,7 +121,7 @@ button.alt{background:#2a2d3a}
 <canvas id="ui"></canvas>
 
 <div class="screen" id="start"><div class="menu">
-  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.61</span></div></header>
+  <header><div class="logo">SPLIT</div><div class="ver-tag">v<span class="ver">0.62</span></div></header>
   <div class="lbl">Mapa</div>
   <div class="maps">
     <button type="button" class="tile map" data-map="hw"><svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#122038"/></linearGradient><radialGradient id="lmp"><stop offset="0" stop-color="#e8f3ff"/><stop offset=".35" stop-color="#9cc8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient></defs>
@@ -2060,7 +2060,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.61';
+const VERSION='0.62';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2806,6 +2806,7 @@ function paintPhone(){
   }
   c.restore();
 }
+const PHONE_MAXW=.175;                                    // najwyżej tyle szerokości ekranu
 function drawPhone(){
   phoneOn=false;
   if (!bike.parts || !bike.M || (state==='crash' && player.fall && player.fall.t>.25)) return;
@@ -2818,6 +2819,9 @@ function drawPhone(){
   if (!tl||!tr||!bl||!br) return;
   const up=Math.max(0, Math.max(bl[1],br[1])-(H-10));               // kierowca schowany za szybą: telefon nie ucieka pod krawędź
   for (const q of [tl,tr,bl,br]) q[1]-=up;
+  const fit=Math.min(1, PHONE_MAXW*W/Math.hypot(tr[0]-tl[0],tr[1]-tl[1]));   // kamera blisko (duża czułość, schylenie): nawigacja nie rośnie ponad limit
+  const px=(bl[0]+br[0])/2, py=(bl[1]+br[1])/2;
+  for (const q of [tl,tr,bl,br]){ q[0]=px+(q[0]-px)*fit; q[1]=py+(q[1]-py)*fit; }
   // czytelny tylko, gdy cały jest na ekranie, dość duży i nie pod przyciskami dotykowymi; inaczej wynik zostaje u góry
   phoneOn=Math.hypot(tr[0]-tl[0],tr[1]-tl[1])>125 && Math.max(bl[1],br[1])<H+4;
   if (time-phoneT>.1 || Math.abs(player.s-phoneS)>25){ paintPhone(); phoneT=time; phoneS=player.s; }
