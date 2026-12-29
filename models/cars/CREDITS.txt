@@ -1,0 +1,13 @@
+Modele aut: github.com/mintdotgg/free-3d-models (CC0).
+sedan: silver-sedan-car
+sedan2: white-car
+hatch: blue-hatchback-car
+wagon: gray-station-wagon
+suv: black-suv
+suv2: gray-crossover-suv
+pickup: blue-pickup-truck
+van: white-delivery-van
+sport: red-sports-car
+truck: semi-truck-with-trailer
+police: black-and-white-police-car
+Asfalt (textures/asphalt.jpg): ambientCG Asphalt025C (CC0).
