@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.12</title>
+<title>SPLIT v0.13</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.12</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.13</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -1003,16 +1003,6 @@ function traffic(dt){
   const n=sections[secAt(p.s+300)].n, density=cars.filter(c=>c.s>p.s).length;
   if (density < 2+n) spawn(p.s+rnd(260,FAR));
   if (p.v>12 && p.v<20 && Math.random()<dt*.4) spawn(p.s-rnd(70,85));
-  // ktoś szybszy dogania i wyprzedza sąsiednim pasem (widać go najpierw w lusterkach)
-  if (state==='play' && p.v>8 && p.v<48 && Math.random()<dt*.09){
-    const s=p.s-rnd(60,85), m=sections[secAt(p.s)].n, mine=Math.round(p.x/LANE+(m-1)/2);
-    const free=[...Array(m).keys()].filter(l=>Math.abs(l-mine)>=1 && !cars.some(c=>c.lane===l && c.s>s-25 && c.s<p.s+30));
-    if (free.length){
-      const lane=free[Math.random()*free.length|0], type=Math.random()<.5?'sport':'sedan', v=p.v+rnd(8,16);
-      cars.push({s,lane,x:(lane-(m-1)/2)*LANE, m:MODELS[type], type, v, want:v, color:PAINT[Math.random()*PAINT.length|0],
-        blink:0, blinkT:0, braking:false, next:rnd(6,14), passed:true, nerve:.2, slowT:0, hornT:0});
-    }
-  }
 }
 
 let lastBuzz=0;
@@ -1260,7 +1250,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.12';
+const VERSION='0.13';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1566,7 +1556,8 @@ void main(){
     gl_FragColor = vec4(sqrt(alb*.04)*a + refl*.55, a); return;
   }
   vec3 c = sqrt(diff*ao + refl);
-  if (mode == 2) c = tx.rgb*(.75 + .25*uAmb);           // wyświetlacz świeci własnym światłem
+  if (mode == 2) c = tx.rgb*1.08;                        // wyświetlacz świeci własnym światłem
+  else c += sqrt(alb)*vec3(.09,.17,.27)*exp(-distance(vPos, vec3(-.012,.995,-.645))*13.);   // poświata zegarów na kokpicie
   if (mode == 4) { gl_FragColor = vec4(c*tx.a, tx.a); return; }
   gl_FragColor = vec4(c, 1.);
 }`);
@@ -1622,6 +1613,11 @@ async function loadBike(progress){
   const whiteTex = texture(white), decalTex = texture(qDecal(), true);
   bike.dash = canvasOf(512,512); bike.dashTex = texture(bike.dash);
   bike.parts = list.map(c=>{
+    if (c.kind==='gauge'){                       // powiększ tarczę zegarów i unieś ją nad ramkę
+      const f=new Float32Array(bin, c.vo, c.vn*7), m=[0,0,0];
+      for (let i=0;i<c.vn;i++) for (let k=0;k<3;k++) m[k]+=f[i*7+k]/c.vn;
+      for (let i=0;i<c.vn;i++){ for (let k=0;k<3;k++) f[i*7+k]=m[k]+(f[i*7+k]-m[k])*1.38; f[i*7]-=.02; f[i*7+1]+=.042; f[i*7+2]+=.016; }
+    }
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, c.vo, c.vn*28), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(bin, c.io, c.in), gl.STATIC_DRAW);
     const p = {kind:c.kind, vb, ib, n:c.in, base:whiteTex, orm:null, nm:null, mat:[0,.55,0,1]};
@@ -1634,24 +1630,52 @@ async function loadBike(progress){
     return p;
   });
 }
+const TACH=[[0,90],[2000,111],[4000,134],[6000,166],[8000,198],[18000,378]];
+const tachAngle = k => { let i=1; while (i<TACH.length-1 && k>TACH[i][0]) i++;
+  return lerp(TACH[i-1][1], TACH[i][1], clamp((k-TACH[i-1][0])/(TACH[i][0]-TACH[i-1][0]),0,1))*Math.PI/180; };
+let dashFace=null;
+function makeDashFace(){                      // nieruchome tło: podświetlona tarcza obrotomierza i ekran LCD
+  const cv=canvasOf(512,512), c=cv.getContext('2d'); c.setTransform(.5,0,0,.5,0,0);
+  c.fillStyle='#07090d'; c.fillRect(0,0,1024,1024);
+  const X=(a,r)=>309-Math.cos(a)*r, Y=(a,r)=>527+Math.sin(a)*r;
+  const bg=c.createRadialGradient(309,527,20,309,527,290); bg.addColorStop(0,'#1b2a44'); bg.addColorStop(.75,'#0d1526'); bg.addColorStop(1,'#04060b');
+  c.fillStyle=bg; c.beginPath(); c.arc(309,527,292,0,7); c.fill();
+  c.shadowColor='#4fc3ff'; c.shadowBlur=26; c.strokeStyle='#7fd6ff'; c.lineWidth=9; c.beginPath(); c.arc(309,527,286,0,7); c.stroke();
+  c.lineCap='butt'; c.shadowBlur=14;
+  for (let k=0;k<=18000;k+=500){
+    const a=tachAngle(k), major=k%2000===0, red=k>=16000;
+    c.strokeStyle=c.shadowColor=red?'#ff3b4a':'#eaf6ff'; c.lineWidth=major?11:5;
+    c.beginPath(); c.moveTo(X(a,major?224:244),Y(a,major?224:244)); c.lineTo(X(a,270),Y(a,270)); c.stroke();
+    if (major){ c.fillStyle=red?'#ff5a66':'#ffffff'; c.font='italic 800 52px system-ui,sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText(k/1000, X(a,184), Y(a,184)); }
+  }
+  c.shadowColor='#ff3b4a'; c.strokeStyle='#ff3b4a'; c.lineWidth=18; c.beginPath();
+  for (let k=16000;k<=18000;k+=200){ const a=tachAngle(k); c[k===16000?'moveTo':'lineTo'](X(a,268),Y(a,268)); } c.stroke();
+  c.shadowBlur=0; c.fillStyle='#8fb9d6'; c.font='700 30px system-ui,sans-serif'; c.textBaseline='alphabetic'; c.fillText('x1000 r/min',309,440);
+  drawQ(c,200,527,70,true);
+  // ekran LCD
+  c.shadowColor='#8fe6ff'; c.shadowBlur=34; c.fillStyle='#c4f1ff'; c.beginPath();
+  c.moveTo(590,460); c.lineTo(988,442); c.lineTo(988,640); c.lineTo(712,950); c.lineTo(400,952); c.lineTo(400,826); c.lineTo(590,660); c.closePath(); c.fill();
+  return cv;
+}
 function drawDash(){       // żywe zegary malowane na tarczy modelu
   const c = bike.dash.getContext('2d'), p = player, k = p.rpm;
-  c.setTransform(.5,0,0,.5,0,0); c.drawImage(bike.gaugeImg,0,0,1024,1024);
-  c.fillStyle='#232323'; c.fillRect(84,562,128,36); drawQ(c,150,566,82);
-  const pts=[[0,90],[2000,111],[4000,134],[6000,166],[8000,198],[18000,378]];
-  let i=1; while (i<pts.length-1 && k>pts[i][0]) i++;
-  const a = lerp(pts[i-1][1], pts[i][1], clamp((k-pts[i-1][0])/(pts[i][0]-pts[i-1][0]),0,1))*Math.PI/180;
-  c.strokeStyle='#ff2f43'; c.lineWidth=11; c.lineCap='round';
-  c.beginPath(); c.moveTo(309-Math.cos(a)*40,527-Math.sin(a)*40); c.lineTo(309+Math.cos(a)*262,527+Math.sin(a)*262); c.stroke();
-  c.fillStyle='#d7dbe4'; c.beginPath(); c.arc(309,527,30,0,7); c.fill();
-  c.fillStyle='#10160e'; c.textAlign='right'; c.font='italic 800 150px ui-monospace,monospace'; c.fillText(Math.round(p.v*3.6),950,660);
-  c.font='700 44px system-ui,sans-serif'; c.fillText('km/h',945,718);
-  c.textAlign='center'; c.font='800 96px ui-monospace,monospace'; c.fillText(p.v<1?'N':p.gear,500,722);
-  c.font='700 46px ui-monospace,monospace'; c.fillText((stats.dist/1000).toFixed(2)+' km',760,840);
+  if (!dashFace) dashFace=makeDashFace();
+  c.setTransform(1,0,0,1,0,0); c.drawImage(dashFace,0,0); c.setTransform(.5,0,0,.5,0,0);
+  const a=tachAngle(k);
+  c.lineCap='round'; c.shadowColor='#ff5a1f'; c.shadowBlur=30; c.strokeStyle='#ff6a2a'; c.lineWidth=17;
+  c.beginPath(); c.moveTo(309-Math.cos(a)*44,527+Math.sin(a)*-44); c.lineTo(309-Math.cos(a)*262,527+Math.sin(a)*262); c.stroke();
+  c.strokeStyle='#fff1e6'; c.lineWidth=5; c.stroke(); c.shadowBlur=0;
+  c.fillStyle='#10131a'; c.beginPath(); c.arc(309,527,36,0,7); c.fill(); c.strokeStyle='#cfe9ff'; c.lineWidth=5; c.stroke();
+  c.fillStyle='#04121a'; c.textBaseline='alphabetic'; c.textAlign='right'; c.font='italic 800 172px ui-monospace,monospace'; c.fillText(Math.round(p.v*3.6),972,628);
+  c.font='800 46px system-ui,sans-serif'; c.fillText('km/h',968,684);
+  c.textAlign='center'; c.font='800 118px ui-monospace,monospace'; c.fillText(p.v<1?'N':p.gear,520,790);
+  c.font='800 46px ui-monospace,monospace'; c.fillText((stats.dist/1000).toFixed(2)+' km',690,900);
+  for (let i=0;i<10;i++){ c.fillStyle = i < Math.ceil(p.fuel/10) ? (p.fuel<20?'#c0121f':'#04121a') : 'rgba(4,18,26,.18)'; c.fillRect(640+i*27,724,20,44); }
   if (k>14200){                              // shift light
     const flash = k>15200 && (time*14|0)%2;
-    c.fillStyle = flash?'#fff':'#ff2f43'; c.shadowColor='#ff2f43'; c.shadowBlur=40;
-    for (let j=0;j<5;j++){ c.beginPath(); c.arc(420+j*92,170,30,0,7); c.fill(); }
+    c.fillStyle = flash?'#fff':'#ff2f43'; c.shadowColor='#ff2f43'; c.shadowBlur=50;
+    for (let j=0;j<5;j++){ c.beginPath(); c.arc(560+j*92,250,36,0,7); c.fill(); }
     c.shadowBlur=0;
   }
   gl.bindTexture(gl.TEXTURE_2D, bike.dashTex); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bike.dash);
@@ -2092,16 +2116,7 @@ function render(){
   const eyeY=1.22 - .17*p.tuck*cfg.sens;            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
-  if (state!=='crash'){                        // widok do tyłu dla obu lusterek
-    for (const m of [{s:-1,i:0},{s:1,i:1}]){
-      gl.bindFramebuffer(gl.FRAMEBUFFER,targets[m.i].fb); gl.viewport(0,0,MW,MH); gl.clear(gl.DEPTH_BUFFER_BIT);
-      const mf=.5, asp=MW/MH;
-      drawSky(asp,Math.tan(mf/2),0,.05,-1);
-      const pm=mat(mf,asp); pm[8]=m.s*.13*pm[0]*2;
-      const mv=view(0,-.03,1.35); drawScene(pm,mv,-1); drawGlows(pm,mv,true);
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,cw,ch); gl.clear(gl.DEPTH_BUFFER_BIT);
   const tan=Math.tan(fov/2);
   const lift=aspect<1?.11:.25;                 // horyzont wyżej, żeby auta było widać nad zegarami
