@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.9</title>
+<title>SPLIT v0.10</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.9</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.10</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -382,6 +382,7 @@ const CARS = {
     screen:[[-1.7,-1.05]], side:[[-1.3,-.4]], pillar:[]},
   truck: {w:2.45, len:12, wr:.52, light:.82},
 };
+CARS.police = {...CARS.sedan};                      // radiowóz: sedan z belką świetlną
 function makeCar(type){
   const T=CARS[type], hw=T.w/2, L=T.len/2, m=new Mesh(type==='truck'?16000:12000);
   const wr=T.wr, rear=L, lightY=T.light;
@@ -445,8 +446,17 @@ function makeCar(type){
     head.box(s*(hw-.36),.7,-L-.045,.34,.1,.03,[1,.96,.82],1);
   }
   brake.box(0,lightY+(type==='truck'?0:.14),rear+.05,.3,.035,.02,RED,1);
+  let red, blue;
+  if (type==='police'){
+    const W2=[.92,.93,.96];
+    for (const s of [-1,1]){ m.box(s*(hw+.012),.68,.05,.02,.46,1.75,W2); m.box(s*(hw+.022),.7,.05,.012,.1,1.2,[.05,.15,.55]); }
+    m.box(0,1.52,.3,1.3,.06,.34,DARK); m.box(0,.72,L+.052,.95,.16,.012,W2,0,0);
+    red=new Mesh(120); blue=new Mesh(120);
+    red.box(-.36,1.6,.3,.5,.13,.3,[1,.04,.06],1); blue.box(.36,1.6,.3,.5,.13,.3,[.1,.3,1],1);
+    red.upload(); blue.upload();
+  }
   [m,tail,brake,left,right,head].forEach(x=>x.upload());
-  return {body:m,tail,brake,left,right,head,w:T.w,len:T.len};
+  return {body:m,tail,brake,left,right,head,red,blue,w:T.w,len:T.len};
 }
 const MODELS = Object.fromEntries(Object.keys(CARS).map(k=>[k,makeCar(k)]));
 // jak często który typ pojawia się na drodze
@@ -503,6 +513,9 @@ const hash = n => { const x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.fl
 const LAMP_STEP=40, STATION0=1250, STATION_GAP=3200;
 const lampZone = s => ((s+700)%1500)<330;
 const cityZone = s => ((s+2200)%2600)<650;              // centrum miasta: wieżowce przy drodze
+const TUN0=2900, TUN_GAP=5200, TUN_LEN=420;             // tunel co ok. 5 km
+const tunOff = s => ((s-TUN0)%TUN_GAP+TUN_GAP)%TUN_GAP;
+const tunnelAt = (s,pad=0) => s>TUN0-pad && (tunOff(s+pad)<TUN_LEN+2*pad);
 const nearStation = s => { const d=((s-STATION0)%STATION_GAP+STATION_GAP)%STATION_GAP; return d<40 || d>STATION_GAP-40; };
 let oncoming=[];
 function updateOncoming(dt){                  // ruch z naprzeciwka (tylko sceneria)
@@ -517,6 +530,34 @@ function updateOncoming(dt){                  // ruch z naprzeciwka (tylko scene
 /* ---------- życie przy drodze ---------- */
 const FONT={'A':[14,17,17,31,17,17,17],'B':[30,17,30,17,17,17,30],'C':[14,17,16,16,16,17,14],'D':[30,17,17,17,17,17,30],'E':[31,16,30,16,16,16,31],'F':[31,16,30,16,16,16,16],'G':[14,17,16,23,17,17,14],'H':[17,17,31,17,17,17,17],'I':[31,4,4,4,4,4,31],'J':[7,2,2,2,2,18,12],'L':[16,16,16,16,16,16,31],'M':[17,27,21,21,17,17,17],'N':[17,25,21,19,17,17,17],'O':[14,17,17,17,17,17,14],'P':[30,17,17,30,16,16,16],'Q':[14,17,17,17,21,18,13],'R':[30,17,17,30,20,18,17],'S':[15,16,16,14,1,1,30],'T':[31,4,4,4,4,4,4],'U':[17,17,17,17,17,17,14],'X':[17,10,4,4,4,10,17],'Y':[17,17,10,4,4,4,4],'0':[14,19,21,21,21,25,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,6,8,16,31],'4':[2,6,10,18,31,2,2],'6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,2,12],'.':[0,0,0,0,0,12,12]};
 let beacons=[];                                   // neony i czerwone lampki (poświata w drawGlows)
+function buildTunnel(m,ps,px,box,text){
+  const P=(ds,x,y)=>[at(CX,ds)+x-px, at(CY,ds)+y, -ds];
+  for (let k=Math.max(0,Math.floor((ps-BACK-TUN0)/TUN_GAP)); TUN0+k*TUN_GAP<ps+FAR-10; k++){
+    const a=TUN0+k*TUN_GAP, b=a+TUN_LEN;
+    for (let s=Math.max(a, a+Math.floor((ps-BACK+8-a)/8)*8); s<Math.min(b,ps+FAR-8); s+=8){
+      const e=Math.min(b,s+8), d0=s-ps, d1=e-ps, w0=halfAt(s)+3, w1=halfAt(e)+3;
+      const wall=(Math.floor(s/8)&1)?[.3,.31,.34]:[.27,.28,.31];
+      for (const side of [-1,1]){
+        m.quad(P(d0,side*w0,-.1),P(d1,side*w1,-.1),P(d1,side*w1,6.2),P(d0,side*w0,6.2),wall,.3);
+        const q0=side*(w0-.03), q1=side*(w1-.03);
+        m.quad(P(d0,q0,1),P(d1,q1,1),P(d1,q1,1.45),P(d0,q0,1.45),[.75,.76,.72],.4);
+        m.quad(P(d0,q0,3.2),P(d0+3,q0,3.2),P(d0+3,q0,3.34),P(d0,q0,3.34),[1,.62,.2],1);
+      }
+      m.quad(P(d0,-w0,6.2),P(d0,w0,6.2),P(d1,w1,6.2),P(d1,-w1,6.2),[.13,.13,.15],.35);
+      if (d0<260) for (const x of [-.45,.45]) box(d0+2,x*w0*1.3,6.12,.5,.1,2.6,[1,.7,.3],1);
+      if (s%96<8) { box(d0,w0-.12,2.4,.08,.5,1.2,[.05,.6,.25],.9); }
+    }
+    const ds=a-ps;                                     // portal wjazdowy
+    if (ds>-6 && ds<FAR-20){
+      const h=halfAt(a), C=[.36,.36,.38];
+      const face=(x0,x1,y0,y1,col,em)=>m.quad(P(ds,x0,y0),P(ds,x1,y0),P(ds,x1,y1),P(ds,x0,y1),col,em);
+      face(-(h+19),-(h+3),-.1,9.6,C,.22); face(h+3,h+13,-.1,9.6,C,.22); face(-(h+3),h+3,6.2,9.6,C,.22);
+      m.quad(P(ds+.4,-(h+34),-.1),P(ds+.4,h+30,-.1),P(ds+.4,h+13,14),P(ds+.4,-(h+17),14),[.09,.07,.06],.25);
+      for (let x=-(h+3); x<h+2.4; x+=1.6) face(x,x+.8,6.2,6.55,[1,.75,.05],.8);
+      text(ds-.2,0,8.1,'LONE STAR TUNNEL',.14,[.95,.96,.9],.9);
+    }
+  }
+}
 function buildScenery(m,ps,px,box,signs){
   beacons=[];
   const X=(ds,x)=>at(CX,ds)+x-px, Y=(ds,y)=>at(CY,ds)+y;
@@ -539,13 +580,14 @@ function buildScenery(m,ps,px,box,signs){
   };
   const P=(ds,x,y)=>[X(ds,x),Y(ds,y),-ds];
   const beacon=(ds,x,y,col,size)=>beacons.push([X(ds,x),Y(ds,y),-ds,col,size]);
-  const busy=(s,a=90,b=45)=>{ const st=Math.abs(s-stationAt(s)), o=Math.abs(((s-1700)%2600+3900)%2600-1300); return st<a || o<b; };
+  const busy=(s,a=90,b=45)=>{ const st=Math.abs(s-stationAt(s)), o=Math.abs(((s-1700)%2600+3900)%2600-1300); return st<a || o<b || tunnelAt(s,35); };
   const each=(step,off,behind,fn)=>{ for (let k=Math.ceil((ps-behind-off)/step); k*step+off<ps+FAR-20; k++) fn(k, k*step+off, k*step+off-ps); };
 
   for (const q of signs) text(q[0],q[1],q[2],q[3],q[4],[.93,.96,.93],.85);
+  buildTunnel(m,ps,px,box,text);
 
   // druty na słupach po prawej
-  each(55,0,20,(k,s,ds)=>{ if (cityZone(s) || cityZone(s+55) || lampZone(s) || lampZone(s+55)) return; for (const dx of [-.8,.8]){
+  each(55,0,20,(k,s,ds)=>{ if (cityZone(s) || cityZone(s+55) || lampZone(s) || lampZone(s+55) || tunnelAt(s,60)) return; for (const dx of [-.8,.8]){
     const a=P(ds,halfAt(s)+4.2+dx,8.7), b=P(ds+55,halfAt(s+55)+4.2+dx,8.7), mid=P(ds+27.5,(halfAt(s)+halfAt(s+55))/2+4.2+dx,8.25);
     bar(a,mid,.018,[.05,.05,.06]); bar(mid,b,.018,[.05,.05,.06]);
   }});
@@ -698,6 +740,7 @@ function buildScenery(m,ps,px,box,signs){
   });
   // miasteczka z oświetlonymi oknami
   each(1100,520,0,(k,s,ds)=>{
+    if (tunnelAt(s,120)) return;
     const side=k&1?1:-1;
     for (let i=0;i<14;i++){
       const d=ds+(hash(k*31+i)-.5)*150, x=side*(halfAt(s)+62+hash(k*17+i)*75), w=5+hash(i+k)*7, h=4+hash(i*3+k)**2*18;
@@ -750,7 +793,7 @@ function buildRoad(ps,px){
   // pustynia: rzadkie krzewy i kaktusy, słupy po prawej
   for (let k=Math.ceil((ps-20)/17); k*17<ps+FAR-30; k++){
     const ds=k*17-ps, r=hash(k), side=hash(k+.5)<.5?-1:1, x=side*(halfAt(k*17)+(side<0?19:5)+hash(k+.25)*26);
-    if ((side>0 && nearStation(k*17)) || cityZone(k*17)) continue;
+    if ((side>0 && nearStation(k*17)) || cityZone(k*17) || tunnelAt(k*17,20)) continue;
     if (r<.38) m.slab([.7,-ds-.5,-ds+.5,at(CY,ds)-.1],[.25,-ds-.2,-ds+.2,at(CY,ds)+.35+r],[.19,.21,.12],0,0,at(CX,ds)+x-px);
     else if (r>.9){
       const col=[.14,.24,.15], h=2.4+hash(k+.75)*1.6;
@@ -760,7 +803,7 @@ function buildRoad(ps,px){
     }
   }
   for (let s=Math.ceil((ps-20)/55)*55; s<ps+FAR-20; s+=55){
-    if (cityZone(s) || lampZone(s)) continue;
+    if (cityZone(s) || lampZone(s) || tunnelAt(s,30)) continue;
     const ds=s-ps, x=halfAt(s)+4.2;
     box(ds,x,4.5,.22,9,.22,[.2,.15,.1]); box(ds,x,8.6,1.8,.12,.14,[.2,.15,.1]);
   }
@@ -776,7 +819,7 @@ function buildRoad(ps,px){
   }
   // latarnie na odcinkach przy zjazdach
   for (let s=Math.ceil((ps-30)/LAMP_STEP)*LAMP_STEP; s<ps+FAR-30; s+=LAMP_STEP){
-    if (!lampZone(s)) continue;
+    if (!lampZone(s) || tunnelAt(s,30)) continue;
     const ds=s-ps, x=halfAt(s)+3.3;
     box(ds,x,4,.18,8,.18,[.28,.29,.33]); box(ds,x-1,8,2.1,.1,.1,[.28,.29,.33]); box(ds,x-2,7.9,.7,.14,.34,[1,.72,.36],1);
   }
@@ -798,7 +841,7 @@ function buildRoad(ps,px){
   }
   // bramownice z zielonymi tablicami
   for (let s=Math.ceil((ps-20)/900)*900+350; s<ps+FAR-30; s+=900){
-    const ds=s-ps; if (ds<-15) continue;
+    const ds=s-ps; if (ds<-15 || tunnelAt(s,25)) continue;
     const h=halfAt(s);
     for (const side of [-1,1]) box(ds,side*(h+2.9),3.6,.3,7.2,.3,[.3,.32,.35]);
     box(ds,0,7.1,h*2+6,.28,.28,[.3,.32,.35]);
@@ -872,7 +915,7 @@ const keys={gas:false,brake:false,left:false,right:false,space:false};
 function reset(){
   player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gasAmt:0,brkAmt:0,fuel:100};
   resetRoad(); extend(FAR+600);
-  cars=[]; for (let s=60;s<FAR;s+=rnd(38,70)) spawn(s);
+  cars=[]; copT=rnd(35,60); for (let s=60;s<FAR;s+=rnd(38,70)) spawn(s);
   stats={score:0,near:0,split:0,max:0,dist:0,cones:{}};
   mult={speed:1,close:1,style:1,total:1,heat:0,combo:0,comboT:0,hold:0,line:null,cross:[],lastSlot:null,label:''};
   popups=[]; shake=0; sparks=[]; oncoming=[];
@@ -888,14 +931,32 @@ function spawn(s){
   cars.push({s,lane,x:(lane-(n-1)/2)*LANE, m:MODELS[type], type, v, want:v, color:PAINT[Math.random()*PAINT.length|0],
     blink:0, blinkT:0, braking:false, next:rnd(3,14), passed:s<player.s, nerve:Math.random(), slowT:0, hornT:0});
 }
+let copT=45;
+function spawnPolice(){
+  const p=player, s=p.s+rnd(240,320), n=sections[secAt(s+80)].n, lane=Math.random()*n|0, v=rnd(23,27);
+  cars=cars.filter(c=>Math.abs(c.s-s)>30 || c.lane!==lane);
+  cars.push({s,lane,x:(lane-(n-1)/2)*LANE, m:MODELS.police, type:'police', v, want:v, color:[.07,.08,.1],
+    blink:0, blinkT:0, braking:false, next:rnd(6,12), passed:false, nerve:0, slowT:0, hornT:0, yieldT:0});
+}
 function traffic(dt){
   const p=player;
+  if (state==='play' && p.v>12){
+    copT-=dt;
+    if (copT<0){ copT=rnd(100,210); if (!cars.some(c=>c.type==='police')) spawnPolice(); }
+  }
+  const cop=cars.find(c=>c.type==='police');
+  if (cop) for (const c of cars){                    // auta przed radiowozem zjeżdżają mu z pasa
+    const d=c.s-cop.s; if (c===cop || c.type==='truck' || d<8 || d>60 || c.lane!==cop.lane || c.blinkT>0) continue;
+    const n=sections[secAt(c.s+170)].n;
+    const l=[c.lane+1,c.lane-1].find(l=>l>=0 && l<n && !cars.some(o=>o!==c && o.lane===l && Math.abs(o.s-c.s)<16) && !(Math.abs(c.s-p.s)<28));
+    if (l!==undefined){ c.pending=l; c.blink=l>c.lane?1:-1; c.blinkT=.8; }
+  }
   cars=cars.filter(c=>c.s>p.s-90 && c.s<p.s+FAR+80);
   for (const c of cars){
     const n=sections[secAt(c.s+170)].n;
     if (c.lane>n-1){ c.lane=n-1; c.blink=c.x>(c.lane-(n-1)/2)*LANE?-1:1; c.blinkT=1.6; }
     c.next-=dt;
-    if (c.next<0){
+    if (c.next<0 && c.type!=='police'){
       c.next=rnd(3.5,12);
       if (Math.random()<.16 && c.s-p.s>45) c.slowT=rnd(1.2,2.6);        // nagłe przyhamowanie -> fala hamowania
       let l=c.lane+(Math.random()<.5?-1:1);
@@ -1159,6 +1220,7 @@ function update(dt){
         mult.combo++; mult.comboT=4.5;
         const pts=Math.round((60+240*close*close+(other?250:0))*mult.total);
         stats.score+=pts;
+        if (c.type==='police'){ stats.score+=500; popup('RADIOWÓZ WYPRZEDZONY',500,'#5ea8ff'); }
         if (other){ stats.split++; popup('LANE SPLIT',pts,'#ff2f43'); }
         else { stats.near++; popup(gap<.4?'O WŁOS!':'CLOSE CALL',pts,gap<.4?'#ffd23f':'#eef0f8'); }
         sound.whoosh(dx<0?-1:1, close);
@@ -1189,7 +1251,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.9';
+const VERSION='0.10';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1309,7 +1371,13 @@ const sound={
       n.buffer=this.noise; n.loop=true; hp.type='highpass'; hp.frequency.value=3200; gn.gain.value=0;
       n.connect(hp); hp.connect(gn); gn.connect(this.master); n.start(0,Math.random()); this.rainG=gn;
     }
-    this.rainG.gain.setTargetAtTime(on?cfg.rain*(.05+p.v/82*.06):0,t,.2);
+    this.rainG.gain.setTargetAtTime(on && !tunnelAt(p.s)?cfg.rain*(.05+p.v/82*.06):0,t,.2);
+    if (!this.echo){                                   // echo silnika w tunelu
+      const d=this.ctx.createDelay(.3), fb=this.ctx.createGain(), wet=this.ctx.createGain();
+      d.delayTime.value=.085; fb.gain.value=.5; wet.gain.value=0;
+      this.eng.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(this.master); this.echo=wet;
+    }
+    this.echo.gain.setTargetAtTime(tunnelAt(p.s)?.75:0,t,.15);
     if (!this.layers) return;
     const running=on && t>=this.readyAt;
     const rpm=clamp(p.rpm,1200,16600), load=p.gasAmt>.05 && !p.shift && !(p.brkAmt>.1) || p.revving;
@@ -1378,6 +1446,25 @@ const sound={
       v.gn.gain.setTargetAtTime((truck?.95:sport?.6:.38)/(1+Math.pow(r/(truck?11:6),2)),t,.04);
       if (v.pan) v.pan.pan.setTargetAtTime(clamp((o.x-p.x)/(Math.abs(o.s-p.s)*.5+3),-1,1),t,.04);
     }
+  },
+  siren(on){
+    const c=this.ctx, t=c.currentTime, p=player, cop=on && cars.find(o=>o.type==='police');
+    if (!this.sir){
+      if (!cop) return;
+      const o=c.createOscillator(), o2=c.createOscillator(), lfo=c.createOscillator(), depth=c.createGain(), f=c.createBiquadFilter(), gn=c.createGain();
+      o.type='sawtooth'; o2.type='square'; o.frequency.value=1000; o2.frequency.value=1004; lfo.frequency.value=.55; depth.gain.value=380;
+      lfo.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency); f.type='bandpass'; f.frequency.value=1500; f.Q.value=.8;
+      o.connect(f); o2.connect(f); f.connect(gn); gn.gain.value=0;
+      const pan=c.createStereoPanner?c.createStereoPanner():null;
+      if (pan){ gn.connect(pan); pan.connect(this.master); } else gn.connect(this.master);
+      o.start(); o2.start(); lfo.start(); this.sir={o,o2,gn,pan};
+    }
+    const q=this.sir;
+    if (!cop){ q.gn.gain.setTargetAtTime(0,t,.1); return; }
+    const r=Math.hypot(cop.s-p.s,cop.x-p.x), vr=(cop.s-p.s)*(cop.v-p.v)/(r+.1), dop=clamp(343/(343+vr*2),.8,1.25);
+    q.o.detune.setTargetAtTime(1200*Math.log2(dop),t,.05); q.o2.detune.setTargetAtTime(1200*Math.log2(dop),t,.05);
+    q.gn.gain.setTargetAtTime(r<300?.2/(1+Math.pow(r/45,2)):0,t,.08);
+    if (q.pan) q.pan.pan.setTargetAtTime(clamp((cop.x-p.x)/(Math.abs(cop.s-p.s)*.3+3),-1,1),t,.05);
   },
   horn(car,p){
     if (!this.ctx) return;
@@ -1768,7 +1855,8 @@ let drops=[], rainT=0, rainLast=0;
 function drawRain(dt){                         // krople na wizjerze: pęd powietrza rozpycha je na boki i w górę
   if (cfg.rain<=0){ drops=[]; return; }
   const v=state==='play'||state==='crash'?player.v:0, cx=W/2, cy=H*.62, k=Math.min(W,H)/700;
-  rainT+=dt*cfg.rain*(10+v*.35);
+  const dry=tunnelAt(player.s);
+  rainT+=dry?0:dt*cfg.rain*(10+v*.35);
   while (rainT>1){ rainT--; if (drops.length<90) drops.push({x:Math.random()*W, y:Math.random()*H*.85, r:(2+Math.random()**3*6)*k, t:0, life:1.2+Math.random()*3}); }
   const wind=Math.max(0,v-14)*.0095;
   for (const d of drops){
@@ -1785,7 +1873,7 @@ function drawRain(dt){                         // krople na wizjerze: pęd powie
   }
   drops=drops.filter(d=>d.t<d.life && d.x>-20 && d.x<W+20 && d.y>-20 && d.y<H+20);
   g.strokeStyle=`rgba(175,195,230,${.18*cfg.rain})`; g.lineWidth=1; g.beginPath();       // padający deszcz
-  for (let i=0;i<Math.round(70*cfg.rain);i++){
+  for (let i=0;i<(dry?0:Math.round(70*cfg.rain));i++){
     const x=Math.random()*W, y=Math.random()*H, l=(10+Math.random()*22)*k*(1+v/60);
     const sx=(x-cx)/W*v*.02, sy=1-(v/82)*.4;
     g.moveTo(x,y); g.lineTo(x+sx*l,y+sy*l);
@@ -1852,6 +1940,7 @@ function drawScene(proj,vm,mir){
       if (c.braking) M.brake.draw();
     } else if (env.night>.1) M.head.draw();
     if (c.blink && blink) (c.blink<0?M.left:M.right).draw();
+    if (M.red) ((time*4|0)%2 ? M.red : M.blue).draw();
   }
   if (mir>0) for (const o of oncoming){
     const ds=o.s-p.s; if (ds<-12 || ds>FAR-30) continue;
@@ -1911,7 +2000,9 @@ function drawWet(proj,vm){
   }
   const streaks=n;
   const pool=(ds,x,w,l,col,a)=>quad4([pt(ds-l,x-w,.03),pt(ds-l,x+w,.03),pt(ds+l,x+w,.03),pt(ds+l,x-w,.03)], [[-1,-1],[1,-1],[1,1],[-1,1]], col, a);
-  for (let s=Math.ceil((p.s-20)/LAMP_STEP)*LAMP_STEP; s<p.s+220; s+=LAMP_STEP) if (lampZone(s)) pool(s-p.s, halfAt(s)-.5, 8, 17, [1,.66,.3], .34);
+  for (const c of vis) if (c.type==='police') pool(c.s-p.s, c.x+((time*4|0)%2?-1:1), 5, 11, (time*4|0)%2?[1,.08,.06]:[.1,.25,1], .55);
+  for (let s=Math.ceil((p.s-20)/LAMP_STEP)*LAMP_STEP; s<p.s+220; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)) pool(s-p.s, halfAt(s)-.5, 8, 17, [1,.66,.3], .34);
+  for (let s=Math.floor((p.s-10)/14)*14; s<p.s+200; s+=14) if (tunnelAt(s) && s>=p.s-20) pool(s-p.s, 0, halfAt(s), 7, [1,.62,.25], .2);
   for (let s=Math.ceil((p.s-60-STATION0)/STATION_GAP)*STATION_GAP+STATION0; s<p.s+260; s+=STATION_GAP) pool(s-p.s, halfAt(s)+8, 13, 24, [1,.92,.75], .34);
   if (!n) return;
   gl.useProgram(wetProg);
@@ -1933,17 +2024,23 @@ function drawGlows(proj,vm,mirror){
     const ds=c.s-p.s; if (ds>-3 || ds<-BACK+6) continue;
     const x=at(CX,ds)+c.x-p.x, y=at(CY,ds)+.72, z=ds+c.m.len/2+.1, near=clamp(1+ds/70,.35,1);
     for (const side of [-1,1]) add(x+side*(c.m.w/2-.34),y,z,[1*near,.95*near,.8*near],2.6);
+    if (c.type==='police'){ const red=(time*4|0)%2; add(x+(red?-.36:.36),y+.9,z-c.m.len/2,red?[1,.05,.04]:[.08,.25,1],3.4); }
   }
   else {
   for (const o of oncoming){                             // reflektory z naprzeciwka
-    const ds=o.s-p.s; if (ds<-8 || ds>FAR-30) continue;
+    const ds=o.s-p.s; if (ds<-8 || ds>FAR-30 || tunnelAt(o.s,20) || tunnelAt(p.s)) continue;
     const M=MODELS[o.type], x=at(CX,ds)-(halfAt(o.s)+6.5+o.lane*3.75)-p.x, y=at(CY,ds)+.7;
     for (const side of [-1,1]) add(x+side*(M.w/2-.34),y,-ds+M.len/2+.1,[.9,.86,.72],1.9);
   }
-  for (let s=Math.ceil((p.s-5)/LAMP_STEP)*LAMP_STEP; s<p.s+FAR-30; s+=LAMP_STEP) if (lampZone(s)){
+  for (let s=Math.ceil((p.s-5)/LAMP_STEP)*LAMP_STEP; s<p.s+FAR-30; s+=LAMP_STEP) if (lampZone(s) && !tunnelAt(s,30)){
     const ds=s-p.s; add(at(CX,ds)+halfAt(s)+1.3-p.x, at(CY,ds)+7.75, -ds, [1,.66,.3], 3.2);
   }
   for (const b of beacons) add(b[0],b[1],b[2],b[3],b[4]);
+  for (const c of cars) if (c.type==='police'){
+    const ds=c.s-p.s; if (ds<-3 || ds>FAR-30) continue;
+    const red=(time*4|0)%2;
+    add(at(CX,ds)+c.x+(red?-.36:.36)-p.x, at(CY,ds)+1.62, -ds-.1, red?[1,.05,.04]:[.08,.25,1], 4.6);
+  }
   for (const q of sparks){ const ds=q.s-p.s; add(at(CX,ds)+q.x-p.x, at(CY,ds)+q.y, -ds, [1,.62+Math.random()*.25,.2], .16+q.t*.2); }
   for (const c of cars){
     const ds=c.s-p.s; if (ds<-3 || ds>FAR-30) continue;
@@ -1968,6 +2065,8 @@ function drawGlows(proj,vm,mirror){
 }
 function render(){
   const p=player, cw=glc.width, ch=glc.height;
+  const tun=tunnelAt(p.s) ? clamp(Math.min(tunOff(p.s),TUN_LEN-tunOff(p.s))/25,0,1) : 0;
+  env.amb=[lerp(.27,.62,tun), lerp(.27,.46,tun), lerp(.34,.33,tun)];
   path(p.s); buildRoad(p.s,p.x);
   const aspect=cw/ch;
   // FOV rośnie nieliniowo z prędkością
@@ -2038,7 +2137,7 @@ function loop(now){
   render();
   $('ts').style.display=cfg.manual && isTouch() ? 'flex' : 'none';
   sound.update(state==='play' && player.fuel>0);
-  sound.traffic(state==='play' && !paused);
+  sound.traffic(state==='play' && !paused); if (sound.ctx) sound.siren(state==='play' && !paused);
   // gdy sprzęt nie wyrabia, zmniejsz rozdzielczość 3D
   if (state==='play' && real<.2){ frames++; if (real>1/48) slow++; if (frames>=90){ if (slow>45 && scale>.55){ scale-=.15; resize(); } frames=slow=0; } }
 }
