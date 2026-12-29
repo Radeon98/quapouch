@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.13</title>
+<title>SPLIT v0.14</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.13</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.14</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -75,6 +75,7 @@ button:disabled{opacity:.6;cursor:wait}
   <button id="tilt" type="button" style="margin-bottom:8px">Sterowanie przechyłem telefonu: WYŁ.</button>
   <label>Deszcz na szybce<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
   <label>Waga motocykla<input type="range" name="weight" min="0.5" max="1.6" step="0.1"><span></span></label>
+  <label>Drgania i przeciążenia<input type="range" name="fx" min="0" max="1.6" step="0.1"><span></span></label>
   <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
@@ -784,6 +785,15 @@ function buildRoad(ps,px){
     box(ds,x,.35,.1,.7,.1,[.3,.3,.33]);
     if (s%24===0) box(ds,x-side*.07,.72,.04,.1,.06,side<0?[1,.6,.08]:[.8,.85,.9],.85);
   }
+  // gęste słupki odblaskowe tuż za barierką
+  for (let s=Math.ceil((ps-8)/4)*4; s<ps+110; s+=4){
+    if (tunnelAt(s,4)) continue;
+    const ds=s-ps;
+    for (const side of [-1,1]){
+      const x=side*(halfAt(s)+2.95);
+      box(ds,x,.42,.07,.84,.07,[.2,.2,.23]); box(ds,x,.9,.09,.13,.05,(s%16===0)?[1,.65,.1]:[.75,.8,.9],.8);
+    }
+  }
   // przerywane linie i odblaski między pasami
   for (let s=Math.floor((ps-30)/12)*12; s<ps+260; s+=12){
     const i=secAt(s+2), n=sections[i].n;
@@ -907,7 +917,7 @@ function cone(m,x,y,z){
 const env = {top:[.02,.03,.075], hor:[.115,.1,.135], fog:[.085,.075,.098], amb:[.27,.27,.34], sun:[.17,.2,.29], sunSky:[.75,.8,.95],
              sea:[.05,.038,.034], hill:[.022,.02,.035], night:1, density:.0038, glow:1};
 /* ---------- ustawienia kamery (klawisz F) ---------- */
-const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, slip:1, vibe:1, rain:.5, weight:1, fov:62};
+const cfg = {sens:1, lean:1, damp:.35, blur:1, glow:1, manual:0, slip:1, vibe:1, rain:.5, weight:1, fx:1, fov:62};
 try{ Object.assign(cfg, JSON.parse(localStorage.getItem('split600.cfg')||'{}')); }catch(e){}
 
 /* ---------- stan gry ---------- */
@@ -917,7 +927,7 @@ let best=0; try{ best=+localStorage.getItem('split600.best')||0; }catch(e){}
 const keys={gas:false,brake:false,left:false,right:false,space:false};
 
 function reset(){
-  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gasAmt:0,brkAmt:0,fuel:100};
+  player={s:0,x:0,v:22,ign:0,revving:false,lean:0,leanVel:0,vis:0,head:0,headVel:0,tuck:0,tuckVel:0,look:0,lookVel:0,bar:0,steer:0,pitch:0,pitchVel:0,susp:0,suspVel:0,gear:2,rpm:6000,shift:0,accel:0,vx:0,buffet:0,rough:0,slip:0,gz:0,gzVel:0,wbx:0,wby:0,wbT:0,wtx:0,wty:0,punch:0,punchVel:0,bump:0,bumpVel:0,gasAmt:0,brkAmt:0,fuel:100};
   resetRoad(); extend(FAR+600);
   cars=[]; copT=rnd(35,60); for (let s=60;s<FAR;s+=rnd(38,70)) spawn(s);
   stats={score:0,near:0,split:0,max:0,dist:0,cones:{}};
@@ -1079,6 +1089,27 @@ function spring(o,key,target,w,z,dt){      // sprężyna z tłumieniem, niezale�
 }
 const ease = (rate,dt) => 1-Math.exp(-rate*dt);
 const ENGINE_BRAKE=[0,1.9,1.6,1.3,1.05,.88,.72];
+// przeciążenia, wiatr na kasku, łączenia nawierzchni i świsty mijanych rzeczy
+function speedFeel(dt, prev){
+  const p=player, crossed=(step,off=0)=>Math.floor((p.s-off)/step)!==Math.floor((prev-off)/step);
+  spring(p,'gz', clamp(p.accel/10,-1.8,1), 9, .75, dt);              // 1: głowa w tył przy gazie, w przód przy hamowaniu
+  spring(p,'punch', 0, 17, .3, dt);                                   // 3: uderzenie powietrza od mijanego auta
+  spring(p,'bump', 0, 24, .32, dt);                                   // 4: łączenia
+  p.wbT-=dt;
+  if (p.wbT<0){ p.wbT=rnd(.05,.16); p.wtx=rnd(-1,1); p.wty=rnd(-1,1); }  // 2: nieregularne porywy
+  p.wbx=lerp(p.wbx,p.wtx,ease(17,dt)); p.wby=lerp(p.wby,p.wty,ease(17,dt));
+  if (p.v>10 && crossed(31) && hash(Math.floor(p.s/31)*3.3)>.45){
+    const k=.35+hash(Math.floor(p.s/31)*7.7)*.65;
+    p.bumpVel-=.22*k*clamp(p.v/30,.4,1); p.suspVel-=.12*k; sound.thump(.12+.2*k*clamp(p.v/60,0,1));
+  }
+  // 9: świst barierki i filarów
+  if (p.v>22){
+    const h=halfAt(p.s), side=p.x>0?1:-1, gap=h+2.5-Math.abs(p.x), vol=clamp((p.v-22)/40,0,1);
+    if (gap<3.2 && crossed(8)) sound.swish(side, .34*vol*(1-gap/3.4), .09);
+    if (lampZone(p.s) && !tunnelAt(p.s,30) && crossed(LAMP_STEP)) sound.swish(1, .26*vol*clamp(1-(h+3.3-p.x)/14,.15,1), .16);
+    if (crossed(2600,1700) || crossed(900,350)) sound.swish(side, .5*vol, .3);
+  }
+}
 function update(dt){
   const p=player, kmh=p.v*3.6;
   const gas=p.fuel>0 ? Math.max(keys.gas?1:0, gpad.gas) : 0;          // 0..1
@@ -1174,6 +1205,7 @@ function update(dt){
   p.rough=Math.max(rough, p.rough-dt*7);
 
   traffic(dt);
+  speedFeel(dt, p.s-move);
 
   // paliwo: ok. 9 km na baku przy spokojnej jeździe, mniej przy wysokich obrotach
   if (p.fuel>0 && !p.ign) p.fuel=Math.max(0, p.fuel - dt*(.06 + gas*(p.rpm/RED_RPM)**2*.9));
@@ -1223,6 +1255,7 @@ function update(dt){
         if (other){ stats.split++; popup('LANE SPLIT',pts,'#ff2f43'); }
         else { stats.near++; popup(gap<.4?'O WŁOS!':'CLOSE CALL',pts,gap<.4?'#ffd23f':'#eef0f8'); }
         sound.whoosh(dx<0?-1:1, close);
+        p.punchVel += (dx<0?1:-1)*(c.type==='truck'?1.5:c.type==='van'?1:.55)*close*clamp(p.v/45,.2,1.2);
         if (gap<.4) buzz(35);
         if (gap<.45 && c.nerve>.6 && !c.hornT){ c.hornT=6; sound.horn(c, p); }
       }
@@ -1250,7 +1283,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.13';
+const VERSION='0.14';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1363,8 +1396,9 @@ const sound={
   update(on){
     if (!this.ctx) return;
     const t=this.ctx.currentTime, p=player;
-    this.windF.frequency.setTargetAtTime(350+p.v*16,t,.1);
-    this.wind.gain.setTargetAtTime(on?Math.pow(p.v/82,2)*.42:0,t,.1);
+    this.windF.frequency.setTargetAtTime((350+p.v*16)*(1-.35*clamp(p.tuck,0,1)),t,.12);
+    const tuck=clamp(p.tuck,0,1), wn=Math.pow(p.v/82,2.1)*(1-.5*tuck);    // za szybą ciszej
+    this.wind.gain.setTargetAtTime(on?wn*.9*(1+p.wbx*.25):0,t,.06);
     if (!this.rainG){
       const n=this.ctx.createBufferSource(), hp=this.ctx.createBiquadFilter(), gn=this.ctx.createGain();
       n.buffer=this.noise; n.loop=true; hp.type='highpass'; hp.frequency.value=3200; gn.gain.value=0;
@@ -1404,10 +1438,13 @@ const sound={
     let vol=(load?.85:.5)*(.6+.4*rpm/RED_RPM);
     if (p.shift) vol*=.35;
     if (t-this.blipAt<.14) vol*=1.35;
+    vol*=1-.38*smooth((p.v-35)/45)*(1-.5*clamp(p.tuck,0,1));      // wiatr przykrywa silnik
     this.eng.gain.setTargetAtTime(running?vol:0,t,running?(p.shift?.012:.05):.04);
     this.filter.frequency.setTargetAtTime(load?2200+rpm*.32:800+rpm*.15,t,.06);
     this.body.gain.setTargetAtTime(load?5:0,t,.08);
   },
+  thump(v){ this.burst(.09,210,60,Math.max(.01,v),0,'lowpass'); },
+  swish(side,v,dur){ if (v>.02) this.burst(dur,2600,700,v,side*.85,'bandpass'); },
   burst(dur,from,to,vol,pan,type){
     if (!this.ctx) return;
     const c=this.ctx,t=c.currentTime,n=c.createBufferSource(),f=c.createBiquadFilter(),gn=c.createGain();
@@ -1518,6 +1555,7 @@ uniform sampler2D uBase, uOrm, uNm;
 uniform vec3 uEye, uSun, uSunCol, uAmb, uTop, uHor, uGround, uSunSky, uGlare;
 uniform vec4 uMat;      // x: tryb, y: chropowatość, z: metal, w: przezroczystość
 uniform float uUseOrm, uUseNm;
+uniform vec3 uLP, uLC;    // najbliższa lampa (układ motocykla) i jej kolor
 void main(){
   vec4 tx = texture2D(uBase, vUv);
   int mode = int(uMat.x + .5);
@@ -1558,12 +1596,17 @@ void main(){
   vec3 c = sqrt(diff*ao + refl);
   if (mode == 2) c = tx.rgb*1.08;                        // wyświetlacz świeci własnym światłem
   else c += sqrt(alb)*vec3(.09,.17,.27)*exp(-distance(vPos, vec3(-.012,.995,-.645))*13.);   // poświata zegarów na kokpicie
+  if (mode != 2) {
+    vec3 Ld = uLP - vPos; float ld = length(Ld); Ld /= ld;
+    float lf = 1./(1. + ld*ld*.035);
+    c += uLC*lf*(sqrt(alb)*max(dot(N,Ld),0.)*.55 + pow(max(dot(N,normalize(Ld+V)),0.),26.)*(1.-rough*.6)*.7);
+  }
   if (mode == 4) { gl_FragColor = vec4(c*tx.a, tx.a); return; }
   gl_FragColor = vec4(c, 1.);
 }`);
 const BA = {}, BU = {};
 for (const n of ['aPos','aNor','aUv','aCol']) BA[n] = gl.getAttribLocation(bikeProg, n);
-for (const n of ['uWind','uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uGlare','uMat','uUseOrm','uUseNm']) BU[n] = gl.getUniformLocation(bikeProg, n);
+for (const n of ['uWind','uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uGlare','uMat','uUseOrm','uUseNm','uLP','uLC']) BU[n] = gl.getUniformLocation(bikeProg, n);
 const Q_PATH = new Path2D('M8 15 16 7l5 5-2 2v18l5 5-6 3-10-9zM16 7l9-4 6 6 9 7v17l-9 8-6-4 6-5V17l-9-7-4 2zM23.2 14h1.8v17l-.9 2-.9-2zM12 36l6-5c8 1 12 7 17 10 3 1.5 6 0 8-3-1 7-7 11-13 8-6-3-9-9-18-10z');
 const CAM = {jx:0, jy:0};
 const HEAD_ROLL = .42;            // jaką część przechyłu motocykla przejmuje głowa
@@ -1662,7 +1705,7 @@ function drawDash(){       // żywe zegary malowane na tarczy modelu
   const c = bike.dash.getContext('2d'), p = player, k = p.rpm;
   if (!dashFace) dashFace=makeDashFace();
   c.setTransform(1,0,0,1,0,0); c.drawImage(dashFace,0,0); c.setTransform(.5,0,0,.5,0,0);
-  const a=tachAngle(k);
+  const a=tachAngle(k + Math.sin(time*67)*Math.sin(time*41)*260*(k/RED_RPM)**2*cfg.fx);   // drżąca wskazówka
   c.lineCap='round'; c.shadowColor='#ff5a1f'; c.shadowBlur=30; c.strokeStyle='#ff6a2a'; c.lineWidth=17;
   c.beginPath(); c.moveTo(309-Math.cos(a)*44,527+Math.sin(a)*-44); c.lineTo(309-Math.cos(a)*262,527+Math.sin(a)*262); c.stroke();
   c.strokeStyle='#fff1e6'; c.lineWidth=5; c.stroke(); c.shadowBlur=0;
@@ -1682,6 +1725,24 @@ function drawDash(){       // żywe zegary malowane na tarczy modelu
 }
 const mul = (a,b) => { const o=new Array(16); for (let c=0;c<4;c++) for (let r=0;r<4;r++) o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; };
 let dashTick = 0;
+function bikeLight(){
+  const p=player; let best=0, pos=[0,5,-5], col=[0,0,0];
+  const take=(ds,x,y,c,k)=>{                     // ds: ile przed nami; mocniej, gdy lampa jest blisko
+    const w=k*Math.max(0,1-Math.abs(ds-1)/13)**1.5;
+    if (w>best){ best=w; pos=[x,y,-ds*.55]; col=[c[0]*w,c[1]*w,c[2]*w]; }
+  };
+  const near=(step,off=0)=>Math.round((p.s-off)/step)*step+off;
+  for (const o of [-1,0,1]){
+    if (tunnelAt(p.s)){ const s=near(8)+o*8; take(s+2-p.s, -p.x*.4, 3.4, [1,.66,.28], 1.5); }
+    else {
+      const s=near(LAMP_STEP)+o*LAMP_STEP; if (lampZone(s)) take(s-p.s, halfAt(s)+1.3-p.x, 4.5, [1,.64,.28], 2.1);
+      const c=near(34,8)+o*34; if (cityZone(c)) take(c-p.s, (Math.round(c/34)&1?1:-1)*4, 3.2, hash(c)<.6?[1,.72,.4]:[.45,.66,1], .9);
+      const st=stationAt(p.s); take(st-p.s+o*9, halfAt(st)+5-p.x, 4, [1,.94,.8], 1.6);
+    }
+  }
+  for (const c of cars) if (c.type==='police'){ const red=(time*4|0)%2; take((c.s-p.s)*.35, c.x-p.x, 2, red?[1,.05,.04]:[.1,.28,1], 1.7); }
+  gl.uniform3fv(BU.uLP,pos); gl.uniform3fv(BU.uLC,col);
+}
 function drawBike(aspect){
   if (!bike.parts) return;
   if (dashTick++%2===0) drawDash();
@@ -1692,7 +1753,7 @@ function drawBike(aspect){
   proj[9] = (portrait?.32:-.18) - (pad? pad*2/H : 0) - p.susp*1.3*cfg.sens + p.pitch*.6;
   const sens=cfg.sens, side=Math.sin(p.head)*sens;
   // głowa względem motocykla: w bok do zakrętu, w dół i do przodu przy chowaniu się, w tył przy hamowaniu
-  const eye=[side*.14-CAM.jx*.35, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) - CAM.jy*.3, -.05 - .16*p.tuck*sens];
+  const eye=[side*.14-CAM.jx*.35 + FEEL.x*.014, 1.33 - .115*p.tuck*sens - .03*Math.abs(side) - CAM.jy*.3 + FEEL.y*.012, -.05 - .16*p.tuck*sens + p.gz*.05*cfg.fx];
   const tilt=.40 - .085*p.tuck*sens, ct=Math.cos(tilt), st=Math.sin(tilt);
   const look=[1,0,0,0, 0,ct,st,0, 0,-st,ct,0, 0,0,0,1];                   // spojrzenie w dół
   const by=p.look*.6*sens, cy=Math.cos(by), sy=Math.sin(by);
@@ -1709,7 +1770,9 @@ function drawBike(aspect){
   }
   gl.useProgram(bikeProg); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(BU.uProj,false,proj); gl.uniformMatrix4fv(BU.uView,false,vm);
-  gl.uniform1f(BU.uSteer, -p.bar*.3);
+  const buzzN=Math.sin(time*91)*Math.sin(time*57+1)*Math.pow(p.rpm/RED_RPM,3)*cfg.fx;      // 10: drżenie od obrotów
+  gl.uniform1f(BU.uSteer, -p.bar*.3 + FEEL.wob*.03 + buzzN*.0045 + FEEL.x*.008);
+  bikeLight();
   gl.uniform2f(BU.uWind, .016*Math.pow(clamp(p.v/82,0,1),3)*(1-cfg.damp) + p.buffet*.012, time%600);
   gl.uniform3fv(BU.uEye,eye); gl.uniform3f(BU.uSun,.35,.85,.39); gl.uniform3fv(BU.uSunCol,env.sun); gl.uniform3fv(BU.uAmb,env.amb);
   gl.uniform3fv(BU.uTop,env.top); gl.uniform3fv(BU.uHor,env.hor); gl.uniform3f(BU.uGround,env.fog[0]*.28,env.fog[1]*.28,env.fog[2]*.28); gl.uniform3fv(BU.uSunSky,env.sunSky);
@@ -1801,6 +1864,7 @@ void main(){
   float r=length(d*vec2(1.25,1.));
   float k=uAmt*smoothstep(.08,.62,r);                 // środek ostry, brzegi uciekają
   k*=1.-smoothstep(-.02,.07,d.y);                     // niebo stoi w miejscu
+  k+=uAmt*.85*smoothstep(.24,.5,abs(vUv.x-.5));       // krawędzie ekranu rozmazują się mocniej
   vec2 step=d*k/11.;
   vec3 c=vec3(0.);
   for (int i=0;i<12;i++) c+=texture2D(uTex, vUv-step*float(i)).rgb;
@@ -1857,7 +1921,7 @@ function bloomSize(w,h){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
 function postFx(cw,ch,lift,yaw){
-  const amt=.18*cfg.blur*Math.pow(clamp((player.v-22)/56,0,1),1.3);
+  const amt=.2*cfg.blur*Math.pow(clamp((player.v-22)/56,0,1),1.3);
   if (amt<.004 && cfg.glow<=0) return;
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,blurTex);
   gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,cw,ch,0);
@@ -1914,6 +1978,15 @@ function drawRain(dt){                         // krople na wizjerze: pęd powie
   g.stroke();
 }
 function speedLines(){
+  const sf=clamp((player.v-30)/45,0,1)*cfg.blur;
+  if (sf>0){                                   // smugi na skrajach ekranu
+    g.lineWidth=2;
+    for (let i=0;i<Math.round(16*sf);i++){
+      const side=i&1?1:-1, x=W/2+side*W*rnd(.38,.5), y=H*rnd(.2,.72), l=W*rnd(.04,.13)*sf, dy=(y-H*.39)/(W*.45);
+      g.strokeStyle=`rgba(${Math.random()<.3?'255,196,120':'200,222,255'},${rnd(.05,.16)*sf})`;
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x+side*l,y+dy*l); g.stroke();
+    }
+  }
   const f=clamp((player.v-45)/34,0,1); if (f<=0) return;
   g.strokeStyle=`rgba(220,235,255,${.13*f})`; g.lineWidth=1.5; g.beginPath();
   const cx=W/2, cy=H*.39, R=Math.hypot(W,H)/2;
@@ -2096,6 +2169,17 @@ function drawGlows(proj,vm,mirror){
   gl.disableVertexAttribArray(GL_A.p); gl.disableVertexAttribArray(GL_A.c);
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
+const FEEL={x:0,y:0,roll:0,pitch:0,wob:0,tuck:0};
+function computeFeel(){
+  const p=player, k=state==='play'||state==='hold'?cfg.fx:0;
+  const up=1-.65*clamp(p.tuck,0,1);                                  // za szybą wieje mniej
+  const wind=smooth((p.v-48)/28)*(.55+up*.75);
+  FEEL.wob=smooth((p.v-73)/7)*Math.sin(time*39)*k;                   // 11: trzepotanie kierownicy
+  FEEL.x=(p.wbx*wind*.5 + p.punch*.9 + FEEL.wob*.12)*k;
+  FEEL.y=(p.wby*wind*.4 + p.bump*1.2)*k;
+  FEEL.roll=(p.wbx*wind*.006 + p.punch*.035 + FEEL.wob*.004)*k;
+  FEEL.pitch=(p.wby*wind*.006 + p.bump*.05 + p.gz*.014)*k;
+}
 function render(){
   const p=player, cw=glc.width, ch=glc.height;
   const tun=tunnelAt(p.s) ? clamp(Math.min(tunOff(p.s),TUN_LEN-tunOff(p.s))/25,0,1) : 0;
@@ -2103,15 +2187,16 @@ function render(){
   path(p.s); buildRoad(p.s,p.x);
   const aspect=cw/ch;
   // FOV rośnie nieliniowo z prędkością
-  const fov=(aspect<1?cfg.fov*1.38:cfg.fov)*Math.PI/180 + .36*Math.pow(clamp(p.v/82,0,1),2);
+  const fov=(aspect<1?cfg.fov*1.38:cfg.fov)*Math.PI/180 + .36*Math.pow(clamp(p.v/82,0,1),2) + .05*clamp(p.gz,-1,1)*cfg.fx;     // gaz „rozciąga” obraz
   // horyzont zostaje poziomy; drgania zależą od obrotów, nawierzchni i podmuchów
   const noise=(f,o)=>Math.sin(time*f+o)*Math.sin(time*f*.61+o*2.3);
   const calm=1-cfg.damp;
   const jx=(noise(83,1)*(p.rpm/RED_RPM)**2*.0022 + noise(47,2)*p.rough*.006 + noise(29,3)*p.buffet*.006)*calm;
   const jy=(noise(97,4)*(p.rpm/RED_RPM)**2*.0026 + noise(71,7)*smooth((p.v-40)/40)*.0035 + noise(53,5)*p.rough*.009 + noise(31,6)*p.buffet*.004)*calm;
-  const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*HEAD_ROLL*cfg.sens + jx;    // horyzont przechyla się z głową
-  const pitch=p.pitch*cfg.sens - .025 + jy + (shake?rnd(-shake,shake)*.03:0);
-  const headX=Math.sin(p.head)*.72*cfg.sens;       // głowa schodzi do wnętrza zakrętu
+  computeFeel();
+  const roll=(shake?rnd(-shake,shake)*.04:0) + p.head*HEAD_ROLL*cfg.sens + jx + FEEL.roll;    // horyzont przechyla się z głową
+  const pitch=p.pitch*cfg.sens - .025 + jy + FEEL.pitch + (shake?rnd(-shake,shake)*.03:0);
+  const headX=Math.sin(p.head)*.72*cfg.sens + FEEL.x*.05;       // głowa schodzi do wnętrza zakrętu
   const yaw=p.look*cfg.sens;                        // i patrzy w jego głąb
   const eyeY=1.22 - .17*p.tuck*cfg.sens;            // schowany za szybą jest niżej
   CAM.jx=jx; CAM.jy=jy;
