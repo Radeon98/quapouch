@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.14</title>
+<title>SPLIT v0.15</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.14</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.15</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -1283,7 +1283,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.14';
+const VERSION='0.15';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -1442,6 +1442,14 @@ const sound={
     this.eng.gain.setTargetAtTime(running?vol:0,t,running?(p.shift?.012:.05):.04);
     this.filter.frequency.setTargetAtTime(load?2200+rpm*.32:800+rpm*.15,t,.06);
     this.body.gain.setTargetAtTime(load?5:0,t,.08);
+  },
+  jingle(v){
+    if (!this.ctx || v<.008) return;
+    const c=this.ctx, t=c.currentTime;
+    for (const hz of [rnd(3900,4600), rnd(5600,6900)]){
+      const o=c.createOscillator(), gn=c.createGain(); o.frequency.value=hz;
+      gn.gain.setValueAtTime(v,t); gn.gain.exponentialRampToValueAtTime(.001,t+.09); o.connect(gn); gn.connect(this.master); o.start(t); o.stop(t+.1);
+    }
   },
   thump(v){ this.burst(.09,210,60,Math.max(.01,v),0,'lowpass'); },
   swish(side,v,dur){ if (v>.02) this.burst(dur,2600,700,v,side*.85,'bandpass'); },
@@ -1743,6 +1751,92 @@ function bikeLight(){
   for (const c of cars) if (c.type==='police'){ const red=(time*4|0)%2; take((c.s-p.s)*.35, c.x-p.x, 2, red?[1,.05,.04]:[.1,.28,1], 1.7); }
   gl.uniform3fv(BU.uLP,pos); gl.uniform3fv(BU.uLC,col);
 }
+/* ---------- kluczyk w stacyjce z zawieszką (fizyka wahadła w układzie motocykla) ---------- */
+const AXK=[0,.914,.406], IGN=[0,.928,-.548];                 // oś stacyjki i jej położenie na półce
+const HEADK=[IGN[0], IGN[1]+AXK[1]*.045, IGN[2]+AXK[2]*.045];
+const SEG=[.016,.018,.018,.040,.040];                        // kółko, dwa ogniwa, tasiemka
+const chain={p:null, q:null, lv:0, t:0, ring:0, tw:0, twv:0};
+function chainReset(){
+  let y=HEADK[1];
+  chain.p=[HEADK.slice()]; for (const L of SEG){ y-=L*.7; chain.p.push([HEADK[0], y, chain.p[chain.p.length-1][2]+L*.7]); }
+  chain.q=chain.p.map(a=>a.slice()); chain.lv=player.leanVel;
+}
+function chainStep(dt){
+  const p=player, n=SEG.length;
+  if (!chain.p || !isFinite(chain.p[n][0])) chainReset();
+  const rollAcc=clamp((p.leanVel-chain.lv)/Math.max(dt,.001),-14,14); chain.lv=p.leanVel;
+  const steps=Math.max(1,Math.ceil(dt*180)), h=dt/steps;
+  for (let k=0;k<steps;k++){
+    chain.t+=h; const t=chain.t;
+    const low=1-smooth((p.v-2)/10);                          // w szybkim zakręcie kluczyk wisi wzdłuż motocykla
+    const wind=Math.pow(p.v/82,2)*(1-.45*clamp(p.tuck,0,1))*15;
+    const gust=Math.sin(t*23)*Math.sin(t*37+1)+.6*Math.sin(t*51+2)*Math.sin(t*13);
+    const buzz=Math.pow(p.rpm/RED_RPM,2)*(state==='menu'?.3:1);
+    const ax=9.81*Math.sin(p.lean)*low - rollAcc*.9 + gust*wind*.55 + Math.sin(t*117)*buzz*3 + p.punch*9 + (p.slip||0)*Math.sin(t*17)*6;
+    const ay=-9.81 + wind*.35 + Math.abs(gust)*wind*.25 + Math.sin(t*131+1)*buzz*4 - p.bumpVel*22;
+    const az=clamp(p.accel,-20,12)*.9 + wind*(1+.45*gust);
+    for (let i=1;i<=n;i++){
+      const a=chain.p[i], b=chain.q[i], drag=i>=n-1?.988:.993;
+      const nx=a[0]+(a[0]-b[0])*drag+ax*h*h, ny=a[1]+(a[1]-b[1])*drag+ay*h*h, nz=a[2]+(a[2]-b[2])*drag+az*h*h;
+      b[0]=a[0]; b[1]=a[1]; b[2]=a[2]; a[0]=nx; a[1]=ny; a[2]=nz;
+    }
+    for (let it=0;it<6;it++){
+      for (let i=1;i<=n;i++){
+        const a=chain.p[i-1], b=chain.p[i], dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], d=Math.hypot(dx,dy,dz)||1e-6, e=(d-SEG[i-1])/d;
+        const wa=i===1?0:.5, wb=i===1?1:.5;
+        a[0]+=dx*e*wa; a[1]+=dy*e*wa; a[2]+=dz*e*wa; b[0]-=dx*e*wb; b[1]-=dy*e*wb; b[2]-=dz*e*wb;
+      }
+      for (let i=1;i<=n;i++){                                 // nie przenika przez górną półkę
+        const a=chain.p[i], d=(a[0]-IGN[0])*AXK[0]+(a[1]-IGN[1])*AXK[1]+(a[2]-IGN[2])*AXK[2];
+        if (d<.006){ const push=.006-d; a[1]+=AXK[1]*push; a[2]+=AXK[2]*push; const b=chain.q[i]; b[0]+=(a[0]-b[0])*.25; b[2]+=(a[2]-b[2])*.25; }
+      }
+    }
+    // obracanie się tasiemki na wietrze
+    chain.twv+=(-chain.tw*30 - chain.twv*2.2 + gust*wind*5 + (chain.p[n][0]-chain.q[n][0])/h*25)*h; chain.tw+=chain.twv*h;
+  }
+  // brzęczenie przy małej prędkości
+  chain.ring-=dt;
+  const sp=Math.hypot(chain.p[2][0]-chain.q[2][0], chain.p[2][1]-chain.q[2][1], chain.p[2][2]-chain.q[2][2])/h;
+  if (state==='play' && sp>.13 && chain.ring<0 && p.v<30){ chain.ring=rnd(.09,.22); sound.jingle(clamp(sp*.14,0,.07)*(1-p.v/30)); }
+}
+function drawKey(dt){
+  if (!bike.parts || !bike.M || (state==='crash' && player.fall && player.fall.t>.25)) return;
+  if (!paused) chainStep(Math.min(dt,.05));
+  if (!chain.p) return;
+  const M=bike.M, pr=q=>{ const w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
+    return {x:((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, y:(.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H, s:bike.P5*H/2/w, w}; };
+  const P=chain.p.map(pr), ign=pr(IGN), hd=pr(HEADK); if (ign.w<=0) return;
+  const tun=tunnelAt(player.s), lit=(r,g_,b)=>tun?`rgb(${Math.min(255,r*1.25)|0},${g_*1|0},${b*.7|0})`:`rgb(${r},${g_},${b})`;
+  g.save(); g.lineCap='round'; g.lineJoin='round';
+  const u=hd.s;                                               // pikseli na metr
+  // stacyjka
+  g.fillStyle=lit(30,32,38); g.beginPath(); g.ellipse(ign.x,ign.y,u*.019,u*.013,0,0,7); g.fill();
+  g.strokeStyle=lit(120,126,140); g.lineWidth=u*.0025; g.stroke();
+  // trzonek i główka kluczyka
+  g.strokeStyle=lit(150,156,170); g.lineWidth=u*.006; g.beginPath(); g.moveTo(ign.x,ign.y); g.lineTo(hd.x,hd.y); g.stroke();
+  g.fillStyle=lit(22,23,28); g.beginPath(); g.ellipse(hd.x,hd.y,u*.015,u*.012,0,0,7); g.fill();
+  g.strokeStyle=lit(90,96,110); g.lineWidth=u*.0022; g.stroke();
+  // kółko i ogniwa
+  g.strokeStyle=lit(175,182,196); g.lineWidth=u*.0028;
+  for (let i=0;i<3;i++){
+    const a=P[i], b=P[i+1], ang=Math.atan2(b.y-a.y,b.x-a.x), len=Math.hypot(b.x-a.x,b.y-a.y);
+    g.beginPath(); g.ellipse((a.x+b.x)/2,(a.y+b.y)/2, Math.max(len/2+u*.002,u*.006), u*(i===0?.008:i===1?.0035:.006), ang, 0, 7); g.stroke();
+  }
+  // czerwona tasiemka z napisem
+  const a=P[3], b=P[4], c=P[5], face=Math.cos(chain.tw), hw=c.s*.016*Math.max(.25,Math.abs(face));
+  const nrm=(p0,p1)=>{ const l=Math.hypot(p1.x-p0.x,p1.y-p0.y)||1; return [-(p1.y-p0.y)/l*hw, (p1.x-p0.x)/l*hw]; };
+  const n0=nrm(a,b), n1=nrm(a,c), n2=nrm(b,c);
+  g.fillStyle=face>0?lit(196,22,40):lit(120,14,28);
+  g.beginPath(); g.moveTo(a.x+n0[0],a.y+n0[1]); g.lineTo(b.x+n1[0],b.y+n1[1]); g.lineTo(c.x+n2[0],c.y+n2[1]);
+  g.lineTo(c.x-n2[0],c.y-n2[1]); g.lineTo(b.x-n1[0],b.y-n1[1]); g.lineTo(a.x-n0[0],a.y-n0[1]); g.closePath(); g.fill();
+  g.strokeStyle=lit(235,120,130); g.lineWidth=Math.max(1,u*.0009); g.setLineDash([u*.004,u*.003]); g.stroke(); g.setLineDash([]);
+  if (face>.35){
+    let ang=Math.atan2(c.y-a.y,c.x-a.x); if (Math.cos(ang)<0) ang+=Math.PI;
+    g.translate((a.x+c.x+2*b.x)/4,(a.y+c.y+2*b.y)/4); g.rotate(ang); g.scale(1,face);
+    g.fillStyle=lit(245,240,240); g.font=`italic 900 ${Math.max(7,c.s*.022)}px system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('SPLIT',0,0);
+  }
+  g.restore();
+}
 function drawBike(aspect){
   if (!bike.parts) return;
   if (dashTick++%2===0) drawDash();
@@ -1768,6 +1862,7 @@ function drawBike(aspect){
     const lay=[cc,ss,0,0, -ss,cc,0,0, 0,0,1,0, d*.9*t+ss*(-.6), -.35*smooth(t/.6)-cc*(-.6)-.6, -1.3*t*t, 1];
     vm=mul(lay,vm);
   }
+  bike.M=mul(proj,vm); bike.P5=proj[5];
   gl.useProgram(bikeProg); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(BU.uProj,false,proj); gl.uniformMatrix4fv(BU.uView,false,vm);
   const buzzN=Math.sin(time*91)*Math.sin(time*57+1)*Math.pow(p.rpm/RED_RPM,3)*cfg.fx;      // 10: drżenie od obrotów
@@ -2220,6 +2315,7 @@ function render(){
   g.clearRect(0,0,W,H);
   g.save();
   if (state!=='crash') speedLines();
+  drawKey(paused?0:Math.min(.05,time-rainLast));
   drawRain(paused?0:Math.min(.05,time-rainLast)); rainLast=time;
   g.fillStyle=vignette(); g.fillRect(0,0,W,H);
   g.restore();
