@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.41</title>
+<title>SPLIT v0.42</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -30,7 +30,7 @@ button:disabled{opacity:.6;cursor:wait}
 #cfg input{width:100%;accent-color:#ff2f43}
 #cfg button{padding:8px 14px;width:100%}
 #cfg{width:min(340px,calc(100vw - 24px))}
-#cfg .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0}
+#cfg .tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:10px 0}
 #cfg .tabs button{padding:6px 0;background:#222533;font-size:.66rem;border-radius:8px}
 #cfg .tabs button em{display:block;font-style:normal;font-size:1.05rem}
 #cfg .tabs button.on{background:#e3192d}
@@ -46,6 +46,21 @@ button:disabled{opacity:.6;cursor:wait}
 #tl{left:12px}#tr{right:12px}
 @media (pointer:coarse){.touch{display:flex}}
 body.replay .touch,body.replay #quick{display:none!important}
+#garage{position:fixed;inset:0;z-index:3;pointer-events:none;display:flex;justify-content:flex-end}
+#garage[hidden]{display:none}
+.gp{pointer-events:auto;width:min(360px,46vw);height:100%;overflow-y:auto;background:rgba(12,14,21,.93);border-left:1px solid #2a2d3a;padding:14px;touch-action:pan-y;font-size:.85rem}
+.views,.gbtns{display:flex;gap:6px;margin:10px 0}.views button,.gbtns button{flex:1;padding:9px 6px}
+.gbtns{position:sticky;bottom:-14px;background:rgba(12,14,21,.98);padding:10px 0;margin:6px 0 -14px}
+.opt{margin:10px 0}.opt>span{display:block;color:#9aa0b4;font-size:.76rem;margin-bottom:5px}
+.opt>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opt button.sw,#cfg .page .opt button.sw{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.2);margin:0}
+.opt button.sw.on{border-color:#fff;box-shadow:0 0 0 2px #e3192d}
+.opt button.pk,#cfg .page .opt button.pk,.views button.pk{width:auto;background:#222533;padding:7px 11px;font-size:.78rem;margin:0}
+.opt button.pk.on{background:#e3192d}
+.opt input[type=color]{width:34px;height:28px;padding:0;border:0;background:none;cursor:pointer}
+.opt input[type=text],#cfg .opt input[type=text]{width:130px;background:#10131b;color:#fff;border:1px solid #3a3e4e;border-radius:8px;padding:7px 9px;font:inherit;font-weight:800;letter-spacing:.08em;user-select:text;-webkit-user-select:text}
+@media (orientation:portrait){#garage{align-items:flex-end}.gp{width:100%;height:50%;border-left:0;border-top:1px solid #2a2d3a}}
+body.garage .touch,body.garage #quick{display:none!important}
 #quick{position:fixed;left:8px;top:44%;z-index:2;display:none;flex-direction:column;gap:10px}
 #quick button.on{background:rgba(40,110,255,.75)}
 #quick button{width:54px;height:54px;padding:0;border-radius:50%;background:rgba(14,15,21,.6);border:1px solid rgba(255,255,255,.3);font-size:1.45rem;touch-action:manipulation}
@@ -74,7 +89,7 @@ button.alt{background:#2a2d3a}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.41</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.42</span></div>
   <div class="maps"><button type="button" class="alt" data-map="hw">Autostrada<small>długie proste, ruch, punkty</small></button><button type="button" class="alt" data-map="test">Tor testowy<small>szeroka prosta z łagodnymi łukami</small></button></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
@@ -91,11 +106,18 @@ button.alt{background:#2a2d3a}
   <p class="credit">Model motocykla: <a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930" target="_blank" rel="noopener">„Yamaha YZF-R6 RACE”</a>, autor <a href="https://sketchfab.com/dragos12_" target="_blank" rel="noopener">dragos12_</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pl" target="_blank" rel="noopener">CC BY 4.0</a>, zmodyfikowany. Projekt fanowski, niezwiązany z Yamaha.</p>
 </div></div>
 
+<div id="garage" hidden><div class="gp">
+  <b>GARAŻ</b>
+  <div class="views"><button type="button" class="pk" data-view="bike">Motocykl i kask</button><button type="button" class="pk" data-view="cockpit">Kokpit</button></div>
+  <div id="gOpts"></div>
+  <div class="gbtns"><button type="button" id="ride">Jedź</button><button type="button" class="alt" id="gBack">Menu</button></div>
+</div></div>
+
 <div class="screen" id="end" hidden><div class="panel">
   <h1><b>KRAKSA</b></h1>
   <p id="why"></p>
   <table id="sum"></table>
-  <button id="again">Jeszcze raz (R)</button> <button id="toMenu" class="alt" type="button">Zmień mapę</button><a class="back" href="../">Wróć</a>
+  <button id="again">Jeszcze raz (R)</button> <button id="toGarage" class="alt" type="button">Garaż</button> <button id="toMenu" class="alt" type="button">Zmień mapę</button><a class="back" href="../">Wróć</a>
 </div></div>
 
 <div id="cfg" hidden>
@@ -106,6 +128,7 @@ button.alt{background:#2a2d3a}
     <button type="button" data-tab="3"><em>3</em>Kamera</button>
     <button type="button" data-tab="4"><em>4</em>Obraz</button>
     <button type="button" data-tab="5"><em>5</em>Drgania</button>
+    <button type="button" data-tab="6"><em>6</em>Wygląd</button>
   </div>
   <div class="page" data-page="1">
     <label>Moc silnika (KM)<input type="range" name="hp" min="50" max="200" step="1"><input type="number" id="hpNum" min="50" max="200" step="1" inputmode="numeric" aria-label="Moc w koniach mechanicznych"></label>
@@ -133,6 +156,7 @@ button.alt{background:#2a2d3a}
     <label>Drgania i przeciążenia<input type="range" name="fx" min="0" max="1.6" step="0.1"><span></span></label>
     <label>Wibracje telefonu<input type="range" name="vibe" min="0" max="1" step="1"><span></span></label>
   </div>
+  <div class="page" data-page="6" hidden id="lookPage"></div>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
 
@@ -171,8 +195,9 @@ function program(vs, fs){
 const scene = program(`
 attribute vec3 aPos; attribute vec4 aCol; attribute vec3 aNor; attribute float aEm;
 uniform mat4 uProj, uView; uniform vec3 uOff, uTint, uSun, uSunCol, uAmb; uniform float uMir, uHead, uGlow, uYaw, uRoad, uCar, uFill; uniform mat3 uRot;
-varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar;
+varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar, vPaint; varying vec3 vM;
 void main(){
+  vPaint = aCol.a; vM = aPos;
   float c = cos(uYaw), s = sin(uYaw);
   vec3 q = uRot*vec3(aPos.x*c - aPos.z*s, aPos.y, aPos.x*s + aPos.z*c);
   vec3 w = q + uOff;
@@ -194,8 +219,8 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uFog; uniform float uDensity, uCone, uBeam, uLaneOff; uniform vec2 uScroll;
-varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar;
+uniform vec3 uFog; uniform float uDensity, uCone, uBeam, uLaneOff, uCarbon, uMatte; uniform vec2 uScroll;
+varying vec3 vCol, vBase, vPos, vN; varying float vDist, vAsphalt, vGloss, vCar, vPaint; varying vec3 vM;
 float hash(vec2 p){ return fract(sin(dot(mod(p, 289.), vec2(12.9898,78.233)))*43758.5453); }
 float vnoise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
@@ -220,7 +245,11 @@ void main(){
     env += vec3(.32,.34,.48)*exp(-pow((R.y - .09)/.09, 2.));                 // łuna nad horyzontem
     env = mix(vec3(.012,.012,.018), env, smoothstep(-.18, .02, R.y));
     float fres = .09 + .91*pow(1. - NV, 4.);
-    col += env*fres*vGloss*1.6;
+    if (uCarbon > .5 && vPaint > .5) {                        // splot włókna węglowego
+      vec2 q = vec2(vM.x + vM.y, vM.z)*95.; float tw = step(.5, fract((floor(q.x) + floor(q.y))*.25));
+      col *= .28 + .5*tw*fract(q.x) + .5*(1. - tw)*fract(q.y);
+    }
+    col += env*fres*vGloss*1.6*(1. - .8*uMatte*vPaint);
     col += vec3(.75,.82,1.)*pow(max(dot(R, vec3(.5,.55,-.67)), 0.), 40.)*.8*vGloss;      // księżyc
     col += vec3(.9,.95,1.)*cone*pow(NV, 60.)*.35*vGloss;                                // błysk reflektora
   }
@@ -276,7 +305,7 @@ const GL_U = {proj:gl.getUniformLocation(glow,'uProj'), view:gl.getUniformLocati
 const glowBuf = gl.createBuffer(), glowData = new Float32Array(7*512);
 const A = {}, U = {}, S = {};
 for (const n of ['aPos','aCol','aNor','aEm']) A[n] = gl.getAttribLocation(scene, n);
-for (const n of ['uBeam','uLaneOff','uCone','uRot','uFill','uCar','uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
+for (const n of ['uCarbon','uMatte','uBeam','uLaneOff','uCone','uRot','uFill','uCar','uRoad','uScroll','uProj','uView','uOff','uTint','uSun','uSunCol','uAmb','uMir','uHead','uGlow','uYaw','uFog','uDensity']) U[n] = gl.getUniformLocation(scene, n);
 for (const n of ['uTop','uHor','uFog','uSea','uHill','uAspect','uTan','uRoll','uHorizon','uPitch','uHeading','uMir','uTime','uStars','uMoon']) S[n] = gl.getUniformLocation(sky, n);
 const skyA = gl.getAttribLocation(sky, 'a');
 const skyBuf = gl.createBuffer();
@@ -1278,13 +1307,13 @@ function updateCrash(dt){ if (rp) replaySim(paused?0:dt); }
 /* ---------- powtórka po wypadku: kamera z 3. osoby, motocykl jako bryła, kierowca jako szmaciana lalka ----------
    Układ fizyki: x w prawo, y w górę, z = -(droga od miejsca wypadku). */
 let rp=null, replayMesh=null;
-const riderMesh=new Mesh(2400);
+const riderMesh=new Mesh(9000);
 function loadReplayBike(){
-  fetch('../models/r6/replay.bin?1').then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(buf=>{
-    const n=buf.byteLength/12, dv=new DataView(buf), m=new Mesh(n);
-    for (let i=0;i<n;i++){ const o=i*12, d=i*STRIDE;
+  fetch('../models/r6/replay.bin?2').then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(buf=>{
+    const n=buf.byteLength/13, dv=new DataView(buf), m=new Mesh(n);
+    for (let i=0;i<n;i++){ const o=i*13, d=i*STRIDE;
       for (let k=0;k<3;k++){ m.d[d+k]=dv.getInt16(o+k*2,true)/8000; m.d[d+3+k]=dv.getUint8(o+6+k)/255; m.d[d+7+k]=dv.getInt8(o+9+k)/127; }
-      m.d[d+6]=.6; }
+      m.d[d+6]=dv.getUint8(o+12)/255; }
     m.n=n; replayMesh=m.upload();
   }).catch(e=>console.error(e));
 }
@@ -1466,10 +1495,12 @@ function buildRider(){
   const mid=V3.mix(w[1],w[2],.5);
   limb(m,w[2],mid,.14,.13,SUIT); limb(m,mid,w[1],.13,.18,SUIT); limb(m,w[1],V3.mix(w[1],w[0],.45),.14,.06,RED2);
   limb(m,w[3],w[4],.085,.085,RED2); limb(m,w[9],w[10],.1,.1,SUIT);
-  for (const [sh,el,ha] of [[3,5,7],[4,6,8]]){ limb(m,w[sh],w[el],.075,.055,SUIT); limb(m,w[el],w[ha],.058,.042,SUIT); limb(m,w[ha],V3.add(w[ha],V3.mul(V3.norm(V3.sub(w[ha],w[el])),.11)),.05,.04,RED2); }
+  for (const [sh,el,ha] of [[3,5,7],[4,6,8]]){ limb(m,w[sh],w[el],.075,.055,SUIT); limb(m,w[el],w[ha],.058,.042,SUIT); limb(m,w[ha],V3.add(w[ha],V3.mul(V3.norm(V3.sub(w[ha],w[el])),.11)),.05,.04,hex(cfg.glove)); }
   for (const [hp,kn,ft] of [[9,11,13],[10,12,14]]){ limb(m,w[hp],w[kn],.105,.072,SUIT); limb(m,w[kn],w[ft],.075,.055,SUIT); limb(m,V3.mix(w[kn],w[ft],.62),w[ft],.074,.07,BLK);
     limb(m,w[kn],V3.mix(w[kn],w[ft],.14),.085,.07,RED2); }
-  ball(m,w[0],.145,(i,j)=> i>=3&&i<5&&(j>=7&&j<11) ? [.09,.13,.2] : i<2 ? RED2 : BLK);
+  const hu=V3.norm(V3.sub(w[0],w[1])), hr_=V3.norm(V3.sub(w[4],w[3]));
+  const hf=V3.norm(V3.cross(hu,hr_));
+  helmet(m,w[0],V3.norm(V3.cross(hu,hf)),hu,hf,1.05);
   m.upload(gl.DYNAMIC_DRAW);
 }
 const IDENT3=[1,0,0, 0,1,0, 0,0,1];
@@ -1478,7 +1509,7 @@ function drawReplay(){                                        // po drawScene: t
   for (const n in A) gl.enableVertexAttribArray(A[n]);
   gl.uniform1f(U.uRoad,0); gl.uniform1f(U.uCar,1); gl.uniform1f(U.uYaw,0); gl.uniform3f(U.uTint,1,1,1); gl.uniform1f(U.uFill,.75);
   if (replayMesh){
-    gl.uniform3fv(U.uOff, toWorld(rp.bike.c)); gl.uniformMatrix3fv(U.uRot,false,rp.bike.R); replayMesh.draw();
+    gl.uniform3fv(U.uOff, toWorld(rp.bike.c)); gl.uniformMatrix3fv(U.uRot,false,rp.bike.R); gl.uniform3fv(U.uTint,hex(cfg.paint)); gl.uniform1f(U.uCarbon,cfg.finish===2?1:0); gl.uniform1f(U.uMatte,cfg.finish===1?1:0); replayMesh.draw(); gl.uniform3f(U.uTint,1,1,1); gl.uniform1f(U.uCarbon,0); gl.uniform1f(U.uMatte,0);
   }
   gl.uniformMatrix3fv(U.uRot,false,IDENT3); gl.uniform3f(U.uOff,0,0,0); buildRider(); riderMesh.draw();
   gl.uniform1f(U.uFill,0); gl.uniform1f(U.uCar,0);
@@ -1772,7 +1803,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.41';
+const VERSION='0.42';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2058,6 +2089,7 @@ uniform vec3 uEye, uSun, uSunCol, uAmb, uTop, uHor, uGround, uSunSky, uGlare;
 uniform vec4 uMat;      // x: tryb, y: chropowatość, z: metal, w: przezroczystość
 uniform float uUseOrm, uUseNm;
 uniform vec3 uLP[3], uLC[3];    // najbliższe lampy (układ motocykla) i ich kolory
+uniform vec4 uPaint; uniform float uFinish; uniform vec3 uDash;     // uPaint.a: 1 lakier, 2 rękawice
 void main(){
   vec4 tx = texture2D(uBase, vUv);
   int mode = int(uMat.x + .5);
@@ -2071,13 +2103,22 @@ void main(){
     float m = max(dot(T,T), dot(B,B));
     if (m > 1e-14) { vec3 n = texture2D(uNm, vUv).xyz*2. - 1.; N = normalize(mat3(T/sqrt(m), -B/sqrt(m), N)*n); }
   }
-  vec3 alb = tx.rgb*vCol; alb *= alb;
+  vec3 alb = tx.rgb*vCol;
+  float pm = 0.;
+  if (uPaint.a > .5) {
+    float lum = dot(alb, vec3(.333));
+    if (uPaint.a < 1.5) { pm = 1. - smoothstep(.2, .25, lum); alb = mix(alb, uPaint.rgb*(.78 + lum*1.6), pm); }
+    else if (vPos.z < -.22 && alb.r < .24) alb = uPaint.rgb*(lum/.125);
+    if (pm > .5 && uFinish > 1.5) { vec2 q = vUv*240.; float tw = step(.5, fract((floor(q.x) + floor(q.y))*.25)); alb *= .3 + .55*tw*fract(q.x) + .55*(1. - tw)*fract(q.y); }
+  }
+  alb *= alb;
   float ao = 1., rough = uMat.y, metal = uMat.z;
   if (uMat.x < .5 && uMat.w < .5) {                 // ziarno skóry na rękawicach i kurtce
     float g1 = fract(sin(dot(floor(vPos*700.), vec3(12.99,78.23,37.72)))*43758.5453);
     alb *= .82 + .36*g1; rough = clamp(rough + (g1-.5)*.25, .25, .9);
   }
   if (uUseOrm > .5) { vec3 o = texture2D(uOrm, vUv).rgb; ao = .35 + .65*o.r; rough = o.g; metal = o.b; }
+  if (pm > .5) { rough = uFinish < .5 ? .2 : uFinish < 1.5 ? .72 : .18; metal = 0.; }
   float NV = max(dot(N,V), 0.001), NL = max(dot(N,uSun), 0.);
   vec3 F0 = mix(vec3(.04), alb, metal);
   vec3 F = F0 + (max(vec3(1.-rough), F0) - F0)*pow(1.-NV, 5.);
@@ -2097,19 +2138,19 @@ void main(){
   }
   vec3 c = sqrt(diff*ao + refl);
   if (mode == 2) c = tx.rgb*1.08;                        // wyświetlacz świeci własnym światłem
-  else c += sqrt(alb)*vec3(.09,.17,.27)*exp(-distance(vPos, vec3(-.012,.995,-.645))*13.);   // poświata zegarów na kokpicie
+  else c += sqrt(alb)*uDash*.34*exp(-distance(vPos, vec3(-.012,.995,-.645))*13.);   // poświata zegarów na kokpicie
   if (mode != 2) for (int i = 0; i < 3; i++) {
     vec3 Ld = uLP[i] - vPos; float ld = length(Ld); Ld /= ld;
     float lf = 1./(1. + ld*ld*.022);
     float nh = max(dot(N,normalize(Ld+V)),0.);
     c += uLC[i]*lf*(sqrt(alb)*max(dot(N,Ld),0.)*.55 + (pow(nh,60.)*.55 + pow(nh,9.)*.16)*(1.-rough*.6));   // ostry błysk i szeroka poświata
   }
-  if (mode == 4) { gl_FragColor = vec4(c*tx.a, tx.a); return; }
+  if (mode == 4) { gl_FragColor = vec4((c*.5 + tx.rgb*.8)*tx.a, tx.a); return; }   // Q na baku lekko świeci
   gl_FragColor = vec4(c, 1.);
 }`);
 const BA = {}, BU = {};
 for (const n of ['aPos','aNor','aUv','aCol']) BA[n] = gl.getAttribLocation(bikeProg, n);
-for (const n of ['uWind','uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uGlare','uMat','uUseOrm','uUseNm','uLP','uLC']) BU[n] = gl.getUniformLocation(bikeProg, n);
+for (const n of ['uWind','uProj','uView','uSteer','uBase','uOrm','uNm','uEye','uSun','uSunCol','uAmb','uTop','uHor','uGround','uSunSky','uGlare','uMat','uUseOrm','uUseNm','uLP','uLC','uPaint','uFinish','uDash']) BU[n] = gl.getUniformLocation(bikeProg, n);
 const Q_PATH = new Path2D('M8 15 16 7l5 5-2 2v18l5 5-6 3-10-9zM16 7l9-4 6 6 9 7v17l-9 8-6-4 6-5V17l-9-7-4 2zM23.2 14h1.8v17l-.9 2-.9-2zM12 36l6-5c8 1 12 7 17 10 3 1.5 6 0 8-3-1 7-7 11-13 8-6-3-9-9-18-10z');
 const CAM = {jx:0, jy:0};
 const HEAD_ROLL = .42;            // jaką część przechyłu motocykla przejmuje głowa
@@ -2190,10 +2231,12 @@ async function loadBike(progress){
       const f=new Float32Array(bin, c.vo, c.vn*7), m=[0,0,0];
       for (let i=0;i<c.vn;i++) for (let k=0;k<3;k++) m[k]+=f[i*7+k]/c.vn;
       for (let i=0;i<c.vn;i++){ for (let k=0;k<3;k++) f[i*7+k]=m[k]+(f[i*7+k]-m[k])*1.38; f[i*7]-=.02; f[i*7+1]+=.042; f[i*7+2]+=.016; }
+      bike.gaugeC=[m[0]-.02, m[1]+.042, m[2]+.03];
     }
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, c.vo, c.vn*28), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(bin, c.io, c.in), gl.STATIC_DRAW);
     const p = {kind:c.kind, vb, ib, n:c.in, base:whiteTex, orm:null, nm:null, mat:[0,.55,0,1]};
+    if (c.logo) p.look=1; if (c.kind==='rider') p.look=2;
     if (c.kind==='solid'){ p.base = c.logo ? texture(relivery(images[c.base]), true) : tex(c.base); p.orm = c.orm && tex(c.orm); p.nm = c.nm && tex(c.nm); }
     else if (c.kind==='glass'){ p.base = tex(c.base); p.mat = [1,.06,0,c.alpha]; }
     else if (c.kind==='gauge'){ bike.gaugeImg = images[c.base]; p.base = bike.dashTex; p.mat=[2,.1,0,1]; }
@@ -2211,9 +2254,9 @@ function makeDashFace(){                      // nieruchome tło: podświetlona 
   const cv=canvasOf(512,512), c=cv.getContext('2d'); c.setTransform(.5,0,0,.5,0,0);
   c.fillStyle='#07090d'; c.fillRect(0,0,1024,1024);
   const X=(a,r)=>309-Math.cos(a)*r, Y=(a,r)=>527+Math.sin(a)*r;
-  const bg=c.createRadialGradient(309,527,20,309,527,290); bg.addColorStop(0,'#1b2a44'); bg.addColorStop(.75,'#0d1526'); bg.addColorStop(1,'#04060b');
+  const bg=c.createRadialGradient(309,527,20,309,527,290); const tint=hex(cfg.dashColor).map(v=>v*255), shade=k=>'rgb('+tint.map(v=>v*k|0).join()+')'; bg.addColorStop(0,shade(.22)); bg.addColorStop(.75,shade(.1)); bg.addColorStop(1,'#04060b');
   c.fillStyle=bg; c.beginPath(); c.arc(309,527,292,0,7); c.fill();
-  c.shadowColor='#4fc3ff'; c.shadowBlur=26; c.strokeStyle='#7fd6ff'; c.lineWidth=9; c.beginPath(); c.arc(309,527,286,0,7); c.stroke();
+  c.shadowColor=c.strokeStyle=cfg.dashColor; c.shadowBlur=26; c.lineWidth=9; c.beginPath(); c.arc(309,527,286,0,7); c.stroke();
   c.lineCap='butt'; c.shadowBlur=14;
   for (let k=0;k<=18000;k+=500){
     const a=tachAngle(k), major=k%2000===0, red=k>=16000;
@@ -2225,9 +2268,9 @@ function makeDashFace(){                      // nieruchome tło: podświetlona 
   c.shadowColor='#ff3b4a'; c.strokeStyle='#ff3b4a'; c.lineWidth=18; c.beginPath();
   for (let k=16000;k<=18000;k+=200){ const a=tachAngle(k); c[k===16000?'moveTo':'lineTo'](X(a,268),Y(a,268)); } c.stroke();
   c.shadowBlur=0; c.fillStyle='#8fb9d6'; c.font='700 30px system-ui,sans-serif'; c.textBaseline='alphabetic'; c.fillText('x1000 r/min',309,440);
-  drawQ(c,200,527,70,true);
+  if (cfg.qDash){ c.globalAlpha=.55; c.shadowColor='#ff1f35'; c.shadowBlur=40; drawQ(c,309,540,330,true); c.shadowBlur=0; c.globalAlpha=1; }
   // ekran LCD
-  c.shadowColor='#8fe6ff'; c.shadowBlur=34; c.fillStyle='#c4f1ff'; c.beginPath();
+  c.shadowColor=cfg.dashColor; c.shadowBlur=34; c.fillStyle='rgb('+tint.map(v=>255-(255-v)*.35|0).join()+')'; c.beginPath();
   c.moveTo(590,460); c.lineTo(988,442); c.lineTo(988,640); c.lineTo(712,950); c.lineTo(400,952); c.lineTo(400,826); c.lineTo(590,660); c.closePath(); c.fill();
   return cv;
 }
@@ -2352,14 +2395,17 @@ function drawKey(dt){
   const a=P[3], b=P[4], c=P[5], face=Math.cos(chain.tw), hw=c.s*.016*Math.max(.25,Math.abs(face));
   const nrm=(p0,p1)=>{ const l=Math.hypot(p1.x-p0.x,p1.y-p0.y)||1; return [-(p1.y-p0.y)/l*hw, (p1.x-p0.x)/l*hw]; };
   const n0=nrm(a,b), n1=nrm(a,c), n2=nrm(b,c);
-  g.fillStyle=face>0?lit(196,22,40):lit(120,14,28);
+  const kc=hex(cfg.keyColor).map(v=>v*255), pale=kc[0]*.3+kc[1]*.6+kc[2]*.1>150;
+  g.fillStyle=face>0?lit(...kc):lit(...kc.map(v=>v*.6));
   g.beginPath(); g.moveTo(a.x+n0[0],a.y+n0[1]); g.lineTo(b.x+n1[0],b.y+n1[1]); g.lineTo(c.x+n2[0],c.y+n2[1]);
   g.lineTo(c.x-n2[0],c.y-n2[1]); g.lineTo(b.x-n1[0],b.y-n1[1]); g.lineTo(a.x-n0[0],a.y-n0[1]); g.closePath(); g.fill();
-  g.strokeStyle=lit(235,120,130); g.lineWidth=Math.max(1,u*.0009); g.setLineDash([u*.004,u*.003]); g.stroke(); g.setLineDash([]);
+  g.strokeStyle=pale?lit(60,60,66):lit(...kc.map(v=>v+(255-v)*.55)); g.lineWidth=Math.max(1,u*.0009); g.setLineDash([u*.004,u*.003]); g.stroke(); g.setLineDash([]);
   if (face>.35){
     const ang=Math.atan2(c.y-a.y,c.x-a.x);              // napis przyszyty do tasiemki: zawsze od kółka w dół
     g.translate((a.x+c.x+2*b.x)/4,(a.y+c.y+2*b.y)/4); g.rotate(ang); g.scale(1,face);
-    g.fillStyle=lit(245,240,240); g.font=`italic 900 ${Math.max(7,c.s*.022)}px system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('SPLIT',0,0);
+    g.fillStyle=pale?lit(20,20,24):lit(245,240,240); let fs=Math.max(7,c.s*.022); g.font=`italic 900 ${fs}px system-ui,sans-serif`;
+    const room=Math.hypot(c.x-a.x,c.y-a.y)*.9, wide=g.measureText(cfg.keyText).width; if (wide>room) g.font=`italic 900 ${fs*room/wide}px system-ui,sans-serif`;
+    g.textAlign='center'; g.textBaseline='middle'; g.fillText(cfg.keyText,0,0);
   }
   g.restore();
 }
@@ -2545,12 +2591,14 @@ function drawBike(aspect){
   let glare=0; for (const c of cars){ const d=c.s-player.s; if (d>0 && d<40) glare+=(c.braking?1:.35)*(1-d/40)*Math.max(0,1-Math.abs(c.x-player.x)/6); }
   glare=Math.min(glare,1); gl.uniform3f(BU.uGlare, .75*glare, .04*glare, .03*glare);
   gl.uniform1i(BU.uBase,0); gl.uniform1i(BU.uOrm,1); gl.uniform1i(BU.uNm,2);
+  gl.uniform1f(BU.uFinish,cfg.finish); gl.uniform3fv(BU.uDash,hex(cfg.dashColor));
   for (const n in BA) gl.enableVertexAttribArray(BA[n]);
   const draw = q => {
     if (q.kind==='mirrorL' || q.kind==='mirrorR') { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets[q.kind==='mirrorL'?0:1].tex); }
     else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.base); }
     if (q.orm){ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, q.orm); }
     if (q.nm){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, q.nm); }
+    const pc=q.look===1?hex(cfg.paint):q.look===2?hex(cfg.glove):[0,0,0]; gl.uniform4f(BU.uPaint,pc[0],pc[1],pc[2],q.look||0);
     gl.uniform1f(BU.uUseOrm, q.orm?1:0); gl.uniform1f(BU.uUseNm, q.nm?1:0); gl.uniform4fv(BU.uMat, q.mat);
     gl.bindBuffer(gl.ARRAY_BUFFER, q.vb);
     gl.vertexAttribPointer(BA.aPos,3,gl.FLOAT,false,28,0); gl.vertexAttribPointer(BA.aNor,3,gl.BYTE,true,28,12);
@@ -3126,7 +3174,168 @@ function computeFeel(){
   FEEL.roll=(p.wbx*wind*.006 + p.punch*.035 + FEEL.wob*.004)*k;
   FEEL.pitch=(p.wby*wind*.006 + p.bump*.05 + p.gz*.014)*k;
 }
+/* ---------- garaż i wygląd ---------- */
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const LOOK_DEF={paint:'#1c1d21', finish:0, glove:'#1e2026', helmet:'#111216', keyText:'SPLIT', keyColor:'#c41628', dashColor:'#4fc3ff', dashType:0, qDash:1, qScreen:0};
+for (const k in LOOK_DEF) if (cfg[k]===undefined) cfg[k]=LOOK_DEF[k];
+const SW=['#1c1d21','#e9ebf0','#c41628','#ff7a00','#ffd400','#19a35b','#1463ff','#7a2cff'];
+// [klucz, etykieta, typ, opcje, widok w garażu]
+const LOOK=[
+  ['paint','Lakier','color',null,'bike'],
+  ['finish','Wykończenie','pick',['Połysk','Mat','Carbon'],'bike'],
+  ['helmet','Kask','color',null,'bike'],
+  ['glove','Rękawice','color',null,'cockpit'],
+  ['dashType','Zegary','pick',['Analogowe','Cyfrowe TFT'],'cockpit'],
+  ['dashColor','Podświetlenie zegarów','color',null,'cockpit'],
+  ['keyText','Napis na breloku','text',null,'cockpit'],
+  ['keyColor','Kolor breloka','color',null,'cockpit'],
+  ['qDash','Q w tle zegarów','pick',['Nie','Tak'],'cockpit'],
+  ['qScreen','Satynowe Q na szybie','pick',['Nie','Tak'],'cockpit']];
+const garage={view:'bike', spin:.9, drag:null};
+function applyLook(){ dashFace=null; phoneT=0; tftT=0; }
+function lookControls(box){
+  for (const [key,label,type,opts,view] of LOOK){
+    const row=document.createElement('div'); row.className='opt'; row.dataset.look=key;
+    row.innerHTML='<span>'+label+'</span><div></div>'; const d=row.lastChild;
+    const set=v=>{ cfg[key]=v; garage.view=view; saveCfg(); applyLook(); syncLook(); };
+    if (type==='color'){
+      for (const c of SW){ const b=document.createElement('button'); b.type='button'; b.className='sw'; b.style.background=c; b.dataset.v=c; b.setAttribute('aria-label',label+' '+c); b.onclick=()=>set(c); d.appendChild(b); }
+      const i=document.createElement('input'); i.type='color'; i.setAttribute('aria-label',label+' – dowolny kolor'); i.oninput=()=>set(i.value); d.appendChild(i);
+    } else if (type==='pick'){
+      opts.forEach((o,n)=>{ const b=document.createElement('button'); b.type='button'; b.className='pk'; b.textContent=o; b.dataset.v=n; b.onclick=()=>set(n); d.appendChild(b); });
+    } else {
+      const i=document.createElement('input'); i.type='text'; i.maxLength=8; i.setAttribute('aria-label',label+', do 8 znaków');
+      i.oninput=()=>{ const v=i.value.toUpperCase().replace(/[^A-ZĄĆĘŁŃÓŚŹŻ0-9 .!-]/g,'').slice(0,8); i.value=v; set(v); }; d.appendChild(i);
+    }
+    box.appendChild(row);
+  }
+}
+function syncLook(){
+  for (const row of document.querySelectorAll('[data-look]')){
+    const v=cfg[row.dataset.look];
+    for (const b of row.querySelectorAll('button')) b.classList.toggle('on', String(b.dataset.v)===String(v));
+    const i=row.querySelector('input'); if (i && i!==document.activeElement) i.value=v;
+  }
+}
+function openGarage(){
+  sound.init(); stopReplay(); reset(); player.v=0; cars=[]; popups=[]; state='garage'; garage.view='bike';
+  $('start').hidden=true; $('end').hidden=true; $('cfg').hidden=true; $('garage').hidden=false; document.body.classList.add('garage'); syncLook();
+}
+function closeGarage(){ $('garage').hidden=true; document.body.classList.remove('garage'); }
+// podest: walec z jasnym pierścieniem, liczony raz
+const podium=(()=>{ const m=new Mesh(2600), N=56, P=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r];
+  for (let i=0;i<N;i++){ const a=i/N*6.2832, b=(i+1)/N*6.2832, n=[Math.cos((a+b)/2),0,Math.sin((a+b)/2)], up=[0,1,0];
+    const q=(A,B,C,D,col,nor,em)=>{ for (const v of [A,B,C,A,C,D]) m.v(v,col,nor,em,0); };
+    q(P(a,0,.14),P(a,1.3,.14),P(b,1.3,.14),P(b,0,.14),[.09,.1,.13],up,0);
+    q(P(a,1.3,.141),P(a,1.38,.141),P(b,1.38,.141),P(b,1.3,.141),[.55,.75,1],up,1);
+    q(P(a,1.38,0),P(a,1.38,.14),P(b,1.38,.14),P(b,1.38,0),[.07,.08,.1],n,0);
+    q(P(a,1.38,0),P(a,4.5,0),P(b,4.5,0),P(b,1.38,0),[.035,.04,.055],up,0);
+  }
+  return m.upload(); })();
+const helmetMesh=new Mesh(5200);
+function helmet(m,c,r,u,f,size){                        // kask: elipsoida z wizjerem, spojlerem i napisem QUAPOUCH z pikseli
+  const base=hex(cfg.helmet), red=base[0]>.5 && base[1]<.3, ink=red?[.95,.95,.97]:[.95,.06,.09];
+  const at_=(x,y,z,k)=>V3.add(c, V3.add(V3.add(V3.mul(r,x*.138*size*k), V3.mul(u,y*.142*size*k)), V3.mul(f,z*.165*size*k)));
+  const nor=(x,y,z)=>V3.norm(V3.add(V3.add(V3.mul(r,x),V3.mul(u,y)),V3.mul(f,z)));
+  const S=(i,j)=>{ const la=-1.25+i/14*2.82, lo=j/28*6.2832; return [Math.cos(la)*Math.cos(lo), Math.sin(la), Math.cos(la)*Math.sin(lo)]; };
+  for (let i=0;i<14;i++) for (let j=0;j<28;j++){
+    const m_=S(i+.5,j+.5), visor=m_[2]>.5 && m_[1]>-.14 && m_[1]<.46, col=visor?[.07,.11,.19]:m_[1]<-.78?[.03,.03,.035]:base;
+    for (const [a,b] of [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]){ const d=S(a,b); m.v(at_(...d,visor?1.012:1),col,nor(...d),visor?.12:0,visor?.9:.85); }
+  }
+  const W_=['Q','U','A','P','O','U','C','H'], cols=W_.length*6-1, step=1.9/cols;
+  for (const s of [1,-1]) W_.forEach((ch,n)=>{ const gl_=FONT[ch]; if (!gl_) return;
+    for (let row=0;row<7;row++) for (let k=0;k<5;k++) if (gl_[row]>>(4-k)&1){
+      const col=n*6+k, q=(cc,rr)=>{ const th=-s*(-.95+cc*step), ph=-.22-rr*step*1.25, d=[s*Math.cos(th)*Math.cos(ph), Math.sin(ph), Math.sin(th)*Math.cos(ph)]; return [at_(...d,1.02), nor(...d)]; };
+      const A_=q(col,row), B_=q(col+1,row), C_=q(col+1,row+1), D_=q(col,row+1);
+      for (const [p,nn] of [A_,B_,C_,A_,C_,D_]) m.v(p,ink,nn,.35,0);
+    }
+  });
+  for (const sx of [-1,1]){ const A_=at_(sx*.62,.18,-.78,1), B_=at_(sx*.55,.3,-1.34,1), C_=at_(sx*.55,-.16,-1.22,1), D_=at_(sx*.62,-.3,-.74,1);
+    for (const p of [A_,B_,C_,A_,C_,D_]) m.v(p,[.05,.06,.08],nor(sx,.2,-.4),0,.9); }
+}
+function drawGarage(){
+  const cw=glc.width, ch=glc.height, aspect=cw/ch, tall=aspect<1;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.disable(gl.SCISSOR_TEST); gl.viewport(0,0,cw,ch);
+  gl.clearColor(.018,.024,.042,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.clearColor(0,0,0,1);
+  gl.enable(gl.DEPTH_TEST); gl.useProgram(scene);
+  for (const n in A) gl.enableVertexAttribArray(A[n]);
+  const fov=tall?.95:.72, proj=mat(fov,aspect);
+  if (tall) proj[9]=-.46; else proj[8]=Math.min(.45, $('garage').firstElementChild.offsetWidth/W);
+  const dist=tall?Math.max(4.4, 1.35/(Math.tan(fov/2)*aspect)):4.1;
+  gl.uniformMatrix4fv(U.uProj,false,proj); gl.uniformMatrix4fv(U.uView,false,lookAt([0,1.5,0],[0,.62,-dist]).vm);
+  gl.uniform3f(U.uSun,.45,.72,.52); gl.uniform3f(U.uSunCol,.5,.62,.9); gl.uniform3f(U.uAmb,.3,.34,.46);
+  gl.uniform3f(U.uFog,.018,.024,.042); gl.uniform1f(U.uDensity,.04); gl.uniform1f(U.uMir,1); gl.uniform1f(U.uHead,0); gl.uniform1f(U.uCone,0);
+  gl.uniform1f(U.uGlow,1); gl.uniform1f(U.uYaw,0); gl.uniform1f(U.uRoad,0); gl.uniform1f(U.uCar,0); gl.uniform1f(U.uFill,.55);
+  gl.uniform3f(U.uTint,1,1,1); gl.uniformMatrix3fv(U.uRot,false,IDENT3); gl.uniform3f(U.uOff,0,0,-dist); podium.draw();
+  if (!garage.drag) garage.spin+=.004;
+  const c=Math.cos(garage.spin), s=Math.sin(garage.spin);
+  gl.uniform1f(U.uCar,1);
+  if (replayMesh){
+    gl.uniformMatrix3fv(U.uRot,false,[c,0,-s, 0,1,0, s,0,c]); gl.uniform3f(U.uOff,0,.14+.565,-dist);
+    gl.uniform3fv(U.uTint,hex(cfg.paint)); gl.uniform1f(U.uCarbon,cfg.finish===2?1:0); gl.uniform1f(U.uMatte,cfg.finish===1?1:0);
+    replayMesh.draw(); gl.uniform1f(U.uCarbon,0); gl.uniform1f(U.uMatte,0); gl.uniform3f(U.uTint,1,1,1);
+  }
+  // kask na stojaku przed podestem
+  helmetMesh.n=0; const hy=.2*Math.sin(garage.spin*.0)+.46, pos=[tall?-.62:-1.02,tall?.36:hy,-dist+(tall?1.5:1.25)], a=.9+Math.sin(time*.5)*.6;
+  limb(helmetMesh,[pos[0],0,pos[2]],[pos[0],hy-.22,pos[2]],.05,.04,[.12,.13,.17]);
+  helmet(helmetMesh,pos,[Math.cos(a),0,-Math.sin(a)],[0,1,0],[Math.sin(a),0,Math.cos(a)],1.45);
+  gl.uniformMatrix3fv(U.uRot,false,IDENT3); gl.uniform3f(U.uOff,0,0,0); helmetMesh.upload(gl.DYNAMIC_DRAW).draw();
+  gl.uniform1f(U.uCar,0); gl.uniform1f(U.uFill,0);
+  g.clearRect(0,0,W,H);
+}
+/* ---------- cyfrowe zegary TFT (zamiast analogowych) ---------- */
+const tft=canvasOf(480,288); let tftT=0;
+function paintTFT(){
+  const c=tft.getContext('2d'), p=player, W_=480, H_=288, acc=cfg.dashColor;
+  const txt=(str,x,y,size,col,align='left',weight=800,max)=>{ c.font=`${weight} ${size}px system-ui,sans-serif`; c.textAlign=align; c.fillStyle=col; c.fillText(str,x,y,max); };
+  c.fillStyle='#05070b'; c.beginPath(); c.roundRect(0,0,W_,H_,26); c.fill();
+  c.strokeStyle='#2a2f3b'; c.lineWidth=8; c.stroke();
+  // obroty: pasek po łuku jak w nowych BMW
+  const rpm=p.rpm+Math.sin(time*67)*120*(p.rpm/RED_RPM)**2, N=45, red=15000;
+  for (let i=0;i<N;i++){ const v=(i+1)/N*18000, x=20+i*9.8, h=14+34*Math.pow(i/N,1.6), y=74-28*Math.sin(i/N*1.5);
+    c.fillStyle= v<=rpm ? (v>red?'#ff2f43':v>12500?'#ffd23f':acc) : v>red?'rgba(255,47,67,.25)':'rgba(255,255,255,.1)'; c.fillRect(x,y-h*.55,7,h); }
+  for (let k=0;k<=18;k+=3) txt(k,20+k/18*(N-1)*9.8+3,98-28*Math.sin(k/18*1.5),15,'#8a93a8','center',700);
+  if (p.rpm>14200 && (time*12|0)%2){ c.fillStyle='rgba(255,47,67,.85)'; c.fillRect(10,8,W_-20,8); }
+  txt(Math.round(p.v*3.6),150,205,104,'#fff','center',800,190); txt('km/h',150,232,20,acc,'center');
+  txt(p.v<1?'N':p.gear,42,190,58,acc,'center'); txt('BIEG',42,213,14,'#8a93a8','center');
+  // mapa drogi przed nami
+  c.save(); c.beginPath(); c.roundRect(262,104,200,120,14); c.clip(); c.fillStyle='#10151f'; c.fillRect(262,104,200,120);
+  const pts=[]; let x=0,y=0,th=0; for (let d=0; d<=520; d+=20){ pts.push({x:362+x*.22,y:200-y*.22,d}); th+=curv(p.s+d)*20; x+=Math.sin(th)*20; y+=Math.cos(th)*20; }
+  for (const [w,col] of [[20,'#3b4356'],[9,acc]]){ c.strokeStyle=col; c.lineWidth=w; c.lineCap='round'; c.beginPath(); c.moveTo(362,235); for (const q of pts) c.lineTo(q.x,q.y); c.stroke(); }
+  c.fillStyle='#fff'; c.beginPath(); c.moveTo(362,184); c.lineTo(373,210); c.lineTo(362,204); c.lineTo(351,210); c.fill();
+  const near=places(p.s-10,p.s+6000), nx=near.find(q=>q.s>p.s), turn=nextTurn();
+  if (turn){ c.fillStyle=(time*5|0)%2?'#ff1f35':'#6e0d18'; c.fillRect(262,104,200,30); txt((turn.side>0?'▶ ':'◀ ')+'ZAKRĘT '+(turn.d?turn.d+' m':''),362,126,19,'#fff','center',900,190); }
+  else { c.fillStyle='#0d6b3f'; c.fillRect(262,104,200,30); txt(nx?'↑ '+metres(nx.s-p.s)+' '+POI[nx.type][0]:TEST?'TOR':'I-35 N',362,125,18,'#fff','center',800,190); }
+  c.restore();
+  if (cfg.qDash){ c.globalAlpha=.55; c.shadowColor='#ff1f35'; c.shadowBlur=14; drawQ(c,226,150,58,true); c.shadowBlur=0; c.globalAlpha=1; }
+  // dół: wynik, paliwo, dystans, godzina
+  c.fillStyle='rgba(255,255,255,.07)'; c.fillRect(12,240,456,2);
+  txt(TEST?'MAKS '+Math.round(stats.max):Math.floor(stats.score).toLocaleString('pl-PL'),22,272,27,'#fff');
+  if (!TEST) txt('×'+mult.total.toFixed(1),170,272,23,'#ffd23f');
+  txt((stats.dist/1000).toFixed(2)+' km',262,270,19,'#cfd3e0','left',700);
+  for (let i=0;i<6;i++){ c.fillStyle=i<Math.ceil(p.fuel/100*6)?(p.fuel<20?'#ff3b4a':acc):'rgba(255,255,255,.12)'; c.fillRect(372+i*15,255,11,18); }
+}
+function screenPt(q){                                   // punkt modelu (kokpit) -> piksele ekranu
+  const M=bike.M, w=M[3]*q[0]+M[7]*q[1]+M[11]*q[2]+M[15];
+  return w>0 ? [((M[0]*q[0]+M[4]*q[1]+M[8]*q[2]+M[12])/w*.5+.5)*W, (.5-(M[1]*q[0]+M[5]*q[1]+M[9]*q[2]+M[13])/w*.5)*H] : null;
+}
+function drawTFT(){
+  if (!cfg.dashType || !bike.gaugeC) return;
+  const C=bike.gaugeC, hw=.098, hh=.059, UP=[0,.8,-.6];
+  const at_=(u,v)=>screenPt([C[0]+u*hw, C[1]+v*hh*UP[1], C[2]+v*hh*UP[2]]);
+  const tl=at_(-1,1), tr=at_(1,1), bl=at_(-1,-1); if (!tl||!tr||!bl) return;
+  if (time-tftT>.05){ paintTFT(); tftT=time; }
+  g.save(); g.transform((tr[0]-tl[0])/480,(tr[1]-tl[1])/480,(bl[0]-tl[0])/288,(bl[1]-tl[1])/288,tl[0],tl[1]); g.drawImage(tft,0,0); g.restore();
+}
+function drawScreenQ(){                                 // przezroczysta, satynowa naklejka na szybie
+  if (!cfg.qScreen || !bike.parts || !bike.M) return;
+  const a=screenPt([.085,1.075,-.72]), b=screenPt([.145,1.075,-.72]); if (!a||!b) return;
+  const size=Math.abs(b[0]-a[0])*1.25;
+  g.save(); g.translate(a[0]-size/2,a[1]-size/2); g.scale(size/48,size/48);
+  g.fillStyle='rgba(225,232,245,.14)'; g.fill(Q_PATH); g.strokeStyle='rgba(235,240,255,.3)'; g.lineWidth=.6; g.stroke(Q_PATH); g.restore();
+}
 function render(){
+  if (state==='garage' && garage.view==='bike') return drawGarage();
   const p=player, cw=glc.width, ch=glc.height;
   const tun=tunnelAt(p.s) ? clamp(Math.min(tunOff(p.s),TUN_LEN-tunOff(p.s))/25,0,1) : 0;
   env.amb=[lerp(.25,.62,tun), lerp(.3,.46,tun), lerp(.42,.33,tun)];
@@ -3171,7 +3380,9 @@ function render(){
   g.save();
   if (!film){
     speedLines();
-    drawPhone();
+    drawScreenQ();
+    drawTFT();
+    if (cfg.dashType) phoneOn=!!bike.gaugeC && H<=W; else drawPhone();
     drawKey(paused?0:Math.min(.05,time-rainLast));
     drawRain(paused?0:Math.min(.05,time-rainLast)); rainLast=time;
   }
@@ -3179,7 +3390,7 @@ function render(){
   g.restore();
 
   if (film) replayOverlay();
-  else if (state!=='menu') hud();
+  else if (state!=='menu' && state!=='garage') hud();
 }
 
 /* ---------- pętla i sterowanie ---------- */
@@ -3236,22 +3447,24 @@ $('cfgClose').onclick=togglePanel;
 $('qCfg').onclick=$('startCfg').onclick=togglePanel;
 $('tilt').onclick=toggleTilt;
 function start(){
-  paused=false; $('cfg').hidden=true; $('map').hidden=true; stopReplay();
+  paused=false; $('cfg').hidden=true; $('map').hidden=true; stopReplay(); closeGarage();
   sound.init(); reset(); state='play';
   Object.assign(player,{v:0,gear:1,rpm:1400,ign:1.5}); sound.ignition();
   $('start').hidden=true; $('end').hidden=true; document.activeElement.blur();
 }
 const MAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'space'};
 addEventListener('keydown',e=>{
+  if (e.target.type==='text') return;                                     // wpisywanie napisu na brelok
   if (e.target.id==='hpNum'){ if (e.key==='Enter') e.target.blur(); return; }          // wpisywanie mocy
-  const tab=!$('cfg').hidden && /^(Digit|Numpad)([1-5])$/.exec(e.code); if (tab) showTab(+tab[2]);
+  const tab=!$('cfg').hidden && /^(Digit|Numpad)([1-6])$/.exec(e.code); if (tab) showTab(+tab[2]);
   if (MAP[e.code]){ keys[MAP[e.code]]=true; e.preventDefault(); }
   if (e.repeat) return;
   if (e.code==='Space' || e.code==='Escape') skipReplay();
-  if (e.code==='KeyR' && state!=='menu') start();
-  if (e.code==='Enter' && state==='menu' && bike.parts) start();
+  if (e.code==='KeyR' && state!=='menu' && state!=='garage') start();
+  if (e.code==='Enter' && state==='menu' && bike.parts) openGarage();
+  else if (e.code==='Enter' && state==='garage') start();
   if (e.code==='KeyF') togglePanel();
-  if (e.code==='KeyM') toggleMap();
+  if (e.code==='KeyM' && state!=='garage') toggleMap();
   if (e.code==='KeyL') toggleBeam();
   if (e.code==='KeyN') sound.mute();
   if (e.code==='Escape' && !$('map').hidden) toggleMap();
@@ -3266,7 +3479,13 @@ for (const b of document.querySelectorAll('[data-k]')){
   for (const ev of ['pointerup','pointercancel','pointerleave']) b.addEventListener(ev,set(false));
 }
 for (const b of document.querySelectorAll('[data-shift]')) b.addEventListener('pointerdown',e=>{ e.preventDefault(); shiftGear(+b.dataset.shift); });
-$('go').onclick=start; $('again').onclick=start;
+$('go').onclick=openGarage; $('again').onclick=start; $('ride').onclick=start; $('toGarage').onclick=openGarage;
+$('gBack').onclick=()=>{ closeGarage(); state='menu'; reset(); $('start').hidden=false; };
+for (const b of document.querySelectorAll('[data-view]')) b.onclick=()=>{ garage.view=b.dataset.view; b.blur(); };
+lookControls($('gOpts')); lookControls($('lookPage')); syncLook();
+glc.parentNode.addEventListener('pointerdown',e=>{ if (state==='garage' && e.target.tagName==='CANVAS') garage.drag=e.clientX; });
+addEventListener('pointermove',e=>{ if (garage.drag!==null){ garage.spin+=(e.clientX-garage.drag)*.012; garage.drag=e.clientX; } });
+addEventListener('pointerup',()=>{ garage.drag=null; }); addEventListener('pointercancel',()=>{ garage.drag=null; });
 addEventListener('pointerdown',skipReplay);
 function chooseMap(id){
   TEST=id==='test'; try{ localStorage.setItem('split.map',id); }catch(e){}
