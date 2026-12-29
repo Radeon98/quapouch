@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>SPLIT v0.17</title>
+<title>SPLIT v0.18</title>
 <link rel="icon" href="../favicon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -33,6 +33,13 @@ button:disabled{opacity:.6;cursor:wait}
 .touch button{width:66px;height:66px;padding:0;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:1.3rem}
 #tl{left:12px}#tr{right:12px}
 @media (pointer:coarse){.touch{display:flex}}
+#quick{position:fixed;left:8px;top:44%;z-index:2;display:none;flex-direction:column;gap:10px}
+#quick button{width:54px;height:54px;padding:0;border-radius:50%;background:rgba(14,15,21,.6);border:1px solid rgba(255,255,255,.3);font-size:1.45rem;touch-action:manipulation}
+#quick button.on{background:#e3192d}
+@media (pointer:coarse){#quick{display:flex}#cfg input{height:30px}}
+#cfg,.panel{touch-action:pan-y}
+#cfg button.alt{margin-bottom:8px}
+button.alt{background:#2a2d3a}
 </style>
 </head>
 <body>
@@ -41,7 +48,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div class="screen" id="start"><div class="panel">
   <h1>SPLIT</h1>
-    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.17</span></div>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px">wersja <span class="ver">0.18</span></div>
   <table>
     <tr><td>Gaz</td><td>W / ↑</td></tr>
     <tr><td>Hamulec i hamowanie silnikiem</td><td>S / ↓</td></tr>
@@ -53,6 +60,7 @@ button:disabled{opacity:.6;cursor:wait}
     <tr><td>Tankowanie</td><td>stań przy stacji na prawym pasie</td></tr>
   </table>
   <button id="go" disabled>Ładowanie…</button><a class="back" href="../">Wróć</a>
+  <div style="margin-top:10px"><button class="alt" id="startCfg" type="button">Ustawienia</button></div>
   <p class="credit">Model motocykla: <a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930" target="_blank" rel="noopener">„Yamaha YZF-R6 RACE”</a>, autor <a href="https://sketchfab.com/dragos12_" target="_blank" rel="noopener">dragos12_</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pl" target="_blank" rel="noopener">CC BY 4.0</a>, zmodyfikowany. Projekt fanowski, niezwiązany z Yamaha.</p>
 </div></div>
 
@@ -65,6 +73,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 <div id="cfg" hidden>
   <b>Ustawienia (F)</b>
+  <button class="alt" id="helmBtn" type="button" style="margin-top:10px"></button>
   <label>Czułość kamery<input type="range" name="sens" min="0" max="2" step="0.1"><span></span></label>
   <label>Siła przechyłu<input type="range" name="lean" min="0" max="1.6" step="0.1"><span></span></label>
   <label>Tłumienie drgań<input type="range" name="damp" min="0" max="1" step="0.05"><span></span></label>
@@ -77,11 +86,12 @@ button:disabled{opacity:.6;cursor:wait}
   <label>Deszcz na szybce<input type="range" name="rain" min="0" max="1" step="0.1"><span></span></label>
   <label>Waga motocykla<input type="range" name="weight" min="0.5" max="1.6" step="0.1"><span></span></label>
   <label>Drgania i przeciążenia<input type="range" name="fx" min="0" max="1.6" step="0.1"><span></span></label>
-  <label>Widok z kasku (H)<input type="range" name="helmet" min="0" max="1" step="1"><span></span></label>
+  <label style="display:none">Widok z kasku (H)<input type="range" name="helmet" min="0" max="1" step="1"><span></span></label>
   <label>FOV bazowy<input type="range" name="fov" min="52" max="76" step="1"><span></span></label>
   <button id="cfgClose">Wróć do jazdy</button>
 </div>
 
+<div id="quick"><button id="qCfg" aria-label="Ustawienia">⚙</button><button id="qHelm" aria-label="Widok z kasku">⛑</button></div>
 <div class="touch shift" id="ts" style="right:12px"><button data-shift="-1">−</button><button data-shift="1">+</button></div>
 <div class="touch" id="tl"><button data-k="left">◀</button><button data-k="right">▶</button></div>
 <div class="touch" id="tr"><button data-k="brake">■</button><button data-k="gas">▲</button></div>
@@ -1285,7 +1295,7 @@ function update(dt){
 
 /* ---------- dźwięk (Web Audio): silnik syntezowany w kodzie, wiatr i efekty ---------- */
 // Numer wersji: podbijać przy KAŻDEJ zmianie (tu, w <title>, na ekranie startowym i w index.html).
-const VERSION='0.17';
+const VERSION='0.18';
 const AUDIO_FILES = ['start','idle','on_low','on_mid','on_high','off_low','off_mid','off_high','limit'];
 /* Rzędowa czwórka: dwa zapłony na obrót. Każdy dźwięk to harmoniczne obrotów wału
    + szum spalania w rytm zapłonów + rezonanse wydechu. Zero nagrań. */
@@ -2473,6 +2483,11 @@ for (const i of document.querySelectorAll('#cfg input')){
   i.oninput=()=>{ cfg[i.name]=+i.value; show(); try{ localStorage.setItem('split600.cfg',JSON.stringify(cfg)); }catch(e){} };
 }
 $('cfgClose').onclick=togglePanel;
+function toggleHelmet(){ const i=document.querySelector('#cfg input[name=helmet]'); i.value=cfg.helmet?0:1; i.dispatchEvent(new Event('input')); showHelmet(); }
+function showHelmet(){ $('helmBtn').textContent='Widok z kasku: '+(+cfg.helmet?'WŁ.':'WYŁ.'); $('qHelm').classList.toggle('on',!!+cfg.helmet); }
+$('qCfg').onclick=$('startCfg').onclick=togglePanel; $('qHelm').onclick=$('helmBtn').onclick=toggleHelmet;
+document.querySelector('#cfg input[name=helmet]').addEventListener('input',()=>setTimeout(showHelmet));
+showHelmet();
 $('tilt').onclick=toggleTilt;
 function start(){
   paused=false; $('cfg').hidden=true;
@@ -2488,7 +2503,7 @@ addEventListener('keydown',e=>{
   if (e.code==='Enter' && state==='menu' && bike.parts) start();
   if (e.code==='KeyF') togglePanel();
   if (e.code==='KeyM') sound.mute();
-  if (e.code==='KeyH'){ cfg.helmet=cfg.helmet?0:1; const i=document.querySelector('#cfg input[name=helmet]'); i.value=cfg.helmet; i.dispatchEvent(new Event('input')); }
+  if (e.code==='KeyH') toggleHelmet();
   if (e.code==='KeyE') shiftGear(1);
   if (e.code==='KeyQ') shiftGear(-1);
 });
