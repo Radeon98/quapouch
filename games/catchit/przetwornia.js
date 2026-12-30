@@ -14,7 +14,7 @@
   const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pickN = (a, n) => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).slice(0, n).map(p => p[1]);
   const imgs = {};
-  const img = n => imgs[n] || (imgs[n] = Object.assign(new Image(), {src:`catchit/proc/${n}.webp?v=1`}));
+  const img = n => imgs[n] || (imgs[n] = Object.assign(new Image(), {src:`catchit/proc/${n}.webp?v=4`}));
   // 6 rang po 3 stopnie (stopien = poziom); ostatnia ranga rosnie dalej
   const RANKS = [
     {n:'Pomocnik', c:'#b98a5a', gets:'bass i proste zamówienia'},
@@ -78,10 +78,29 @@
     S = {cells, total:cells.reduce((s, c) => s + c.hp, 0) || 1, dmg:0, marks:[]};
   }
   const cleaned = () => !S.cells.length ? 0 : 1 - S.cells.reduce((s, c) => s + c.hp, 0) / S.total;
-  // ksztalt fileta: wysokosc w punkcie u (0 = ogon, 1 = przy glowie)
-  const half = u => 16 + 46 * Math.sin(clamp(u, 0, 1) * 2.5 + .25) ** 1.2;
+  // filet ze zdjecia: obrys i waga porcji liczone z przezroczystosci kolumn
   const FX0 = 34, FX1 = 356;
-  const area = (a, b) => { let s = 0; for (let i = 0; i < 40; i++) { const xx = a + (b - a) * (i + .5) / 40; s += half((xx - FX0) / (FX1 - FX0)) * (b - a) / 40; } return s; };
+  let prof = null; const skins = {};
+  const fh = () => { const im = img('filet'); return im.width ? (FX1 - FX0) * im.height / im.width : 190; };
+  function profile() {
+    const im = img('filet'); if (prof || !im.width) return prof;
+    const c = document.createElement('canvas'); c.width = FX1 - FX0; c.height = Math.round(fh());
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data;
+    prof = Array.from({length:c.width}, (_, i) => { let n = 0; for (let j = 0; j < c.height; j++) if (d[(j * c.width + i) * 4 + 3] > 128) n++; return n; });
+    return prof;
+  }
+  const area = (a, b) => { const p = profile(); if (!p) return b - a; let s = 0; for (let v = a; v < b; v++) s += (p[Math.floor(v) - FX0] || 0) * Math.min(1, b - v); return s; };
+  // skora: faktura ze zdjecia przycieta do ksztaltu fileta, barwiona pod gatunek
+  function skin() {
+    const f = img('filet'), t = img('skora'); if (!f.width || !t.width) return null;
+    if (skins[sp]) return skins[sp];
+    const c = document.createElement('canvas'); c.width = f.width; c.height = f.height; const g = c.getContext('2d');
+    g.drawImage(t, 0, 0, c.width, c.height);
+    const tint = {bass:'#b8c47c', ara:'#d29a86'}[sp];
+    if (tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, c.width, c.height); }
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(f, 0, 0);
+    return skins[sp] = c;
+  }
   const grams = (a, b) => order.total * area(a, b) / area(FX0, FX1);
   const portions = () => { const c = [FX0, ...S.cuts.slice().sort((a, b) => a - b), FX1]; return c.slice(1).map((v, i) => grams(c[i], v)); };
   function idealCuts() {
@@ -164,7 +183,7 @@
         const sx = px + dx * i / 6, sy = py + dy * i / 6;
         for (const c of S.cells) if (c.hp > 0 && c.hit !== pt && Math.hypot(c.x - sx, c.y - sy) < R) {
           c.hp--; c.hit = now; got++;
-          if (parts.length < 90) parts.push({x:c.x, y:c.y, vx:rand(-40, 140), vy:rand(-220, -60), a:rand(0, 6), t:0, stay:Math.random() < .3});
+          if (parts.length < 90) parts.push({x:c.x, y:c.y, vx:rand(-40, 140), vy:rand(-220, -60), a:rand(0, 6), n:Math.floor(rand(0, 10)), t:0, stay:Math.random() < .3});
         }
       }
       if (got && Math.random() < .5) PROC.noise(.05, rand(2500, 4200), .09);
@@ -224,33 +243,27 @@
     x.textAlign = 'left'; x.font = '700 13px system-ui'; x.fillStyle = '#eef0f8'; x.fillText(label, 36, y - 12);
     if (right) { x.textAlign = 'right'; x.fillText(right, W - 36, y - 12); }
   }
-  function filletPath(a, b) {
-    x.beginPath();
-    for (let i = 0; i <= 30; i++) { const xx = a + (b - a) * i / 30, h = half((xx - FX0) / (FX1 - FX0)); i ? x.lineTo(xx, CY - h) : x.moveTo(xx, CY - h); }
-    for (let i = 30; i >= 0; i--) { const xx = a + (b - a) * i / 30, h = half((xx - FX0) / (FX1 - FX0)); x.lineTo(xx, CY + h * .9); }
-    x.closePath();
+  // kawalek obrazu o rozmiarach fileta od x=a do x=b
+  function slice(src, a, b) {
+    if (!src || !src.width || b - a < 1) return; const h = fh(), k0 = src.width / (FX1 - FX0);
+    x.drawImage(src, (a - FX0) * k0, 0, (b - a) * k0, src.height, a, CY - h / 2, b - a, h);
   }
   function meat(a, b) {
-    x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 14; x.shadowOffsetY = 9;
-    const g = x.createLinearGradient(0, CY - 70, 0, CY + 60); g.addColorStop(0, '#f7d9ca'); g.addColorStop(.5, sp === 'ara' ? '#efb9a4' : '#f1cbbb'); g.addColorStop(1, '#d99a88');
-    filletPath(a, b); x.fillStyle = g; x.fill(); x.restore();
-    x.save(); filletPath(a, b); x.clip();
-    x.strokeStyle = 'rgba(255,246,240,.8)'; x.lineWidth = 2.6;
-    for (let xx = FX0 + 18; xx < FX1; xx += 24) { x.beginPath(); x.moveTo(xx, CY - 70); x.quadraticCurveTo(xx + 30, CY, xx, CY + 66); x.stroke(); }
-    x.strokeStyle = 'rgba(190,100,85,.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(FX0, CY + 2); x.quadraticCurveTo(W / 2, CY - 8, FX1, CY + 4); x.stroke();
-    x.restore();
+    x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 14; x.shadowOffsetY = 9; slice(img('filet'), a, b); x.restore();
   }
-  function knife(kx, ky, ang) {
-    x.save(); x.translate(kx, ky); x.rotate(ang); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 8; x.shadowOffsetY = 5;
-    const g = x.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, '#8b93a1'); g.addColorStop(.5, '#f4f6fa'); g.addColorStop(1, '#aeb5c2');
-    x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(14, -22, 9, -66); x.lineTo(-7, -66); x.lineTo(-7, -16); x.closePath(); x.fill();
-    x.fillStyle = '#1d2129'; x.beginPath(); x.roundRect(-9, -134, 19, 70, 8); x.fill();
-    x.shadowColor = 'transparent'; x.fillStyle = '#c9ced8'; for (const yy of [-116, -86]) { x.beginPath(); x.arc(.5, yy, 3, 0, 7); x.fill(); }
-    x.restore();
+  // zdjecie narzedzia: punkt (ax, ay) obrazka laduje w (tx, ty)
+  function tool(name, tx, ty, scale, ax, ay, ang = 0, mirror = 1) {
+    const im = img(name); if (!im.width) return;
+    x.save(); x.translate(tx, ty); x.rotate(ang); x.scale(scale * mirror, scale); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 10; x.shadowOffsetY = 7;
+    x.drawImage(im, -ax, -ay); x.restore();
+  }
+  function flake(cx, cy, size, rot, i) {
+    const im = img('flakes'); if (!im.width) return;
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.drawImage(im, i * 40, 0, 40, 40, -size / 2, -size / 2, size, size); x.restore();
   }
   function board() {
     const w = img('wood'); x.save(); x.shadowColor = '#000'; x.shadowBlur = 24; x.shadowOffsetY = 12; x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.fillStyle = '#5a3d25'; x.fill(); x.restore();
-    x.save(); x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.clip(); if (w.width) x.drawImage(w, 0, (w.height - 560) / 2, w.width, 560, 10, 150, W - 20, 370);
+    x.save(); x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.clip(); if (w.width) x.drawImage(w, (w.width - w.height) / 2, 0, w.height, w.height, 10, 150, W - 20, 370);
     const r = rank(PROC.level().l); if (r.i > 0) { x.strokeStyle = r.c; x.lineWidth = 6 + r.i * 2; x.shadowColor = r.c; x.shadowBlur = r.i > 3 ? 18 : 0; x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.stroke(); }
     x.restore();
   }
@@ -269,13 +282,7 @@
       }
       x.strokeStyle = 'rgba(255,255,255,.65)'; x.lineWidth = 1.5;
       for (const m of S.marks.slice(-25)) { x.beginPath(); x.moveTo(m.x, m.y); x.lineTo(m.x - Math.cos(m.a) * 22, m.y - Math.sin(m.a) * 22); x.stroke(); }
-      if (down) {                                                       // skrobak pod palcem
-        x.save(); x.translate(px, py); x.rotate(-.35); const R = 17 + up('skrobak') * 4;
-        x.fillStyle = '#7a4a24'; x.beginPath(); x.roundRect(8, -9, 92, 18, 9); x.fill();
-        x.fillStyle = '#cfd4de'; x.strokeStyle = '#5b6270'; x.lineWidth = 1.5; x.beginPath(); x.roundRect(-10, -R, 20, R * 2, 5); x.fill(); x.stroke();
-        for (let yy = -R + 3; yy < R; yy += 6) { x.beginPath(); x.moveTo(-10, yy); x.lineTo(-15, yy + 3); x.lineTo(-10, yy + 6); x.stroke(); }
-        x.restore();
-      }
+      if (down) tool('skrobak', px, py, .5 * (1 + up('skrobak') * .1), 55, 110);
       meter(572, 'Oskrobane', cleaned(), '#4ade80', Math.round(cleaned() * 100) + '%');
       meter(618, 'Stan skóry', 1 - S.dmg, S.dmg > .4 ? '#ff5a52' : S.dmg > .08 ? '#ffd166' : '#4ade80', S.dmg > .4 ? 'poszarpana' : S.dmg > .08 ? 'draśnięta' : 'cała');
     }
@@ -285,19 +292,14 @@
       for (let u = S.prog; u <= 1.001; u += .02) { const a = S.path(u); u === S.prog ? x.moveTo(a.x, a.y) : x.lineTo(a.x, a.y); } x.stroke(); x.setLineDash([]);
       x.strokeStyle = '#fbe3d8'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); S.pts.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.stroke();
       const a = S.path(S.prog); if (!down) { x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(a.x, a.y, 14 + Math.sin(T * 6) * 3, 0, 7); x.stroke(); }
-      knife(down ? px : a.x, down ? py : a.y, .75);
+      tool('noz', down ? px : a.x, down ? py : a.y, .26, 14, 690, .8);
       meter(590, 'Cięcie', S.prog, '#4ade80', Math.round(S.prog * 100) + '%');
     }
     if (st === 'skora') {
       meat(FX0, FX1);
       const edge = FX1 - (FX1 - FX0) * S.prog;                          // skora zostaje po lewej od noza
-      if (edge > FX0 + 2) {
-        x.save(); filletPath(FX0, edge); x.clip(); x.fillStyle = sp === 'sum' ? '#3d3a34' : sp === 'ara' ? '#4b4a38' : '#55603c'; x.fillRect(0, CY - 90, W, 180);
-        x.fillStyle = sp === 'ara' ? 'rgba(150,40,35,.55)' : 'rgba(0,0,0,.3)';
-        for (let i = 0; i < 80; i++) { x.beginPath(); x.arc(FX0 + (i * 47) % 320, CY - 55 + (i * 29) % 100, sp === 'sum' ? 2.4 : 6, 0, 7); x.fill(); }
-        x.restore();
-      }
-      knife(edge, CY + 44, .16);
+      if (edge > FX0 + 2) slice(skin(), FX0, edge);
+      tool('skorowanie', edge, CY, .64, 41, 256, 0, -1);
       const hi = 230 * (1 + .12 * up('noz')), max = hi * 1.6;
       x.fillStyle = '#1b2130'; x.beginPath(); x.roundRect(36, 590, W - 72, 16, 8); x.fill();
       x.fillStyle = '#1f7a45'; x.fillRect(36 + (W - 72) * 60 / max, 590, (W - 72) * (hi - 60) / max, 16);
@@ -325,13 +327,13 @@
         const off = (i - (c.length - 2) / 2) * 7; x.save(); x.translate(off, 0); meat(c[i] + 1, c[i + 1] - 1); x.restore();
         if (S.cuts.length) text(Math.round(p[i]) + ' g', (c[i] + c[i + 1]) / 2 + off, CY + 92 + (order.n > 4 && i % 2 ? 20 : 0), order.n > 4 ? 14 : 17);
       }
-      if (down && Math.abs(px - S.sx) < 60) knife(px, py, 0);
+      if (down && Math.abs(px - S.sx) < 60) tool('noz', px, py, .36, 36, 520);
       meter(590, `Cięcia ${S.cuts.length}/${order.n - 1}`, S.cuts.length / (order.n - 1), '#4ade80', order.exact ? `cel: ${Math.round(order.each)} g` : `razem ${order.total} g`);
     }
     // luski w locie i te, ktore zostaly na desce
     for (const p of parts) {
       if (!(p.stay && p.t > .55)) { p.t += dt; p.vy += 520 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 9; }
-      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = '#dfe9c8'; x.strokeStyle = '#7d8a5c'; x.beginPath(); x.ellipse(0, 0, 5, 3.4, 0, 0, 7); x.fill(); x.stroke(); x.restore();
+      flake(p.x, p.y, sp === 'ara' ? 22 : 14, p.a, p.n);
     }
     parts = parts.filter(p => p.stay || p.t < 1.1);
     text(HINT[st], W / 2, 538, 14);
@@ -377,7 +379,7 @@
   window.PRZ = {
     open() {
       if (!root) build();
-      ['bass', 'sum', 'ara', 'wood'].forEach(img);
+      ['bass', 'sum', 'ara', 'wood', 'filet', 'skora', 'skrobak', 'noz', 'skorowanie', 'flakes'].forEach(img);
       open = true; last = 0; root.hidden = false; document.body.style.overflow = 'hidden'; history.pushState({proc:1}, '');
       newOrder(); raf = requestAnimationFrame(loop);
     },
