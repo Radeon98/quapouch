@@ -6,12 +6,12 @@
 <title>CATCHIT · Quapouch</title>
 <link rel="icon" href="../favicon.png" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="catchit/gra.css?v=07">
+<link rel="stylesheet" href="catchit/gra.css?v=08">
 </head>
 <body>
 <header>
   <a href="../index.html" class="pill">← Gry</a>
-  <h1>CATCHIT<small>v0.7</small></h1>
+  <h1>CATCHIT<small>v0.8</small></h1>
   <div class="tools">
     <button type="button" class="pill" id="snd" aria-label="Dźwięk">🔊</button>
     <button type="button" class="pill" id="testBtn">🧪 Test</button>
@@ -21,6 +21,7 @@
   <nav id="tabs">
     <button type="button" data-tab="open" aria-pressed="true">Skrzynki</button>
     <button type="button" data-tab="binder" aria-pressed="false">Binder</button>
+    <button type="button" data-tab="rewards" aria-pressed="false" id="tabR">Nagrody</button>
   </nav>
 </div>
 <div id="testBar" hidden>
@@ -39,13 +40,22 @@
     <button type="button" id="box" aria-label="Otwórz skrzynkę"></button>
     <div id="reelWrap" hidden><div id="pin"></div><div id="reel"></div></div>
     <button type="button" class="go-btn" id="go">Otwórz skrzynkę</button>
+    <div class="more"><button type="button" class="pill" id="go5">Otwórz ×5</button><label class="all"><input type="checkbox" id="fast"> Pomiń ruletkę</label></div>
     <div id="hist" aria-label="Historia otwarć"></div>
   </section>
   <section id="binder" hidden>
+    <div class="seg" id="spTabs"></div>
     <p id="count"></p>
+    <div id="progress"><i></i></div>
+    <label class="all">Rzadkość <select id="rFilter"><option value="">wszystkie</option></select></label>
     <button type="button" class="pill" id="dups" hidden></button>
     <label class="all"><input type="checkbox" id="showAll"> Pokaż wszystkie (podgląd)</label>
     <ul id="grid"></ul>
+    <div id="records"><h2>Rekordy</h2><ul id="recList"></ul><h3>Trafione karty</h3><p id="hits"></p></div>
+  </section>
+  <section id="rewards" hidden>
+    <h2>Zadania dzienne</h2><p class="hint">Nowe zadania o północy</p><ul class="tasks" id="quests"></ul>
+    <h2>Komplety</h2><ul class="tasks" id="sets"></ul>
   </section>
 </main>
 
@@ -56,10 +66,14 @@
 <div id="view" hidden role="dialog" aria-modal="true" aria-label="Podgląd karty">
   <div class="bar"><b id="viewName"></b><button type="button" class="pill" id="viewX">Zamknij ✕</button></div>
 </div>
+<div id="multi" hidden role="dialog" aria-modal="true" aria-label="Pięć otwartych skrzynek">
+  <div id="mcards"></div>
+  <div class="row"><button type="button" class="pill" id="mkeep">Zatrzymaj wszystkie</button><button type="button" class="pill" id="msell"></button></div>
+</div>
 <div id="flash"></div>
 
-<script src="catchit/okaz.js?v=07"></script>
-<script src="catchit/fx.js?v=07"></script>
-<script src="catchit/gra.js?v=07"></script>
+<script src="catchit/okaz.js?v=08"></script>
+<script src="catchit/fx.js?v=08"></script>
+<script src="catchit/gra.js?v=08"></script>
 </body>
 </html>

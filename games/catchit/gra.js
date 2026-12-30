@@ -26,8 +26,68 @@ function load(){
   return mem[KEY()]||fresh();
 }
 let S=load();
+function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
+  if(S.hits)return;S.hits={};S.rec={};
+  for(const [k,slot] of Object.entries(S.col)){const {sp,r}=unkey(k);S.hits[r]=(S.hits[r]||0)+(slot.count||0);
+    for(const [tier,e] of Object.entries(slot.best))record({sp,r,tier,kg:e.kg,d:e.d})}
+}
 const save=()=>{mem[KEY()]=S;try{localStorage.setItem(KEY(),JSON.stringify(S))}catch(e){}};
-const idx=r=>RAR.findIndex(a=>a[0]===r),value=c=>VAL[idx(c.r)]*MULT[c.tier],pc=v=>String(v).replace('.',',')+'%';
+const idx=r=>RAR.findIndex(a=>a[0]===r),pc=v=>String(v).replace('.',',')+'%';
+// cena sprzedazy razem z cecha gatunku; dup = to byla powtorka
+function value(c){
+  const sp=c.sp||'bass';let v=VAL[idx(c.r)]*MULT[c.tier];
+  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;
+  return Math.round(v);
+}
+/* ---------- zadania dzienne, rekordy, komplety ---------- */
+const QUESTS=[
+ {id:'o10',n:'Otwórz 10 skrzynek',k:'open',need:10,pts:100},
+ {id:'r1',n:'Traf kartę Rzadką lub lepszą',k:'rare',need:1,pts:80},
+ {id:'s5',n:'Sprzedaj 5 kart',k:'sell',need:5,pts:60},
+ {id:'t1',n:'Złów Trofeum albo Unikat',k:'big',need:1,pts:80},
+ {id:'p3',n:'Otwórz 3 płatne skrzynki',k:'paid',need:3,pts:120},
+ {id:'g3',n:'Złów wszystkie 3 gatunki',k:'sp',need:3,pts:70}];
+const SETS=[{id:'basic',n:'Komplet podstawowy (Zwykła do Epickiej)',r:['z','n','r','e'],pts:500},{id:'full',n:'Pełny komplet (7 kart)',r:['z','n','r','e','l','m','s'],pts:5000}];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function daily(){
+  if(!S.daily||S.daily.d!==today())S.daily={d:today(),p:{},sp:{},got:{}};
+  return S.daily;
+}
+function todays(){   // trzy zadania, te same dla calego dnia
+  let h=0;for(const c of daily().d)h=(h*31+c.charCodeAt(0))>>>0;
+  const pool=QUESTS.slice(),out=[];while(out.length<3){out.push(pool.splice(h%pool.length,1)[0]);h=(h*7919+13)>>>0}
+  return out;
+}
+const prog=q=>{const d=daily();return Math.min(q.need,q.k==='sp'?Object.keys(d.sp).length:d.p[q.k]||0)};
+const count=(k,n=1)=>{const d=daily();d.p[k]=(d.p[k]||0)+n};
+function record(c){
+  S.hits=S.hits||{};S.rec=S.rec||{};
+  const sp=c.sp||'bass',old=S.rec[sp];
+  if(!old||c.kg>old.kg)S.rec[sp]={kg:c.kg,r:c.r,tier:c.tier,d:c.d};
+}
+function track(c,price){
+  record(c);S.hits[c.r]=(S.hits[c.r]||0)+1;
+  count('open');if(price)count('paid');if(idx(c.r)>=2)count('rare');if(c.tier!=='n')count('big');daily().sp[c.sp||'bass']=1;
+}
+const owns=(sp,r)=>{const slot=S.col[SP[sp].pre+r];return !!slot&&Object.keys(slot.best).length>0};
+const setDone=(sp,s)=>s.r.every(r=>owns(sp,r));
+const waiting=()=>todays().filter(q=>prog(q)>=q.need&&!daily().got[q.id]).length+
+  Object.keys(SP).reduce((a,sp)=>a+SETS.filter(s=>setDone(sp,s)&&!(S.claim||{})[sp+s.id]).length,0);
+function rewards(){
+  const item=(title,sub,done,got,pts,claim)=>{
+    const li=document.createElement('li');li.className='task'+(got?' got':'');
+    li.innerHTML=`<div><b>${title}</b><small>${sub}</small></div>`;
+    const b=document.createElement('button');b.type='button';b.className='pill';b.textContent=got?'Odebrane ✓':`Odbierz ${pts} pkt`;b.disabled=got||!done;
+    b.onclick=()=>{claim();S.pts+=pts;save();tone(880,.2,.08,'triangle');tone(1320,.3,.08,'triangle',.1);ui();rewards()};li.append(b);return li;
+  };
+  $('quests').replaceChildren(...todays().map(q=>item(q.n,`${prog(q)}/${q.need}`,prog(q)>=q.need,!!daily().got[q.id],q.pts,()=>{daily().got[q.id]=1})));
+  const sets=[];
+  for(const sp of Object.keys(SP))for(const s of SETS){
+    const have=s.r.filter(r=>owns(sp,r)).length,got=!!(S.claim||{})[sp+s.id];
+    sets.push(item(`${SP[sp].name}`,`${s.n}: ${have}/${s.r.length}`,have===s.r.length,got,s.pts,()=>{(S.claim=S.claim||{})[sp+s.id]=1}));
+  }
+  $('sets').replaceChildren(...sets);
+}
 function roll(force){
   const r=force||pick(RAR,a=>crate.w[idx(a[0])])[0];
   let tier=(test&&$('tTier').value)||pick(['n','t','u'],t=>({n:83,t:14,u:3})[t]);if(tier==='u'&&idx(r)<2)tier='t';
@@ -45,7 +105,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 }
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
-const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=07`});
+const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=08`});
 async function card(c){
   const [img]=await Promise.all([thumb(key(c)+c.tier),OKAZ.ready]);
   const cv=document.createElement('canvas');cv.width=540;cv.height=720;const x=cv.getContext('2d');x.drawImage(img,0,0,540,720);
@@ -59,6 +119,7 @@ let undo=null;
 function add(c){
   const k=key(c),slot=S.col[k]||(S.col[k]={count:0,best:{}}),old=slot.best[c.tier];
   undo={r:k,tier:c.tier,old:old?Object.assign({},old):null};
+  c.dup=!!old;
   const n=(old?old.n||1:0)+1,mine={kg:c.kg,d:c.d,nr:c.nr,net:c.net,p:c.p};
   slot.best[c.tier]=Object.assign(old&&old.kg>=c.kg?old:mine,{n});slot.count++;
 }
@@ -68,7 +129,8 @@ async function open(){
   const forced=test?$('force').value:'',win=roll(forced),STOP=50;
   S.nr[key(win)]=(S.nr[key(win)]||0)+1;S.casts++;
   Object.assign(win,{d:stamp(),nr:'#'+String(S.nr[key(win)]).padStart(4,'0'),net:crate.n});
-  add(win);save();
+  add(win);track(win,crate.price);save();
+  if(fast){$('reel').textContent='';$('box').hidden=true;document.body.classList.add('cine');FX.off(true);result(win,await card(win));return}
   const strip=Array.from({length:STOP+6},(_,i)=>i===STOP?win:Object.assign(roll(),{d:win.d,nr:'#0001',net:crate.n}));
   const urls=await Promise.all(strip.map(card));
   FX.off(true);
@@ -175,8 +237,44 @@ let pending=null;
 function leave(){closeRev();FX.off(true);pending=null;$('reelWrap').hidden=true;$('box').hidden=false;$('box').classList.add('idle');BOX.close();ui();$('box').scrollIntoView({block:'center'})}
 const i0=c=>idx(c.r);
 $('keep').onclick=leave;
-$('sell').onclick=()=>{if(!pending)return;const slot=S.col[undo.r];if(undo.old)slot.best[undo.tier]=undo.old;else delete slot.best[undo.tier];S.pts+=value(pending);save();leave()};
+$('sell').onclick=()=>{if(!pending)return;const slot=S.col[undo.r];if(undo.old)slot.best[undo.tier]=undo.old;else delete slot.best[undo.tier];slot.count--;S.pts+=value(pending);count('sell');save();leave()};
 $('zoom').onclick=()=>{if(pending)view(pending)};
+
+/* ---------- piec skrzynek naraz ---------- */
+let fast=false;try{fast=localStorage.getItem('catchit.fast')==='1'}catch(e){}
+$('fast').checked=fast;
+$('fast').onchange=()=>{fast=$('fast').checked;try{localStorage.setItem('catchit.fast',fast?'1':'0')}catch(e){}};
+let five=[];
+async function open5(){
+  if(busy||S.pts<crate.price*5)return;busy=true;closeRev();pending=null;
+  S.pts-=crate.price*5;ui();
+  five=[];
+  for(let i=0;i<5;i++){
+    const c=roll(test?$('force').value:'');S.nr[key(c)]=(S.nr[key(c)]||0)+1;S.casts++;
+    Object.assign(c,{d:stamp(),nr:'#'+String(S.nr[key(c)]).padStart(4,'0'),net:crate.n});
+    add(c);track(c,crate.price);five.push(c);
+  }
+  save();
+  const urls=await Promise.all(five.map(card));
+  const list=$('mcards');list.textContent='';
+  five.forEach((c,i)=>{
+    const r=RAR[idx(c.r)],b=document.createElement('button');b.type='button';b.style.setProperty('--c',r[2]);b.style.animationDelay=(still?0:i*.18)+'s';
+    b.innerHTML=`<img alt="${SP[c.sp].name}: ${r[1]}" src="${urls[i]}"><b>${r[1]}${c.tier==='t'?' · Trofeum':c.tier==='u'?' · Unikat':''}</b><small>${c.dup?'powtórka':'nowa'}</small>`;
+    b.onclick=()=>view(c);list.append(b);
+    if(!still)tone([523,659,784,1047,1319,1568,2093][idx(c.r)],.35,.07,'triangle',i*.18);
+  });
+  const sum=five.filter(c=>c.dup).reduce((a,c)=>a+value(c),0);
+  $('msell').hidden=!sum;$('msell').textContent=`Sprzedaj powtórki za ${sum} pkt`;
+  $('multi').hidden=false;busy=false;ui();
+}
+function close5(){$('multi').hidden=true;five=[];ui()}
+$('mkeep').onclick=close5;
+$('msell').onclick=()=>{
+  for(const c of five){if(!c.dup)continue;const slot=S.col[key(c)],e=slot&&slot.best[c.tier];if(!e||!(e.n>1))continue;
+    e.n--;slot.count--;S.pts+=value(c);count('sell')}
+  save();close5();
+};
+$('go5').onclick=open5;
 
 /* ---------- binder i podglad z bliska ---------- */
 const PAGE={z:'karty.html?r=z&',n:'karty.html?r=n&',r:'karty.html?r=r&',e:'karty.html?r=e&',l:'legendarna.html?',m:'mityczna.html?',s:'sekretna.html?'};
@@ -195,14 +293,31 @@ $('viewX').onclick=()=>history.back();
 addEventListener('popstate',closeView);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&frameEl)history.back()});
 const extra=()=>{const list=[];for(const [r,slot] of Object.entries(S.col))for(const [t,e] of Object.entries(slot.best))if(e.n>1)list.push({r,tier:t,e});return list};
-let bv=0;
+let bv=0,spTab='';
+for(const [id,n] of [['','Wszystkie'],['bass','Bass'],['sum','Sum'],['ara','Arapaima']]){
+  const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-pressed',id==='');
+  b.onclick=()=>{spTab=id;for(const x of $('spTabs').children)x.setAttribute('aria-pressed',x===b);binder()};$('spTabs').append(b);
+}
+for(const r of RAR)$('rFilter').add(new Option(r[1],r[0]));
+$('rFilter').onchange=()=>binder();
+function records(){
+  const rows=Object.keys(SP).map(sp=>{const x=(S.rec||{})[sp];
+    return `<li><b>${SP[sp].name}</b><span>${x?`${String(x.kg).replace('.',',')} kg · ${RAR[idx(x.r)][1]} · ${x.d.split(',')[0]}`:'jeszcze nic'}</span></li>`});
+  $('recList').innerHTML=rows.join('');
+  $('hits').innerHTML=RAR.map(r=>`<span style="color:${r[2]}">${r[1]}: ${(S.hits||{})[r[0]]||0}</span>`).join('');
+}
 async function binder(){
-  const v=++bv,all=$('showAll').checked,out=[];let have=0,variants=0;
+  const v=++bv,all=$('showAll').checked,out=[],only=$('rFilter').value;let have=0,variants=0;
+  records();
+  const total=Object.keys(SP).reduce((a,sp)=>a+RAR.filter(r=>owns(sp,r[0])).length,0),max=Object.keys(SP).length*RAR.length;
+  $('progress').firstElementChild.style.width=(total/max*100)+'%';
   for(const sp of Object.keys(SP)){
    const head=document.createElement('li');head.className='sp';let mine=0;out.push(head);
+   const shown=!spTab||spTab===sp;
    for(const r of RAR){
     const [k,name,color]=r,slot=S.col[SP[sp].pre+k],tiers=slot?['u','t','n'].filter(t=>slot.best[t]):[];
     if(tiers.length){have++;mine++}variants+=tiers.length;
+    if(!shown||(only&&only!==k))continue;
     const li=document.createElement('li');li.style.setProperty('--c',color);
     const b=document.createElement('button');b.type='button';b.className='mini';
     const get=t=>Object.assign({sp,r:k,tier:t},slot&&slot.best[t]);
@@ -217,20 +332,24 @@ async function binder(){
       for(const t of tiers){const x=document.createElement('button');x.type='button';x.textContent=TN[t];x.onclick=()=>view(get(t));tags.append(x)}li.append(tags)}
     out.push(li);
    }
-   head.textContent=`${SP[sp].name} ${mine}/7`;
+   const badges=SETS.filter(s=>(S.claim||{})[sp+s.id]).map(s=>s.id==='full'?' 🏆':' ⭐').join('');
+   head.textContent=`${SP[sp].name} ${mine}/7${badges}`;head.hidden=!shown;
   }
   if(v!==bv)return;
   $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/21 · warianty ${variants}/63 · otwarte skrzynki: ${S.casts}`;
-  const sum=extra().reduce((a,x)=>a+(x.e.n-1)*value({r:unkey(x.r).r,tier:x.tier}),0);
+  const sum=extra().reduce((a,x)=>a+(x.e.n-1)*value({...unkey(x.r),tier:x.tier,dup:true}),0);
   $('dups').hidden=!sum;$('dups').textContent=`Sprzedaj powtórki za ${sum} pkt`;
 }
-$('dups').onclick=()=>{for(const x of extra()){S.pts+=(x.e.n-1)*value({r:unkey(x.r).r,tier:x.tier});x.e.n=1}save();ui();binder()};
+$('dups').onclick=()=>{for(const x of extra()){count('sell',x.e.n-1);S.col[x.r].count-=x.e.n-1;S.pts+=(x.e.n-1)*value({...unkey(x.r),tier:x.tier,dup:true});x.e.n=1}save();ui();binder()};
 $('showAll').onchange=binder;
 const can=()=>S.pts>=crate.price;
 function ui(){
   $('pts').textContent=S.pts+' pkt';
   $('go').disabled=busy||!can();
   $('go').textContent=crate.price?(S.pts>=crate.price?`Otwórz za ${crate.price} pkt`:`Brakuje ${crate.price-S.pts} pkt`):'Otwórz za darmo';
+  $('go5').disabled=busy||S.pts<crate.price*5;
+  $('go5').textContent=crate.price?`Otwórz ×5 za ${crate.price*5} pkt`:'Otwórz ×5 za darmo';
+  const w=waiting();$('tabR').textContent=w?`Nagrody (${w})`:'Nagrody';
   for(const b of $('crates').children)b.disabled=busy;
   for(const b of $('tabs').children)b.disabled=busy;
   $('testBtn').disabled=busy;
@@ -250,21 +369,22 @@ for(const k of CR){const b=document.createElement('button');b.dataset.id=k.id;b.
 $('plus').onclick=()=>{S.pts+=1000;save();ui()};
 function show(name){
   if(busy)return;leave();
-  for(const id of ['open','binder'])$(id).hidden=id!==name;
+  for(const id of ['open','binder','rewards'])$(id).hidden=id!==name;
   for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.tab===name);
   if(name==='binder'){binder();scrollTo(0,0)}
+  if(name==='rewards'){rewards();scrollTo(0,0)}
 }
 for(const b of $('tabs').children)b.onclick=()=>show(b.dataset.tab);
 function setTest(on){
-  if(busy)return;test=on;S=load();$('testBar').hidden=!on;$('testBtn').style.background=on?'#6b5310':'';
+  if(busy)return;test=on;S=load();migrate();$('testBar').hidden=!on;$('testBtn').style.background=on?'#6b5310':'';
   choose(CR[0]);show('open');
 }
 $('testBtn').onclick=()=>setTest(!test);
-$('rst').onclick=()=>{if(busy||!test)return;S=fresh();save();choose(CR[0]);show('open')};
+$('rst').onclick=()=>{if(busy||!test)return;S=fresh();migrate();save();choose(CR[0]);show('open')};
 const sndLabel=()=>$('snd').textContent=muted?'🔇':'🔊';
 $('snd').onclick=()=>{muted=!muted;try{localStorage.setItem('catchit.mute',muted?'1':'0')}catch(e){}sndLabel()};
 sndLabel();
-choose(CR[0]);
+migrate();choose(CR[0]);
 if(new URLSearchParams(location.search).has('test'))setTest(true);
 $('go').onclick=open;$('box').onclick=open;
 })();

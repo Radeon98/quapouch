@@ -90,3 +90,19 @@ ul{list-style:none}
 #crates button{width:calc(33.33% - 6px);max-width:136px}
 
 #grid li.sp{grid-column:1/-1;width:100%;max-width:none;flex-basis:100%;text-align:left;font-weight:700;padding-top:8px;border-bottom:1px solid #ffffff22}
+.more{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}.more .all{margin:0}#go5:disabled{opacity:.4}
+.seg{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.seg button{background:none;border:1px solid #313a4f;border-radius:99px;padding:4px 12px;font-size:.8rem}.seg button[aria-pressed=true]{background:#2b3345;border-color:#eef0f8}
+#progress{width:min(360px,80vw);height:8px;background:#1b2130;border-radius:9px;overflow:hidden}#progress i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#4aa8ff,#b565ff,#f7c948)}
+#records{width:min(520px,96vw);background:#111725;border:1px solid #2b3345;border-radius:12px;padding:12px}#records h2,#rewards h2{font-size:1rem}#records h3{font-size:.85rem;margin-top:10px;color:#9096ab}
+#records li{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;padding:5px 0;border-bottom:1px solid #ffffff14;text-align:left}#records li span{text-align:right;color:#c5cadb}
+#hits{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:.78rem;margin-top:4px}
+#rewards .hint{font-size:.75rem;color:#9096ab;margin-top:-10px}
+.tasks{display:flex;flex-direction:column;gap:8px;width:min(520px,96vw)}
+.task{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#111725;border:1px solid #2b3345;border-radius:12px;padding:10px 12px;text-align:left}
+.task b{display:block;font-size:.85rem}.task small{display:block;font-size:.74rem;color:#9096ab}.task button{white-space:nowrap}.task button:disabled{opacity:.45}.task button:not(:disabled){background:#e3192d;border-color:#e3192d;font-weight:700}
+.task.got{opacity:.6}
+#multi{position:fixed;inset:0;z-index:15;background:#02040af5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;overflow:auto}
+#mcards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:900px}
+#mcards button{width:min(150px,29vw);background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+#mcards img{width:100%;border-radius:4.6%/3.45%;box-shadow:0 0 18px var(--c)}#mcards b{color:var(--c);font-size:.75rem}#mcards small{font-size:.68rem;color:#9096ab}
+#multi .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}

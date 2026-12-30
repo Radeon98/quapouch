@@ -15,11 +15,13 @@
     sum:  {min:12.5, max:80, ticks:[25,50,80], dec:1, kg:r => ({z:27.4,n:31.8,r:36.5,e:42,l:47.3,m:49.1,s:52.6})[r], t:63.5, u:80},
     ara:  {min:35, max:180, ticks:[70,120,180], dec:1, kg:r => ({z:68.5,n:74,r:82,e:90,l:98,m:105,s:112})[r], t:142, u:180}
   };
+  const TRAIT = {bass:'Stadny · powtórki +25%', sum:'Tłuścioch · Trofeum i Unikat +25%', ara:'Olbrzym · +15 pkt przy sprzedaży'};
   function sample(r, t, sp) {
     sp = sp || window.SP || 'bass'; const F = SP[sp];
     return {sp, kg: t === 't' ? F.t : t === 'u' ? F.u : F.kg(r), d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};
   }
   function draw(x, W, r, v) {
+    const t = v.tier || 'n';
     x.save(); x.scale(W / 864, W / 864); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
     const low = !INK[r];
     const txt = (s, a, b, size, align) => {
@@ -43,6 +45,9 @@
       x.beginPath(); x.arc(X(v.kg), 811, 13, 0, 7); x.fillStyle = '#fff'; x.fill();
       x.lineWidth = 5; x.strokeStyle = BAR[r][1]; x.stroke();
     }
+    const trait = TRAIT[v.sp || window.SP || 'bass'];
+    if (low) { x.font = '700 29px CatchitNum, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#dfe3e8'; x.fillText(trait, 66, 1031, t === 'n' ? 730 : 495); }
+    else txt('CECHA: ' + trait, 64, r === 'l' ? 1078 : 1095, 18);
     if (r === 's' && F === SP.bass) {
       x.font = '700 19px CatchitNum, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#2a1d07';
       x.fillText(kg + ' kg · ' + v.d.split(',')[0], 432, 850);
@@ -60,9 +65,9 @@
     const img = new Image(); img.src = src; await img.decode(); await ready;
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-    if (!Q.has('blank')) draw(x, c.width, r, fromQuery(r, tier));
+    if (!Q.has('blank')) draw(x, c.width, r, Object.assign({tier}, fromQuery(r, tier)));
     return c;
   }
-  window.OKAZ = {draw, canvas, sample, ready, CH, caught: Q.has('kg'), tier: Q.get('w') || 'n',
+  window.OKAZ = {draw, canvas, sample, ready, CH, TRAIT, caught: Q.has('kg'), tier: Q.get('w') || 'n',
     url: async (src, r, tier) => (await canvas(src, r, tier)).toDataURL('image/webp', .93)};
 })();
