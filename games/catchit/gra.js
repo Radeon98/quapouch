@@ -246,10 +246,10 @@ $('fast').checked=fast;
 $('fast').onchange=()=>{fast=$('fast').checked;try{localStorage.setItem('catchit.fast',fast?'1':'0')}catch(e){}};
 let five=[];
 async function open5(){
-  if(busy||S.pts<crate.price*5)return;busy=true;closeRev();pending=null;
-  S.pts-=crate.price*5;ui();
+  const N=qty();if(busy||S.pts<crate.price*N)return;busy=true;closeRev();pending=null;
+  S.pts-=crate.price*N;ui();
   five=[];
-  for(let i=0;i<5;i++){
+  for(let i=0;i<N;i++){
     const c=roll(test?$('force').value:'');S.nr[key(c)]=(S.nr[key(c)]||0)+1;S.casts++;
     Object.assign(c,{d:stamp(),nr:'#'+String(S.nr[key(c)]).padStart(4,'0'),net:crate.n});
     add(c);track(c,crate.price);five.push(c);
@@ -258,14 +258,14 @@ async function open5(){
   const urls=await Promise.all(five.map(card));
   const list=$('mcards');list.textContent='';
   five.forEach((c,i)=>{
-    const r=RAR[idx(c.r)],b=document.createElement('button');b.type='button';b.style.setProperty('--c',r[2]);b.style.animationDelay=(still?0:i*.18)+'s';
+    const r=RAR[idx(c.r)],b=document.createElement('button');b.type='button';b.style.setProperty('--c',r[2]);b.style.animationDelay=(still?0:i*Math.min(.18,1.6/N))+'s';
     b.innerHTML=`<img alt="${SP[c.sp].name}: ${r[1]}" src="${urls[i]}"><b>${r[1]}${c.tier==='t'?' · Trofeum':c.tier==='u'?' · Unikat':''}</b><small>${c.dup?'powtórka':'nowa'}</small>`;
     b.onclick=()=>view(c);list.append(b);
-    if(!still)tone([523,659,784,1047,1319,1568,2093][idx(c.r)],.35,.07,'triangle',i*.18);
+    if(!still)tone([523,659,784,1047,1319,1568,2093][idx(c.r)],.35,.07,'triangle',i*Math.min(.18,1.6/N));
   });
   const sum=five.filter(c=>c.dup).reduce((a,c)=>a+value(c),0);
   $('msell').hidden=!sum;$('msell').textContent=`Sprzedaj powtórki za ${sum} pkt`;
-  $('multi').hidden=false;busy=false;ui();
+  $('multi').classList.toggle('many',N>6);$('multi').hidden=false;$('multi').scrollTop=0;busy=false;ui();
 }
 function close5(){$('multi').hidden=true;five=[];ui()}
 $('mkeep').onclick=close5;
@@ -275,6 +275,9 @@ $('msell').onclick=()=>{
   save();close5();
 };
 $('go5').onclick=open5;
+const qty=()=>Math.min(20,Math.max(2,+$('qty').value||5));
+try{$('qty').value=localStorage.getItem('catchit.qty')||5}catch(e){}
+$('qty').oninput=()=>{try{localStorage.setItem('catchit.qty',$('qty').value)}catch(e){}ui()};
 
 /* ---------- wymiana: 5 powtorek na karte o rzadkosc wyzej ---------- */
 const TRADE=5,spare=slot=>slot?Object.values(slot.best).reduce((a,e)=>a+(e.n||1)-1,0):0;
@@ -371,8 +374,9 @@ function ui(){
   $('pts').textContent=S.pts+' pkt';
   $('go').disabled=busy||!can();
   $('go').textContent=crate.price?(S.pts>=crate.price?`Otwórz za ${crate.price} pkt`:`Brakuje ${crate.price-S.pts} pkt`):'Otwórz za darmo';
-  $('go5').disabled=busy||S.pts<crate.price*5;
-  $('go5').textContent=crate.price?`Otwórz ×5 za ${crate.price*5} pkt`:'Otwórz ×5 za darmo';
+  const N=qty(),cost=crate.price*N;$('qtyN').textContent=N;$('qty').disabled=busy;
+  $('go5').disabled=busy||S.pts<cost;
+  $('go5').textContent=!crate.price?`Otwórz ×${N} za darmo`:S.pts>=cost?`Otwórz ×${N} za ${cost} pkt`:`×${N}: brakuje ${cost-S.pts} pkt`;
   const w=waiting();$('tabR').textContent=w?`Nagrody (${w})`:'Nagrody';
   for(const b of $('crates').children)b.disabled=busy;
   for(const b of $('tabs').children)b.disabled=busy;
