@@ -541,6 +541,9 @@ window.PROC={
   }
 };
 migrate();choose(CR[0]);
+// powrót z Rejsu (albo druga karta) zmienia zapis: wczytaj go od nowa
+const reload=()=>{if(test||busy)return;S=load();ui()};
+addEventListener('pageshow',e=>{if(e.persisted)reload()});addEventListener('storage',e=>{if(e.key===KEY())reload()});
 if(new URLSearchParams(location.search).has('test'))setTest(true);
 $('go').onclick=open;$('box').onclick=open;
 })();
