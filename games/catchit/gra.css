@@ -106,3 +106,4 @@ ul{list-style:none}
 #mcards button{width:min(150px,29vw);background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
 #mcards img{width:100%;border-radius:4.6%/3.45%;box-shadow:0 0 18px var(--c)}#mcards b{color:var(--c);font-size:.75rem}#mcards small{font-size:.68rem;color:#9096ab}
 #multi .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.swaphint{font-size:.75rem;color:#9096ab;max-width:420px}.swap{margin-top:4px;background:#1d2a16;border:1px solid #4ade80;border-radius:99px;font-size:.74rem;padding:4px 10px}.swap[data-sure]{background:#4ade80;color:#08130b;font-weight:700}

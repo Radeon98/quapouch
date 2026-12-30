@@ -276,6 +276,23 @@ $('msell').onclick=()=>{
 };
 $('go5').onclick=open5;
 
+/* ---------- wymiana: 5 powtorek na karte o rzadkosc wyzej ---------- */
+const TRADE=5,spare=slot=>slot?Object.values(slot.best).reduce((a,e)=>a+(e.n||1)-1,0):0;
+const canTrade=(sp,r)=>idx(r)<idx('m')&&spare(S.col[SP[sp].pre+r])>=TRADE;   // Sekretna tylko ze skrzynek
+async function trade(sp,r){
+  if(busy||!canTrade(sp,r))return;
+  const slot=S.col[SP[sp].pre+r];let left=TRADE;
+  for(const t of ['n','t','u']){const e=slot.best[t];if(!e)continue;const k=Math.min(left,(e.n||1)-1);if(k>0){e.n-=k;left-=k}}
+  slot.count=Math.max(0,slot.count-TRADE);
+  const nr=RAR[idx(r)+1][0];let tier=pick(['n','t','u'],t=>({n:83,t:14,u:3})[t]);if(tier==='u'&&idx(nr)<2)tier='t';
+  const c={sp,r:nr,tier,kg:+rnd(...SP[sp].kg[tier]).toFixed(sp==='bass'?2:1),p:'-',net:'Wymiana',d:stamp()};
+  S.nr[key(c)]=(S.nr[key(c)]||0)+1;c.nr='#'+String(S.nr[key(c)]).padStart(4,'0');
+  add(c);record(c);S.hits[c.r]=(S.hits[c.r]||0)+1;save();
+  show('open');busy=true;ui();
+  const url=await card(c);
+  $('reel').textContent='';$('box').hidden=true;document.body.classList.add('cine');result(c,url);
+}
+
 /* ---------- binder i podglad z bliska ---------- */
 const PAGE={z:'karty.html?r=z&',n:'karty.html?r=n&',r:'karty.html?r=r&',e:'karty.html?r=e&',l:'legendarna.html?',m:'mityczna.html?',s:'sekretna.html?'};
 const TN={n:'Zwykła ryba',t:'Trofeum',u:'Unikat'};
@@ -328,6 +345,13 @@ async function binder(){
     li.append(b);
     const owned=tiers.reduce((a,t)=>a+(slot.best[t].n||1),0);
     li.insertAdjacentHTML('beforeend',`<b>${name}</b><small>${owned?'masz: '+owned:'jeszcze jej nie masz'}</small>`);
+    if(canTrade(sp,k)){
+      const x=document.createElement('button');x.type='button';x.className='swap';
+      const label=`Wymień ${TRADE} → ${RAR[idx(k)+1][1]}`;x.textContent=label;let t=0;
+      x.onclick=()=>{if(x.dataset.sure){clearTimeout(t);trade(sp,k);return}
+        x.dataset.sure=1;x.textContent=`Na pewno? Oddajesz ${TRADE} powtórek`;t=setTimeout(()=>{delete x.dataset.sure;x.textContent=label},3500)};
+      li.append(x);
+    }
     if(tiers.length>1){const tags=document.createElement('div');tags.className='tags';
       for(const t of tiers){const x=document.createElement('button');x.type='button';x.textContent=TN[t];x.onclick=()=>view(get(t));tags.append(x)}li.append(tags)}
     out.push(li);
