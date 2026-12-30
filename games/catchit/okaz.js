@@ -10,7 +10,7 @@
   const INK = {l:['#241600','#ffedac'], m:['#fbf1f3','#140206'], s:['#f4f4f2','#000000']};
   const NR = {z:'#0001', n:'#0042', r:'#0114', e:'#0207', l:'#0009', m:'#0003', s:'#0001'};
   function sample(r, t) {
-    return {kg: t === 't' ? .98 : t === 'u' ? 1.35 : KG[r].n, d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Konopna'};
+    return {kg: t === 't' ? .98 : t === 'u' ? 1.35 : KG[r].n, d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};
   }
   function draw(x, W, r, v) {
     x.save(); x.scale(W / 864, W / 864); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';

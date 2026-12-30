@@ -6,68 +6,60 @@
 <title>CATCHIT · Quapouch</title>
 <link rel="icon" href="../favicon.png" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="catchit/gra.css?v=03">
+<link rel="stylesheet" href="catchit/gra.css?v=04">
 </head>
 <body>
 <header>
   <a href="../index.html" class="pill">← Gry</a>
-  <h1>CATCHIT<small>v0.3</small></h1>
+  <h1>CATCHIT<small>v0.4</small></h1>
   <div class="tools">
     <button type="button" class="pill" id="snd" aria-label="Dźwięk">🔊</button>
     <button type="button" class="pill" id="testBtn">🧪 Test</button>
   </div>
 </header>
-<div id="lvl"><b id="lvlNum">Poziom 1</b><div class="xp"><i id="xpBar"></i></div><small id="luckTxt"></small></div>
-<nav id="tabs">
-  <button type="button" data-tab="lake" aria-pressed="true">Łowisko</button>
-  <button type="button" data-tab="binder" aria-pressed="false">Binder</button>
-  <button type="button" data-tab="nets" aria-pressed="false">Sieci</button>
-</nav>
+<div id="top"><span class="pill" id="pts"></span>
+  <nav id="tabs">
+    <button type="button" data-tab="open" aria-pressed="true">Skrzynki</button>
+    <button type="button" data-tab="binder" aria-pressed="false">Binder</button>
+  </nav>
+</div>
 <div id="testBar" hidden>
   <b>TRYB TESTOWY</b><small>osobny zapis, prawdziwa kolekcja zostaje</small>
-  <label>Szczęście <select id="tLuck"><option value="1">×1</option><option value="5">×5</option><option value="20">×20</option><option value="200">×200</option></select></label>
-  <label>Wymuś kartę <select id="tRar"><option value="">losowo</option></select></label>
+  <button type="button" class="pill" id="plus">+1000 pkt</button>
+  <button type="button" class="pill" id="skipT">Wiaderko od razu</button>
+  <label>Wymuś kartę <select id="force"><option value="">losowo</option></select></label>
   <label>Klasa <select id="tTier"><option value="">losowo</option><option value="n">Zwykła ryba</option><option value="t">Trofeum</option><option value="u">Unikat</option></select></label>
-  <button type="button" class="pill" id="tLvl">+1 poziom</button>
-  <button type="button" class="pill" id="tReset">Wyczyść testowy zapis</button>
+  <button type="button" class="pill" id="rst">Wyczyść testowy zapis</button>
 </div>
 
 <main>
-  <section id="lake">
-    <canvas id="scene" aria-label="Łowisko Lone Star Lake. Dotknij miejsca, żeby zarzucić sieć."></canvas>
-    <div id="spots"></div>
-    <p id="hint" role="status"></p>
-    <div id="haul" hidden><div class="meter"><i id="haulBar"></i></div><button type="button" id="pull">CIĄGNIJ!</button></div>
+  <section id="open">
+    <div id="crates"></div>
+    <div id="odds"><div id="bar"></div><p></p></div>
+    <button type="button" id="box" aria-label="Otwórz skrzynkę"></button>
+    <div id="reelWrap" hidden><div id="pin"></div><div id="reel"></div></div>
+    <button type="button" class="go-btn" id="go">Otwórz skrzynkę</button>
+    <div id="hist" aria-label="Historia otwarć"></div>
   </section>
   <section id="binder" hidden>
     <p id="count"></p>
+    <button type="button" class="pill" id="dups" hidden></button>
     <label class="all"><input type="checkbox" id="showAll"> Pokaż wszystkie (podgląd)</label>
     <ul id="grid"></ul>
   </section>
-  <section id="nets" hidden><ul id="netList"></ul></section>
 </main>
 
-<div id="open" hidden role="dialog" aria-modal="true" aria-label="Twój połów">
-  <canvas id="fx"></canvas>
-  <div id="stage">
-    <p id="step"></p>
-    <button type="button" id="flip" aria-label="Odkryj kartę"><span class="inner"><span class="face back"></span><canvas class="face front" width="540" height="720"></canvas></span></button>
-    <p id="what" role="status"></p>
-    <div class="row"><button type="button" class="pill" id="zoom" hidden>Obejrzyj z bliska</button><button type="button" class="pill big" id="next">Odkryj</button><button type="button" class="pill" id="skip">Pomiń</button></div>
-  </div>
-  <div id="sum" hidden>
-    <h2>Twój połów</h2>
-    <ul id="sumList"></ul>
-    <p id="sumXp"></p>
-    <div class="row"><button type="button" class="pill big" id="again">Zarzuć ponownie</button></div>
-  </div>
+<div id="dim"></div><div id="rev" hidden></div>
+<div id="stageR" hidden><div id="win" hidden></div>
+  <div id="act" hidden><button type="button" class="pill" id="keep">Zatrzymaj</button><button type="button" class="pill" id="sell"></button><button type="button" class="pill" id="zoom">Obejrzyj z bliska</button></div>
 </div>
-
 <div id="view" hidden role="dialog" aria-modal="true" aria-label="Podgląd karty">
   <div class="bar"><b id="viewName"></b><button type="button" class="pill" id="viewX">Zamknij ✕</button></div>
 </div>
+<div id="flash"></div>
 
-<script src="catchit/okaz.js?v=03"></script>
-<script src="catchit/gra.js?v=03"></script>
+<script src="catchit/okaz.js?v=04"></script>
+<script src="catchit/fx.js?v=04"></script>
+<script src="catchit/gra.js?v=04"></script>
 </body>
 </html>
