@@ -11,6 +11,10 @@ const CR=[
  {id:'h',n:'Wszystko albo nic',price:110,c:'#b565ff',dark:'#40206a',w:[50,0,0,50,0,0,0]},
  {id:'k',n:'Kapitańska',price:350,c:'#f7c948',dark:'#6e5310',w:[0,0,55,28,12,4,1]}];
 const VAL=[10,25,60,150,500,1500,5000],MULT={n:1,t:2,u:5};
+// gatunki: pre = przedrostek plikow i kluczy zapisu (bass bez przedrostka, zeby stare kolekcje zostaly)
+const SP={bass:{pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34],u:[1.35,1.5]}},
+  sum:{pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}}};
+const key=c=>SP[c.sp||'bass'].pre+c.r,unkey=k=>k.startsWith('sum-')?{sp:'sum',r:k.slice(4)}:{sp:'bass',r:k};
 /* ---------- zapis (kolekcja z poprzedniej wersji zostaje) ---------- */
 let test=false,crate=CR[0];
 const KEY=()=>test?'catchit.test':'catchit.v1';
@@ -26,8 +30,9 @@ const idx=r=>RAR.findIndex(a=>a[0]===r),value=c=>VAL[idx(c.r)]*MULT[c.tier],pc=v
 function roll(force){
   const r=force||pick(RAR,a=>crate.w[idx(a[0])])[0];
   let tier=(test&&$('tTier').value)||pick(['n','t','u'],t=>({n:83,t:14,u:3})[t]);if(tier==='u'&&idx(r)<2)tier='t';
-  const kg=tier==='u'?rnd(1.35,1.5):tier==='t'?rnd(.9,1.34):rnd(.35,.88);
-  return {r,tier,kg:+kg.toFixed(2),p:pc(crate.w[idx(r)])};
+  const sp=(test&&$('tSp').value)||(Math.random()<.5?'bass':'sum');
+  const kg=rnd(...SP[sp].kg[tier]);
+  return {sp,r,tier,kg:+kg.toFixed(sp==='sum'?1:2),p:pc(+(crate.w[idx(r)]/2).toFixed(2))};
 }
 const CI=k=>`catchit/skrzynki/${k}.webp?v=04`;
 const art=k=>`<img class="cl" alt="" src="${CI(k.id+'c')}">`;
@@ -39,11 +44,11 @@ function tone(f,d,v=.08,type='square',delay=0){
 }
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
-const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=04`});
+const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=06`});
 async function card(c){
-  const [img]=await Promise.all([thumb(c.r+c.tier),OKAZ.ready]);
+  const [img]=await Promise.all([thumb(key(c)+c.tier),OKAZ.ready]);
   const cv=document.createElement('canvas');cv.width=540;cv.height=720;const x=cv.getContext('2d');x.drawImage(img,0,0,540,720);
-  OKAZ.draw(x,540,c.r,Object.assign({},OKAZ.sample(c.r,c.tier),c));
+  OKAZ.draw(x,540,c.r,Object.assign({},OKAZ.sample(c.r,c.tier,c.sp||'bass'),c));
   return cv.toDataURL('image/webp',.85);
 }
 const stamp=()=>{const n=new Date(),p=v=>String(v).padStart(2,'0');return `${p(n.getDate())}.${p(n.getMonth()+1)}.${n.getFullYear()}, ${p(n.getHours())}:${p(n.getMinutes())}`};
@@ -51,8 +56,8 @@ for(const r of RAR)$('force').add(new Option(r[1],r[0]));
 let busy=false;
 let undo=null;
 function add(c){
-  const slot=S.col[c.r]||(S.col[c.r]={count:0,best:{}}),old=slot.best[c.tier];
-  undo={r:c.r,tier:c.tier,old:old?Object.assign({},old):null};
+  const k=key(c),slot=S.col[k]||(S.col[k]={count:0,best:{}}),old=slot.best[c.tier];
+  undo={r:k,tier:c.tier,old:old?Object.assign({},old):null};
   const n=(old?old.n||1:0)+1,mine={kg:c.kg,d:c.d,nr:c.nr,net:c.net,p:c.p};
   slot.best[c.tier]=Object.assign(old&&old.kg>=c.kg?old:mine,{n});slot.count++;
 }
@@ -60,8 +65,8 @@ async function open(){
   if(busy||!can())return;busy=true;closeRev();pending=null;
   S.pts-=crate.price;ui();
   const forced=test?$('force').value:'',win=roll(forced),STOP=50;
-  S.nr[win.r]=(S.nr[win.r]||0)+1;S.casts++;
-  Object.assign(win,{d:stamp(),nr:'#'+String(S.nr[win.r]).padStart(4,'0'),net:crate.n});
+  S.nr[key(win)]=(S.nr[key(win)]||0)+1;S.casts++;
+  Object.assign(win,{d:stamp(),nr:'#'+String(S.nr[key(win)]).padStart(4,'0'),net:crate.n});
   add(win);save();
   const strip=Array.from({length:STOP+6},(_,i)=>i===STOP?win:Object.assign(roll(),{d:win.d,nr:'#0001',net:crate.n}));
   const urls=await Promise.all(strip.map(card));
@@ -127,7 +132,7 @@ function reveal(c,url,i,r){
   $('reelWrap').hidden=false;rev.hidden=false;$('stageR').hidden=false;win.hidden=false;rev.style.background=i===6?'#000':'#02040aee';
   win.style.setProperty('--c',col);win.innerHTML='';
   const card=document.createElement('div');card.id='card';
-  const im=new Image();im.src=url;im.alt='Karta '+r[1];im.style.display='block';card.append(im);
+  const im=new Image();im.src=url;im.alt='Karta '+r[1]+': '+SP[c.sp].name;im.style.display='block';card.append(im);
   const b=document.createElement('b');b.textContent=r[1].toUpperCase()+(c.tier==='t'?' · TROFEUM ★★★':c.tier==='u'?' · UNIKAT ★★★★★':'');
   card.style.boxShadow=`0 0 ${30+i*14}px ${col}`;
   card.style.setProperty('--spin',['90deg','120deg','180deg','360deg','540deg','720deg','900deg'][i]);
@@ -180,8 +185,8 @@ function view(c){
   if(frameEl)return;const r=RAR[idx(c.r)];
   const q=c.kg?new URLSearchParams({w:c.tier,kg:c.kg,d:c.d,nr:c.nr,p:c.p,net:c.net}).toString():'';
   clearTimeout(boltT);
-  frameEl=document.createElement('iframe');frameEl.title='Karta '+r[1];frameEl.src='catchit/'+PAGE[c.r]+q;
-  $('viewName').textContent=r[1];$('view').append(frameEl);$('view').hidden=false;FX.off(true);
+  frameEl=document.createElement('iframe');frameEl.title='Karta '+r[1];frameEl.src='catchit/'+SP[c.sp||'bass'].pre+PAGE[c.r]+q;
+  $('viewName').textContent=SP[c.sp||'bass'].name+' · '+r[1];$('view').append(frameEl);$('view').hidden=false;FX.off(true);
   history.pushState({card:1},'');
 }
 function closeView(){if(!frameEl)return;frameEl.remove();frameEl=null;$('view').hidden=true}
@@ -192,14 +197,16 @@ const extra=()=>{const list=[];for(const [r,slot] of Object.entries(S.col))for(c
 let bv=0;
 async function binder(){
   const v=++bv,all=$('showAll').checked,out=[];let have=0,variants=0;
-  for(const r of RAR){
-    const [k,name,color]=r,slot=S.col[k],tiers=slot?['u','t','n'].filter(t=>slot.best[t]):[];
-    if(tiers.length)have++;variants+=tiers.length;
+  for(const sp of Object.keys(SP)){
+   const head=document.createElement('li');head.className='sp';let mine=0;out.push(head);
+   for(const r of RAR){
+    const [k,name,color]=r,slot=S.col[SP[sp].pre+k],tiers=slot?['u','t','n'].filter(t=>slot.best[t]):[];
+    if(tiers.length){have++;mine++}variants+=tiers.length;
     const li=document.createElement('li');li.style.setProperty('--c',color);
     const b=document.createElement('button');b.type='button';b.className='mini';
-    const get=t=>Object.assign({r:k,tier:t},slot&&slot.best[t]);
+    const get=t=>Object.assign({sp,r:k,tier:t},slot&&slot.best[t]);
     if(tiers.length||all){
-      const c=tiers.length?get(tiers[0]):{r:k,tier:'n'},im=new Image();
+      const c=tiers.length?get(tiers[0]):{sp,r:k,tier:'n'},im=new Image();
       im.src=await card(c);im.alt='';b.append(im);b.setAttribute('aria-label','Obejrzyj kartę '+name);b.onclick=()=>view(c);
     }else{b.classList.add('locked');b.disabled=true;b.textContent='?';b.setAttribute('aria-label',name+': jeszcze jej nie masz')}
     li.append(b);
@@ -208,13 +215,15 @@ async function binder(){
     if(tiers.length>1){const tags=document.createElement('div');tags.className='tags';
       for(const t of tiers){const x=document.createElement('button');x.type='button';x.textContent=TN[t];x.onclick=()=>view(get(t));tags.append(x)}li.append(tags)}
     out.push(li);
+   }
+   head.textContent=`${SP[sp].name} ${mine}/7`;
   }
   if(v!==bv)return;
-  $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/7 · warianty ${variants}/21 · otwarte skrzynki: ${S.casts}`;
-  const sum=extra().reduce((a,x)=>a+(x.e.n-1)*value({r:x.r,tier:x.tier}),0);
+  $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/14 · warianty ${variants}/42 · otwarte skrzynki: ${S.casts}`;
+  const sum=extra().reduce((a,x)=>a+(x.e.n-1)*value({r:unkey(x.r).r,tier:x.tier}),0);
   $('dups').hidden=!sum;$('dups').textContent=`Sprzedaj powtórki za ${sum} pkt`;
 }
-$('dups').onclick=()=>{for(const x of extra()){S.pts+=(x.e.n-1)*value({r:x.r,tier:x.tier});x.e.n=1}save();ui();binder()};
+$('dups').onclick=()=>{for(const x of extra()){S.pts+=(x.e.n-1)*value({r:unkey(x.r).r,tier:x.tier});x.e.n=1}save();ui();binder()};
 $('showAll').onchange=binder;
 const can=()=>S.pts>=crate.price;
 function ui(){

@@ -9,8 +9,14 @@
   const BAR = {z:['#c3c9ce','#525960'], n:['#6fbe8e','#2b6b48'], r:['#c4d4e6','#2f6499'], e:['#d4c6e8','#5b3590']};
   const INK = {l:['#241600','#ffedac'], m:['#fbf1f3','#140206'], s:['#f4f4f2','#000000']};
   const NR = {z:'#0001', n:'#0042', r:'#0114', e:'#0207', l:'#0009', m:'#0003', s:'#0001'};
-  function sample(r, t) {
-    return {kg: t === 't' ? .98 : t === 'u' ? 1.35 : KG[r].n, d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};
+  // gatunki: zakres paska, kreski progow i przykladowe wagi
+  const SP = {
+    bass: {min:.3, max:1.35, ticks:[.6,.9,1.35], dec:2, kg:r => KG[r].n, t:.98, u:1.35},
+    sum:  {min:12.5, max:80, ticks:[25,50,80], dec:1, kg:r => ({z:27.4,n:31.8,r:36.5,e:42,l:47.3,m:49.1,s:52.6})[r], t:63.5, u:80}
+  };
+  function sample(r, t, sp) {
+    sp = sp || window.SP || 'bass'; const F = SP[sp];
+    return {sp, kg: t === 't' ? F.t : t === 'u' ? F.u : F.kg(r), d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};
   }
   function draw(x, W, r, v) {
     x.save(); x.scale(W / 864, W / 864); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
@@ -21,7 +27,8 @@
       else x.fillStyle = '#f4f6f7';
       x.fillText(s, a, b); return x.measureText(s).width;
     };
-    const kg = v.kg.toFixed(2);
+    const F = SP[v.sp || window.SP || 'bass'];
+    const kg = v.kg.toFixed(F.dec);
     // [kg x,y,rozmiar] [szansa y,rozmiar] [wiersz y,rozmiar] [x sieci, x numeru]
     const L = low ? [48,768,74,816,776,42,926,29,48,346,676] : r === 'l' ? [64,956,68,800,964,40,1040,28,64,330,690]
             : [64,996,60,800,1002,38,1058,27,64,330,690];
@@ -29,13 +36,13 @@
     txt(v.p, L[3], L[4], L[5], 'right');
     txt(v.d, L[8], L[6], L[7]); txt(v.net, L[9], L[6], L[7]); txt(v.nr, L[10], L[6], L[7]);
     if (low) {
-      const X = k => 70 + (Math.min(1.35, Math.max(.3, k)) - .3) / 1.05 * 724;
+      const X = k => 70 + (Math.min(F.max, Math.max(F.min, k)) - F.min) / (F.max - F.min) * 724;
       x.fillStyle = BAR[r][0]; x.fillRect(70, 806, X(v.kg) - 70, 10);
-      x.fillStyle = '#8d949a'; for (const k of [.6, .9, 1.35]) x.fillRect(X(k) - 2, 800, 4, 22);
+      x.fillStyle = '#8d949a'; for (const k of F.ticks) x.fillRect(X(k) - 2, 800, 4, 22);
       x.beginPath(); x.arc(X(v.kg), 811, 13, 0, 7); x.fillStyle = '#fff'; x.fill();
       x.lineWidth = 5; x.strokeStyle = BAR[r][1]; x.stroke();
     }
-    if (r === 's') {
+    if (r === 's' && F === SP.bass) {
       x.font = '700 19px CatchitNum, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#2a1d07';
       x.fillText(kg + ' kg · ' + v.d.split(',')[0], 432, 850);
     }

@@ -88,3 +88,5 @@ ul{list-style:none}
 #grid li{list-style:none}
 .tools .pill{white-space:nowrap}
 #crates button{width:calc(33.33% - 6px);max-width:136px}
+
+#grid li.sp{grid-column:1/-1;width:100%;max-width:none;flex-basis:100%;text-align:left;font-weight:700;padding-top:8px;border-bottom:1px solid #ffffff22}
