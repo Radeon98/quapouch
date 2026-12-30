@@ -2,80 +2,72 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>CATCHIT · Quapouch</title>
 <link rel="icon" href="../favicon.png" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:radial-gradient(1200px 700px at 50% -10%,#14293a,#0b0c0f 70%) fixed #0b0c0f;color:#eef0f8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
-  header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;max-width:1100px;margin:0 auto;padding:22px 16px 6px}
-  header a{justify-self:start;color:#9096ab;text-decoration:none;border:1px solid #262938;border-radius:99px;padding:7px 13px;font-size:.85rem}
-  header h1{font-style:italic;letter-spacing:.08em;font-size:clamp(1.5rem,6vw,2.2rem);text-align:center}
-  header h1 small{display:block;font:400 .75rem system-ui;color:#9096ab;letter-spacing:0}
-  ul{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:22px 18px;max-width:1100px;margin:0 auto;padding:22px 16px 48px}
-  li{width:calc(50% - 9px);max-width:240px}
-  li button{width:100%;background:none;border:0;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
-  .card{display:block;width:100%;border-radius:4.6%/3.45%;box-shadow:0 0 18px color-mix(in srgb,var(--c) 45%,transparent),0 8px 22px #000a;transition:transform .2s,box-shadow .2s;margin-bottom:8px}
-  .card img{display:block;width:100%;height:auto;border-radius:4.6%/3.45%}
-  .zwykla{box-shadow:0 8px 22px #000a}
-  button:hover .card,button:focus-visible .card{transform:translateY(-5px);box-shadow:0 0 30px color-mix(in srgb,var(--c) 75%,transparent),0 12px 26px #000b}
-  button:focus-visible{outline:2px solid var(--c);outline-offset:6px;border-radius:10px}
-  b{color:var(--c)} small{color:#9096ab;font-size:.78rem}
-  dialog{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border:0;padding:0;background:#000;color:#eef0f8}
-  dialog[open]{display:flex;flex-direction:column}
-  .bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0b0c0f;border-bottom:1px solid #262938}
-  .bar button{font:inherit;color:inherit;background:#1a1d26;border:1px solid #353a4a;border-radius:99px;padding:6px 14px;cursor:pointer}
-  iframe{flex:1;width:100%;border:0}
-  @media (prefers-reduced-motion:reduce){.card{transition:none}}
-</style>
+<link rel="stylesheet" href="catchit/gra.css?v=03">
 </head>
 <body>
 <header>
-  <a href="../index.html">← Gry</a>
-  <h1>CATCHIT<small>v0.2</small></h1>
+  <a href="../index.html" class="pill">← Gry</a>
+  <h1>CATCHIT<small>v0.3</small></h1>
+  <div class="tools">
+    <button type="button" class="pill" id="snd" aria-label="Dźwięk">🔊</button>
+    <button type="button" class="pill" id="testBtn">🧪 Test</button>
+  </div>
 </header>
-<main><ul>
-  <li style="--c:#9aa3ad"><button type="button" data-src="catchit/karty.html?r=z" data-name="Zwykła" aria-label="Otwórz kartę Zwykła: Bass z Guadalupe">
-    <span class="card zwykla"><img src="catchit/mini/zwykla.webp" width="540" height="720" alt=""></span>
-    <b>Zwykła</b><small>szansa 51%</small></button></li>
-  <li style="--c:#4ade80"><button type="button" data-src="catchit/karty.html?r=n" data-name="Niepospolita" aria-label="Otwórz kartę Niepospolita: Bass z Guadalupe">
-    <span class="card niepospolita"><img src="catchit/mini/niepospolita.webp" width="540" height="720" alt=""></span>
-    <b>Niepospolita</b><small>szansa 25%</small></button></li>
-  <li style="--c:#4aa8ff"><button type="button" data-src="catchit/karty.html?r=r" data-name="Rzadka" aria-label="Otwórz kartę Rzadka: Bass z Guadalupe">
-    <span class="card rzadka"><img src="catchit/mini/rzadka.webp" width="540" height="720" alt=""></span>
-    <b>Rzadka</b><small>szansa 12%</small></button></li>
-  <li style="--c:#a855f7"><button type="button" data-src="catchit/karty.html?r=e" data-name="Epicka" aria-label="Otwórz kartę Epicka: Bass z Guadalupe">
-    <span class="card epicka"><img src="catchit/mini/epicka.webp" width="540" height="720" alt=""></span>
-    <b>Epicka</b><small>szansa 7%</small></button></li>
-  <li style="--c:#f4c542"><button type="button" data-src="catchit/legendarna.html" data-name="Legendarna" aria-label="Otwórz kartę Legendarna: Bass z Guadalupe">
-    <span class="card legendarna"><img src="catchit/mini/legendarna.webp" width="540" height="720" alt=""></span>
-    <b>Legendarna</b><small>szansa 3,5%</small></button></li>
-  <li style="--c:#ff2d55"><button type="button" data-src="catchit/mityczna.html" data-name="Mityczna" aria-label="Otwórz kartę Mityczna: Bass z Guadalupe">
-    <span class="card mityczna"><img src="catchit/mini/mityczna.webp" width="540" height="720" alt=""></span>
-    <b>Mityczna</b><small>szansa 1,2%</small></button></li>
-  <li style="--c:#d7d9e2"><button type="button" data-src="catchit/sekretna.html" data-name="Sekretna" aria-label="Otwórz kartę Sekretna: Bass z Guadalupe">
-    <span class="card sekretna"><img src="catchit/mini/sekretna.webp" width="540" height="720" alt=""></span>
-    <b>Sekretna</b><small>szansa 0,3%</small></button></li>
-</ul></main>
-<dialog id="d" aria-label="Podgląd karty">
-  <div class="bar"><b id="nm"></b><button type="button" id="x">Zamknij ✕</button></div>
-</dialog>
-<script>
-  // ramka powstaje dopiero po kliknieciu i znika po zamknieciu, zeby animacje nie pracowaly w tle
-  let frame = null;
-  function close(){ if(frame){ frame.remove(); frame = null; } if(d.open) d.close(); }
-  document.querySelectorAll('[data-src]').forEach(btn => btn.addEventListener('click', () => {
-    frame = document.createElement('iframe');
-    frame.title = 'Karta ' + btn.dataset.name;
-    frame.src = btn.dataset.src;
-    nm.textContent = btn.dataset.name;
-    d.append(frame); d.showModal();
-    history.pushState({card:true}, '');
-  }));
-  x.addEventListener('click', () => history.back());
-  d.addEventListener('cancel', e => { e.preventDefault(); history.back(); });
-  addEventListener('popstate', close);
-</script>
+<div id="lvl"><b id="lvlNum">Poziom 1</b><div class="xp"><i id="xpBar"></i></div><small id="luckTxt"></small></div>
+<nav id="tabs">
+  <button type="button" data-tab="lake" aria-pressed="true">Łowisko</button>
+  <button type="button" data-tab="binder" aria-pressed="false">Binder</button>
+  <button type="button" data-tab="nets" aria-pressed="false">Sieci</button>
+</nav>
+<div id="testBar" hidden>
+  <b>TRYB TESTOWY</b><small>osobny zapis, prawdziwa kolekcja zostaje</small>
+  <label>Szczęście <select id="tLuck"><option value="1">×1</option><option value="5">×5</option><option value="20">×20</option><option value="200">×200</option></select></label>
+  <label>Wymuś kartę <select id="tRar"><option value="">losowo</option></select></label>
+  <label>Klasa <select id="tTier"><option value="">losowo</option><option value="n">Zwykła ryba</option><option value="t">Trofeum</option><option value="u">Unikat</option></select></label>
+  <button type="button" class="pill" id="tLvl">+1 poziom</button>
+  <button type="button" class="pill" id="tReset">Wyczyść testowy zapis</button>
+</div>
+
+<main>
+  <section id="lake">
+    <canvas id="scene" aria-label="Łowisko Lone Star Lake. Dotknij miejsca, żeby zarzucić sieć."></canvas>
+    <div id="spots"></div>
+    <p id="hint" role="status"></p>
+    <div id="haul" hidden><div class="meter"><i id="haulBar"></i></div><button type="button" id="pull">CIĄGNIJ!</button></div>
+  </section>
+  <section id="binder" hidden>
+    <p id="count"></p>
+    <label class="all"><input type="checkbox" id="showAll"> Pokaż wszystkie (podgląd)</label>
+    <ul id="grid"></ul>
+  </section>
+  <section id="nets" hidden><ul id="netList"></ul></section>
+</main>
+
+<div id="open" hidden role="dialog" aria-modal="true" aria-label="Twój połów">
+  <canvas id="fx"></canvas>
+  <div id="stage">
+    <p id="step"></p>
+    <button type="button" id="flip" aria-label="Odkryj kartę"><span class="inner"><span class="face back"></span><canvas class="face front" width="540" height="720"></canvas></span></button>
+    <p id="what" role="status"></p>
+    <div class="row"><button type="button" class="pill" id="zoom" hidden>Obejrzyj z bliska</button><button type="button" class="pill big" id="next">Odkryj</button><button type="button" class="pill" id="skip">Pomiń</button></div>
+  </div>
+  <div id="sum" hidden>
+    <h2>Twój połów</h2>
+    <ul id="sumList"></ul>
+    <p id="sumXp"></p>
+    <div class="row"><button type="button" class="pill big" id="again">Zarzuć ponownie</button></div>
+  </div>
+</div>
+
+<div id="view" hidden role="dialog" aria-modal="true" aria-label="Podgląd karty">
+  <div class="bar"><b id="viewName"></b><button type="button" class="pill" id="viewX">Zamknij ✕</button></div>
+</div>
+
+<script src="catchit/okaz.js?v=03"></script>
+<script src="catchit/gra.js?v=03"></script>
 </body>
 </html>
