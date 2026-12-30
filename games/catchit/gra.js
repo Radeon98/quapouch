@@ -517,10 +517,11 @@ window.CATCH={
 };
 /* ---------- most do przetworni ---------- */
 const butcher=()=>{const b=S.butcher||(S.butcher={xp:0,up:{},streak:0,n:0});return b};
-const bLevel=()=>{let l=1,x=butcher().xp;while(x>=40*l){x-=40*l;l++}return {l,x,need:40*l}};
+const bLevel=()=>{let l=1,x=butcher().xp;while(x>=25*l){x-=25*l;l++}return {l,x,need:25*l}};
 window.PROC={
   tone,noise,pts:()=>S.pts,state:butcher,
-  level:()=>test?{l:12,x:0,need:480}:bLevel(),
+  level:bLevel,isTest:()=>test,
+  testStep(){const b=butcher(),a=bLevel(),before=BUTCHER_RANK.rank(a.l).i;b.xp+=a.need-a.x;save();const i=BUTCHER_RANK.rank(a.l+1).i;return i>before?i:null},
   forced:()=>test?$('tSp').value:'',
   buy(id,prices){const b=butcher(),l=b.up[id]||0;if(l>=3||S.pts<prices[l])return false;S.pts-=prices[l];b.up[id]=l+1;save();ui();return true},
   finish({grade,tip,fast}){
@@ -530,8 +531,13 @@ window.PROC={
     b.streak=grade===2?b.streak+1:0;if(grade===2&&b.streak%5===0){pts+=5;parts.push('5 za serię')}
     const xp=[1,5,10][grade]+(tip&&grade?3:0),before=bLevel().l;b.xp+=xp;b.n++;
     S.pts+=pts;if(grade)gain(1);
-    for(let l=before+1;l<=bLevel().l;l++){S.pts+=25*l;if(l%5===0){S.giftF=(S.giftF||0)+1;toast(`🔪 Przetwórca ${l}: +${25*l} pkt i darmowa Wędkarska`)}else toast(`🔪 Przetwórca, poziom ${l}: +${25*l} pkt`)}
-    save();ui();return {pts,parts,xp};
+    let rankUp=null;
+    for(let l=before+1;l<=bLevel().l;l++){
+      S.pts+=15*l;const i=BUTCHER_RANK.rank(l).i;
+      if(i>BUTCHER_RANK.rank(l-1).i){rankUp=i;S.giftF=(S.giftF||0)+1}
+      toast(`🔪 ${BUTCHER_RANK.title(l)}: +${15*l} pkt`)
+    }
+    save();ui();return {pts,parts,xp,rankUp};
   }
 };
 migrate();choose(CR[0]);

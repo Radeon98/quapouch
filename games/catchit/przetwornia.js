@@ -15,6 +15,25 @@
   const pickN = (a, n) => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).slice(0, n).map(p => p[1]);
   const imgs = {};
   const img = n => imgs[n] || (imgs[n] = Object.assign(new Image(), {src:`catchit/proc/${n}.webp?v=1`}));
+  // 6 rang po 3 stopnie (stopien = poziom); ostatnia ranga rosnie dalej
+  const RANKS = [
+    {n:'Pomocnik', c:'#b98a5a', gets:'bass i proste zamówienia'},
+    {n:'Czeladnik', c:'#e08a3c', gets:'sum i ściąganie z niego skóry'},
+    {n:'Filetownik', c:'#cfd6e4', gets:'zamówienia na czas z premią'},
+    {n:'Kucharz', c:'#f7c948', gets:'arapaima'},
+    {n:'Mistrz noża', c:'#ff4d6d', gets:'porcje o dokładnej wadze'},
+    {n:'Arcymistrz', c:'#7ee8ff', gets:'diamentowa deska'}];
+  const rank = l => { const i = Math.min(5, Math.floor((l - 1) / 3)); return {i, ...RANKS[i], step:i < 5 ? (l - 1) % 3 + 1 : l - 15}; };
+  const roman = n => ['I', 'II', 'III'][n - 1] || String(n);
+  const title = l => `${rank(l).n} ${roman(rank(l).step)}`;
+  function badge(i, step, size) {
+    const c = RANKS[i].c, stars = Math.min(3, step);
+    const shape = i < 2 ? '<circle cx="50" cy="46" r="36"/>' : i < 4 ? '<path d="M50 8 84 20V48Q82 72 50 86 18 72 16 48V20Z"/>' : '<path d="M50 5 62 18 80 16 80 34 93 46 80 58 80 76 62 74 50 87 38 74 20 76 20 58 7 46 20 34 20 16 38 18Z"/>';
+    const knives = '<g transform="translate(50 45)" fill="#eef1f8" stroke="#1d2129" stroke-width="1.5">' + (i % 2 ? [-32, 32] : [28]).map(a => `<g transform="rotate(${a})"><path d="M-5 6Q-7 -16 4 -27L5 6Z"/><rect x="-5" y="6" width="11" height="17" rx="3" fill="#3a2a1d"/></g>`).join('') + '</g>';
+    const st = Array.from({length:3}, (_, s) => `<text x="${28 + s * 22}" y="${s === 1 ? 99 : 96}" text-anchor="middle" font-size="19" fill="${s < stars ? c : '#39415a'}">★</text>`).join('');
+    return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 100 102" aria-hidden="true"><g fill="#121826" stroke="${c}" stroke-width="6" stroke-linejoin="round">${shape}</g>${knives}${st}</svg>`;
+  }
+  window.BUTCHER_RANK = {rank, title};
   let root, cv, x, k = 1, dpr = 1, open = false, raf = 0, last = 0, T = 0;
   let gen = 0, sp = 'bass', order, stages = [], si = 0, S, scores = [], parts = [], down = false, px = 0, py = 0, pt = 0, busy = false, t0 = 0, note = '', noteT = 0;
   const up = id => PROC.state().up[id] || 0;
@@ -23,11 +42,11 @@
 
   /* ---------- zamowienie i ryba ---------- */
   function newOrder() {
-    const lv = PROC.level().l, avail = ['bass']; if (lv >= 3) avail.push('sum'); if (lv >= 8) avail.push('ara');
+    const lv = PROC.level().l, avail = ['bass']; if (lv >= 4) avail.push('sum'); if (lv >= 10) avail.push('ara');
     sp = PROC.forced() || avail[Math.floor(Math.random() * avail.length)];
     const kinds = [{n:3, t:'3 równe steki'}, {n:4, t:'4 równe porcje'}, {n:6, t:'cienkie plastry na carpaccio'}, {n:2, t:'2 duże porcje na grilla'}];
     const o = kinds[Math.floor(Math.random() * kinds.length)], g = FISH[sp].g;
-    order = {n:o.n, total:g, each:g / o.n, exact:lv >= 12, timed:lv >= 5 && Math.random() < .35};
+    order = {n:o.n, total:g, each:g / o.n, exact:lv >= 13, timed:lv >= 7 && Math.random() < .35};
     order.text = `${o.t} · ${FISH[sp].n.toLowerCase()}` + (order.exact ? `, po ${Math.round(order.each)} g` : '');
     order.tol = (order.exact ? .045 : .08);              // ulamek porcji
     const pool = ['luski', 'filet', 'skora', 'osci'].filter(s => !(sp === 'sum' && s === 'luski'));
@@ -96,14 +115,26 @@
     d.querySelector('.go').onclick = () => { d.remove(); newOrder(); };
     shop(d.querySelector('.shopbox'));
     root.querySelector('.prStage').append(d);
+    if (r.rankUp !== null) promote(r.rankUp);
+  }
+  function promote(i) {
+    const d = document.createElement('div'), R = RANKS[i]; d.className = 'prRank'; d.style.setProperty('--c', R.c);
+    d.innerHTML = `<small>NOWA RANGA</small><div class="rays"></div>${badge(i, 1, 190)}<h2>${R.n}</h2><p>Odblokowane: <b>${R.gets}</b></p><p>🎁 Darmowa skrzynka Wędkarska</p><button type="button">Dalej</button>`;
+    d.querySelector('button').onclick = () => d.remove();
+    root.querySelector('.prStage').append(d);
+    [392, 523, 659, 784, 1047, 1319].forEach((f, n) => PROC.tone(f, .5, .08, 'triangle', n * .12)); buzz([80, 60, 80, 60, 200]);
   }
   function shop(box) {
     const lv = PROC.level(), pts = PROC.pts();
-    const unlock = [[3, 'sum i ściąganie skóry z suma'], [5, 'zamówienia na czas z większym napiwkiem'], [8, 'arapaima'], [12, 'porcje o dokładnej wadze'], [15, 'tytuł „Mistrz noża” i złota deska']].find(u => u[0] > lv.l);
-    box.innerHTML = `<div class="lv"><b>Przetwórca, poziom ${lv.l}${lv.l >= 15 ? ' · Mistrz noża' : ''}</b><span>${lv.x} / ${lv.need} XP</span><i><u style="width:${lv.x / lv.need * 100}%"></u></i>
-      ${unlock ? `<small>Poziom ${unlock[0]}: ${unlock[1]}</small>` : ''}</div>` +
+    const r = rank(lv.l), nx = RANKS[r.i + 1];
+    box.innerHTML = `<div class="lv" style="--c:${r.c}">${badge(r.i, r.step, 66)}<div><b>${title(lv.l)}</b><span>${lv.x} / ${lv.need} XP</span><i><u style="width:${lv.x / lv.need * 100}%"></u></i>
+      <small>${nx ? `${nx.n}: ${nx.gets}` : 'Najwyższa ranga'}</small></div></div>
+      <div class="ladder">${RANKS.map((R, i) => `<div class="${i === r.i ? 'now' : i > r.i ? 'locked' : ''}">${badge(i, i < r.i ? 3 : i === r.i ? r.step : 0, 48)}<small>${R.n}</small></div>`).join('')}</div>
+      ${PROC.isTest() ? '<button type="button" class="testUp">🧪 Test: następny stopień</button>' : ''}` +
       Object.entries(UP).map(([id, u]) => { const l = up(id); return `<div class="up"><div><b>${u.n} <em>${'★'.repeat(l)}${'☆'.repeat(3 - l)}</em></b><small>${u.d}</small></div>
         <button type="button" data-id="${id}" ${l >= 3 || pts < u.p[l] ? 'disabled' : ''}>${l >= 3 ? 'Maks.' : u.p[l] + ' pkt'}</button></div>`; }).join('');
+    const tu = box.querySelector('.testUp');
+    if (tu) tu.onclick = () => { const up = PROC.testStep(); shop(box); ui(); if (up !== null) promote(up); };
     for (const b of box.querySelectorAll('button[data-id]')) b.onclick = () => { if (PROC.buy(b.dataset.id, UP[b.dataset.id].p)) { PROC.tone(988, .2, .08, 'triangle'); shop(box); ui(); } };
   }
   function openShop() {
@@ -220,7 +251,7 @@
   function board() {
     const w = img('wood'); x.save(); x.shadowColor = '#000'; x.shadowBlur = 24; x.shadowOffsetY = 12; x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.fillStyle = '#5a3d25'; x.fill(); x.restore();
     x.save(); x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.clip(); if (w.width) x.drawImage(w, 0, (w.height - 560) / 2, w.width, 560, 10, 150, W - 20, 370);
-    if (PROC.level().l >= 15) { x.strokeStyle = '#f7c948'; x.lineWidth = 16; x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.stroke(); }
+    const r = rank(PROC.level().l); if (r.i > 0) { x.strokeStyle = r.c; x.lineWidth = 6 + r.i * 2; x.shadowColor = r.c; x.shadowBlur = r.i > 3 ? 18 : 0; x.beginPath(); x.roundRect(10, 150, W - 20, 370, 24); x.stroke(); }
     x.restore();
   }
   function fishImg(alpha = 1) {
@@ -312,7 +343,7 @@
   function ui() {
     if (!root) return;
     root.querySelector('#prPts').textContent = PROC.pts() + ' pkt';
-    const lv = PROC.level(); root.querySelector('#prLv').textContent = `Poziom ${lv.l} · ${lv.x}/${lv.need} XP`;
+    const lv = PROC.level(); root.querySelector('#prLv').innerHTML = `<span style="color:${rank(lv.l).c}">${title(lv.l)}</span> · ${lv.x}/${lv.need} XP`;
     root.querySelector('#prOrder').innerHTML = `<small>ZAMÓWIENIE${order.timed ? ' · NA CZAS' : ''}</small><b>${order.text}</b>`;
     root.querySelector('#prSteps').innerHTML = stages.map((s, i) => `<span class="${i === si ? 'now' : i < si ? 'done' : ''}">${i + 1}. ${NAME[s]}</span>`).join('');
   }
