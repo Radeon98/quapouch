@@ -110,3 +110,6 @@ ul{list-style:none}
 .qty{display:flex;align-items:center;gap:8px;justify-content:center;width:100%;font-size:.8rem;color:#9096ab}.qty b{color:#eef0f8;min-width:1.6em}.qty input{width:min(220px,50vw);accent-color:#e3192d}
 #multi{justify-content:safe center}#multi.many #mcards button{width:min(104px,22vw)}#multi.many #mcards b{font-size:.64rem}
 #multi .row{position:sticky;bottom:0;background:#02040af5;padding:10px;border-radius:14px}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;opacity:0;transition:opacity .35s;pointer-events:none}
+#odds,.more{background:#070b12b8;border-radius:14px;padding:8px 10px}#odds p,.more{text-shadow:0 1px 3px #000}.more{max-width:96vw}.qty,.more .all{color:#c5cadb}
+header h1,header h1 small{text-shadow:0 1px 6px #000}header h1 small{color:#dfe3ee}

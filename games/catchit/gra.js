@@ -385,6 +385,7 @@ function ui(){
 function choose(k){
   if(busy)return;pending=null;crate=k;
   for(const b of $('crates').children)b.setAttribute('aria-pressed',b.dataset.id===k.id);
+  BG.set(k.id);
   $('box').replaceChildren(BOX.el);$('box').classList.add('idle');BOX.set(CI(k.id+'c'),CI(k.id+'o'));closeRev();FX.off(true);
   $('box').hidden=false;$('reelWrap').hidden=true;
   $('bar').innerHTML=RAR.map((r,i)=>`<i style="width:${k.w[i]}%;background:${r[2]}"></i>`).join('');
@@ -397,6 +398,7 @@ for(const k of CR){const b=document.createElement('button');b.dataset.id=k.id;b.
 $('plus').onclick=()=>{S.pts+=1000;save();ui()};
 function show(name){
   if(busy)return;leave();
+  BG.show(name==='open');
   for(const id of ['open','binder','rewards'])$(id).hidden=id!==name;
   for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.tab===name);
   if(name==='binder'){binder();scrollTo(0,0)}
