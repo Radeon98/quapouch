@@ -10,11 +10,11 @@ const CR=[
  {id:'f',n:'Wędkarska',price:100,c:'#4ade80',dark:'#1d4a3a',w:[40,30,18,8,3,.8,.2]},
  {id:'h',n:'Wszystko albo nic',price:110,c:'#b565ff',dark:'#40206a',w:[50,0,0,50,0,0,0]},
  {id:'k',n:'Kapitańska',price:350,c:'#f7c948',dark:'#6e5310',w:[0,0,55,28,12,4,1]}];
-const VAL=[10,25,60,150,500,1500,5000],MULT={n:1,t:2,u:5},WAIT=600000;
+const VAL=[10,25,60,150,500,1500,5000],MULT={n:1,t:2,u:5};
 /* ---------- zapis (kolekcja z poprzedniej wersji zostaje) ---------- */
 let test=false,crate=CR[0];
 const KEY=()=>test?'catchit.test':'catchit.v1';
-const fresh=()=>({pts:100,free:0,casts:0,col:{},nr:{}});
+const fresh=()=>({pts:100,casts:0,col:{},nr:{}});
 const mem={};
 function load(){
   try{const x=JSON.parse(localStorage.getItem(KEY()));if(x&&x.col)return Object.assign(fresh(),x)}catch(e){}
@@ -58,7 +58,7 @@ function add(c){
 }
 async function open(){
   if(busy||!can())return;busy=true;closeRev();pending=null;
-  if(crate.price)S.pts-=crate.price;else S.free=Date.now()+WAIT;ui();
+  S.pts-=crate.price;ui();
   const forced=test?$('force').value:'',win=roll(forced),STOP=50;
   S.nr[win.r]=(S.nr[win.r]||0)+1;S.casts++;
   Object.assign(win,{d:stamp(),nr:'#'+String(S.nr[win.r]).padStart(4,'0'),net:crate.n});
@@ -216,12 +216,11 @@ async function binder(){
 }
 $('dups').onclick=()=>{for(const x of extra()){S.pts+=(x.e.n-1)*value({r:x.r,tier:x.tier});x.e.n=1}save();ui();binder()};
 $('showAll').onchange=binder;
-const wait=()=>Math.max(0,S.free-Date.now()),can=()=>crate.price?S.pts>=crate.price:!wait();
+const can=()=>S.pts>=crate.price;
 function ui(){
   $('pts').textContent=S.pts+' pkt';
-  const t=Math.ceil(wait()/1000),clock=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
   $('go').disabled=busy||!can();
-  $('go').textContent=crate.price?(S.pts>=crate.price?`Otwórz za ${crate.price} pkt`:`Brakuje ${crate.price-S.pts} pkt`):(t?`Darmowe za ${clock}`:'Otwórz za darmo');
+  $('go').textContent=crate.price?(S.pts>=crate.price?`Otwórz za ${crate.price} pkt`:`Brakuje ${crate.price-S.pts} pkt`):'Otwórz za darmo';
   for(const b of $('crates').children)b.disabled=busy;
   for(const b of $('tabs').children)b.disabled=busy;
   $('testBtn').disabled=busy;
@@ -238,7 +237,7 @@ function choose(k){
 for(const k of CR){const b=document.createElement('button');b.dataset.id=k.id;b.style.setProperty('--k',k.c);
   const risk={w:'bez ryzyka',b:'ryzyko: niskie',f:'ryzyko: średnie',h:'ryzyko: wysokie',k:'ryzyko: średnie'}[k.id];
   b.innerHTML=art(k)+`<b>${k.n}</b><span>${k.price?k.price+' pkt':'za darmo'}</span><small>${risk}</small>`;b.onclick=()=>choose(k);$('crates').append(b)}
-$('plus').onclick=()=>{S.pts+=1000;save();ui()};$('skipT').onclick=()=>{S.free=0;save();ui()};
+$('plus').onclick=()=>{S.pts+=1000;save();ui()};
 function show(name){
   if(busy)return;leave();
   for(const id of ['open','binder'])$(id).hidden=id!==name;
@@ -254,7 +253,6 @@ $('testBtn').onclick=()=>setTest(!test);
 $('rst').onclick=()=>{if(busy||!test)return;S=fresh();save();choose(CR[0]);show('open')};
 const sndLabel=()=>$('snd').textContent=muted?'🔇':'🔊';
 $('snd').onclick=()=>{muted=!muted;try{localStorage.setItem('catchit.mute',muted?'1':'0')}catch(e){}sndLabel()};
-setInterval(()=>{if(!busy)ui()},1000);
 sndLabel();
 choose(CR[0]);
 if(new URLSearchParams(location.search).has('test'))setTest(true);
