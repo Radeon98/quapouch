@@ -13,8 +13,8 @@
   const img = n => imgs[n] || (imgs[n] = Object.assign(new Image(), {src:`catchit/low/${n}.webp?v=1`}));
   let root, stage, cv, x, W = 0, H = 0, dpr = 1, spot = 'b', open = false, raf = 0, last = 0, T = 0;
   let st = 'aim', hold = false, px0 = 0, py0 = 0, steer = 0, steer0 = 0, aim = 0, power = 0, pt = 0;
-  let lure = null, fish = [], biter = null, fight = null, bob = {y:0, v:0}, rope = [], fx = [], msg = '', msgT = 0, msgC = '#fff';
-  let wait = 0, nib = 0, window_ = 0, reelT = 0, clickT = 0, creakT = 0, shake = 0, endT = 0, shadowImg = {};
+  let lure = null, biter = null, fight = null, bob = {y:0, v:0}, rope = [], fx = [], msg = '', msgT = 0, msgC = '#fff';
+  let wait = 0, nib = 0, window_ = 0, reelT = 0, clickT = 0, creakT = 0, shake = 0, endT = 0;
   const SP = () => CATCH.SP;
   const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   const say = (t, c = '#fff', d = 1.8) => { msg = t; msgC = c; msgT = d; };
@@ -34,46 +34,12 @@
   };
   const tipWorld = {x:.5, y:2.2, z:2.6};
 
-  /* ---------- ryby w wodzie (cienie) ---------- */
+  /* ---------- kto bierze (ryb w wodzie nie widac) ---------- */
   function spawn() {
-    const S = SPOTS[spot], f = CATCH.forced();
-    const sp = f.sp || pick(S.mix), tier = f.tier || pick({n:78, t:18, u:4});
-    const z = rand(S.z[0] + 1, S.z[1] - 2);
-    return {sp, tier, x:rand(-.3, .3) * z * S.xk, z, a:rand(0, 6.28), v:rand(.25, .6), flee:0, alpha:0};
+    const f = CATCH.forced();
+    return {sp:f.sp || pick(SPOTS[spot].mix), tier:f.tier || pick({n:78, t:18, u:4})};
   }
   const sizeOf = f => ({bass:.75, sum:1.25, ara:1.7}[f.sp]) * ({n:.85, t:1.15, u:1.45}[f.tier]);
-  function swim(f, dt) {
-    const S = SPOTS[spot]; f.alpha = Math.min(1, f.alpha + dt * .7);
-    let sp = f.v;
-    if (f.flee > 0) { f.flee -= dt; sp = 4; f.alpha = Math.max(0, f.flee); }
-    else if (f === biter && lure) {
-      const dx = lure.x - f.x, dz = lure.z - f.z, d = Math.hypot(dx, dz);
-      f.a = Math.atan2(dz, dx); sp = d > .7 ? clamp(d * .55, .5, 2.4) : 0;
-    } else {
-      f.a += rand(-1.4, 1.4) * dt;
-      if (Math.abs(f.x) > f.z * .34 * S.xk || f.z < S.z[0] || f.z > S.z[1]) f.a = Math.atan2((S.z[0] + S.z[1]) / 2 - f.z, -f.x);
-    }
-    f.x += Math.cos(f.a) * sp * dt; f.z += Math.sin(f.a) * sp * dt;
-  }
-  function shadow(f) {
-    const im = img(f.sp); if (!im.complete || !im.width) return;
-    let s = shadowImg[f.sp];
-    if (!s) {                                  // rozmyta czarna sylwetka (bez ctx.filter, ktorego brak na iOS)
-      const small = document.createElement('canvas'); small.width = 56; small.height = Math.round(56 * im.height / im.width);
-      const g = small.getContext('2d'); g.drawImage(im, 0, 0, small.width, small.height);
-      g.globalCompositeOperation = 'source-in'; g.fillStyle = '#02100f'; g.fillRect(0, 0, small.width, small.height); s = shadowImg[f.sp] = small;
-    }
-    const p = P(f.x, 0, f.z), w = sizeOf(f) * p.s * 1.7 * (SPOTS[spot].sc || 1), h = w * .34;
-    const heading = Math.cos(f.a) > 0 ? -1 : 1;
-    x.save(); x.translate(p.x, p.y + h * .3); x.scale(heading, 1); x.globalAlpha = .62 * f.alpha;
-    const n = 8;
-    for (let i = 0; i < n; i++) {               // ogon pracuje
-      const off = Math.sin(T * (f.flee > 0 ? 22 : 6) - i * .8) * h * .12 * (i / n);
-      x.drawImage(s, i * s.width / n, 0, s.width / n + .5, s.height, -w / 2 + i * w / n, -h / 2 + off, w / n + 1, h);
-    }
-    x.restore();
-    if (f.tier === 'u' && Math.random() < .05) fx.push({k:'glint', x:p.x + rand(-w, w) * .4, y:p.y, t:0, life:.7});
-  }
 
   /* ---------- efekty ---------- */
   function ripple(wx, wz, big = 1) { fx.push({k:'ring', wx, wz, t:0, life:1.4 * Math.sqrt(big), big}); }
@@ -215,7 +181,6 @@
   /* ---------- przebieg ---------- */
   function reset() {
     st = 'aim'; lure = null; fight = null; biter = null; rope = []; steer = 0; power = 0; hold = false; endT = 0;
-    while (fish.length < 4) fish.push(spawn());
   }
   function doCast() {
     st = 'fly'; lure = SIM.cast(tipWorld, power, aim); rope = []; CATCH.noise(.45, 2400, .12); CATCH.tone(300, .25, .03, 'sine'); buzz(15);
@@ -224,20 +189,15 @@
     const S = SPOTS[spot];
     lure.z = clamp(lure.z, S.z[0], S.z[1]); lure.x = clamp(lure.x, -lure.z * .36 * S.xk, lure.z * .36 * S.xk); lure.y = 0;
     splash(lure.x, lure.z, .35); st = 'wait'; bob = {y:.8, v:0};
-    // najblizsza ryba jest chetna; celny rzut w cien = szybkie branie
-    let best = null, bd = 1e9;
-    for (const f of fish) { const d = Math.hypot(f.x - lure.x, f.z - lure.z); if (f.flee <= 0 && d < bd) { bd = d; best = f; } }
-    biter = null; wait = clamp(1 + bd * .55 + rand(0, 2), 1.2, 8); endT = 0; lure.pick = best; nib = 0;
-    if (bd < 1.6) say('Celny rzut!', '#4ade80', 1.2);
+    biter = null; wait = rand(1.5, 5.5); endT = 0; nib = 0;
   }
   function scare(t) {
-    if (biter) { biter.flee = 1; biter.a = Math.atan2(biter.z - lure.z, biter.x - lure.x); }
-    biter = null; say(t, '#ff8a80'); st = 'wait'; wait = rand(2.5, 4.5); lure.pick = fish.find(f => f.flee <= 0);
+    biter = null; say(t, '#ff8a80'); st = 'wait'; wait = rand(2.5, 4.5);
   }
   function strike() {
     const f = biter; st = 'fight';
     fight = SIM.hook(f.sp, f.tier, lure.x, lure.z, SPOTS[spot].z[0] * .9);
-    fish.splice(fish.indexOf(f), 1); biter = null; splash(lure.x, lure.z, .8); shake = .35; buzz([40, 30, 60]);
+    biter = null; splash(lure.x, lure.z, .8); shake = .35; buzz([40, 30, 60]);
     say('ZACIĘTA!', '#4ade80', 1.1); CATCH.tone(180, .25, .12, 'sawtooth');
   }
   function lose(t) {
@@ -246,20 +206,51 @@
   }
   function landed() {
     const f = fight, [a, b] = SP()[f.sp].kg[f.tier], kg = +rand(a, b).toFixed(f.sp === 'bass' ? 2 : 1);
-    splash(f.x, f.z, 1.3); buzz([60, 40, 60, 40, 140]);
-    const r = CATCH.finish(f.sp, f.tier, kg); st = 'result'; fight = null; lure = null; rope = [];
-    [523, 659, 784, 1047].forEach((n, i) => CATCH.tone(n, .5, .08, 'triangle', i * .11));
-    const d = document.createElement('div'); d.id = 'lowRes'; d.style.setProperty('--c', COL[f.tier]);
-    d.innerHTML = `<small>${NAMES[f.tier]}${r.record ? ' · 🏅 NOWY REKORD' : ''}</small><img src="${img(f.sp).src}" alt=""><h2>${SP()[f.sp].name}</h2>
-      <div class="kg">${String(kg).replace('.', ',')} kg</div><div class="pts">+${r.pts} pkt</div><small>${r.full ? '' : `Po ${CATCH.FULL} połowach dziennie nagroda jest mniejsza`}</small><button type="button">Łów dalej</button>`;
-    d.querySelector('button').onclick = () => { d.remove(); day(); reset(); };
-    setTimeout(() => { if (open && st === 'result') stage.append(d); }, 650);
+    const from = P(f.x, 0, f.z);
+    splash(f.x, f.z, 1.4); buzz([60, 40, 60, 40, 140]); shake = .3;
+    const r = CATCH.finish(f.sp, f.tier, kg, SPOTS[spot].n); st = 'result'; fight = null; lure = null; rope = [];
+    if (r.card) reveal(f, kg, r, from); else released(f, kg, r);
+  }
+  function panel(html, color) {
+    const d = document.createElement('div'); d.id = 'lowRes'; d.style.setProperty('--c', color); d.innerHTML = html;
+    d.done = () => { d.remove(); FX.off(true); day(); reset(); };
+    return d;
+  }
+  function released(f, kg, r) {          // po dziennym limicie: bez karty
+    const d = panel(`<div class="box"><h2>${SP()[f.sp].name}</h2><div class="kg">${String(kg).replace('.', ',')} kg</div><small>Dzisiejsze ${CATCH.FULL} kart już złowione. Ryba wraca do wody.</small><div class="pts">+${r.pts} pkt</div><button type="button" data-a="keep">Łów dalej</button></div>`, COL[f.tier]);
+    d.querySelector('button').onclick = d.done;
+    setTimeout(() => { if (open && st === 'result') document.body.append(d); }, 500);
+  }
+  async function reveal(f, kg, r, from) {
+    const url = await r.url; if (!open || st !== 'result') return;
+    const c = r.card, i = CATCH.rank(c.r), [, name, color] = CATCH.rar(c.r);
+    const d = panel(`<div class="flip"><div class="in"><div class="back"><b>CATCHIT</b></div><img src="${url}" alt="Karta ${name}: ${SP()[f.sp].name}"></div></div>
+      <div class="info"><h2>${name.toUpperCase()}${f.tier === 'n' ? '' : ' · ' + NAMES[f.tier]}</h2>
+      <small>${r.fresh ? '✨ Nowa w kolekcji' : 'Powtórka'}${r.record ? ' · 🏅 rekord wagi' : ''}</small><div class="pts">+${r.pts} pkt za połów</div>
+      <div class="row"><button type="button" data-a="keep">Zatrzymaj</button><button type="button" data-a="sell">Sprzedaj za ${r.value} pkt</button><button type="button" data-a="zoom">Z bliska</button></div></div>`, color);
+    const flip = d.querySelector('.flip');
+    d.style.setProperty('--dx', (from.x - W / 2) + 'px'); d.style.setProperty('--dy', (from.y - H * .42) + 'px');
+    d.querySelector('[data-a=keep]').onclick = d.done;
+    d.querySelector('[data-a=sell]').onclick = () => { r.sell(); CATCH.tone(880, .15, .08, 'triangle'); CATCH.tone(1320, .25, .08, 'triangle', .09); d.done(); };
+    d.querySelector('[data-a=zoom]').onclick = () => r.view();
+    document.body.append(d);
+    const center = () => { const q = flip.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
+    FX.off(true); FX.place(center, Math.min(innerWidth, 520) * .55); FX.color(color);
+    CATCH.noise(.5, 1200, .2, 'lowpass'); CATCH.tone(220, .5, .08, 'sine');
+    // odwrocenie: dopiero wtedy wychodzi rzadkosc
+    setTimeout(() => {
+      if (!d.isConnected) return;
+      d.classList.add('open');
+      FX.set({smoke:[0, .15, .25, .55, .45, .9, 1][i], glow:[.15, .3, .5, .75, .95, 1.1, 1.15][i], rays:[0, 0, .25, .4, .8, .65, .9][i], fog:0});
+      if (i >= 2) FX.shock(); if (i >= 3) FX.flash([0, 0, 0, .35, .55, .7, .95][i], color);
+      for (let j = 0; j <= i; j++) CATCH.tone([523, 659, 784, 1047, 1319, 1568, 2093][j], .6, .08, 'triangle', j * .08);
+      FX.emit('spark', 20 + i * 25, {speed:300 + i * 70, c:[color, '#fff'], s:2.4, g:600, life:1.4});
+      if (i >= 3) FX.emit('star', 14 + i * 8, {speed:60, c:'#fff', g:0, w:200, h:260, life:2.6, delay:.8});
+      buzz(i >= 3 ? [80, 40, 120] : 30);
+    }, 850 + (i >= 4 ? 600 : 0));
   }
   function update(dt) {
     T += dt; msgT -= dt; shake = Math.max(0, shake - dt);
-    fish = fish.filter(f => !(f.flee < 0 || (f.flee > 0 && f.flee <= dt)));
-    while (fish.length < 4) fish.push(spawn());
-    for (const f of fish) swim(f, dt);
     if (st === 'aim' && hold) { pt += dt; power = .5 - .5 * Math.cos(pt * 3.4); }
     if (st === 'fly') {
       for (let i = 0; i < 2; i++) if (SIM.fly(lure, dt / 2)) { landLure(); break; }
@@ -271,8 +262,8 @@
     }
     if (st === 'wait') {
       if (hold && (endT += dt) > .7) { say('Zwinięte', '#cfd8e6', .8); reset(); return; }
-      if (!biter) { if ((wait -= dt) <= 0) { biter = lure.pick && fish.includes(lure.pick) ? lure.pick : fish[0]; nib = Math.floor(rand(0, 4)); wait = rand(.5, 1.1); } }
-      else if (Math.hypot(biter.x - lure.x, biter.z - lure.z) < 1) {
+      if (!biter) { if ((wait -= dt) <= 0) { biter = spawn(); nib = Math.floor(rand(0, 4)); wait = rand(.5, 1.1); } }
+      else {
         if ((wait -= dt) <= 0) {
           if (nib > 0) { nib--; bob.v -= rand(1.8, 3); ripple(lure.x, lure.z, .5); CATCH.tone(520, .06, .05, 'sine'); buzz(12); wait = rand(.45, 1.3); }
           else { st = 'bite'; window_ = {n:.95, t:.75, u:.6}[biter.tier]; splash(lure.x, lure.z, .5); CATCH.tone(1200, .12, .12, 'square'); CATCH.tone(1600, .16, .12, 'square', .1); buzz([80, 40, 80]); }
@@ -301,15 +292,11 @@
   function render(dt) {
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
     if (shake > 0) x.translate(rand(-1, 1) * shake * 14, rand(-1, 1) * shake * 14);
-    for (const f of fish) shadow(f);
     const a = tip(); let b = null, slack = .05, ten = 0;
     if (fight) {
       const f = fight; ten = f.ten; slack = Math.max(0, .3 - f.ten) * .5;
       if (f.y > 0) { jumper(f); b = P(f.x, f.y, f.z); }
-      else {
-        shadow({sp:f.sp, tier:f.tier, x:f.x, z:f.z, a:Math.atan2(f.vz, f.vx), alpha:1, flee:f.st === 'run' || f.st === 'thrash' ? 1 : 0});
-        b = P(f.x, 0, f.z);
-      }
+      else b = P(f.x, 0, f.z);
     }
     effects(dt);
     if (lure) {
@@ -335,7 +322,7 @@
     hold = true; px0 = px; py0 = py; steer0 = steer;
     if (st === 'aim') { pt = 0; power = 0; aim = 0; }
     if (st === 'bite') { strike(); }
-    else if (st === 'wait') { endT = 0; if (biter && Math.hypot(biter.x - lure.x, biter.z - lure.z) < 1) { scare('Za wcześnie! Spłoszona'); hold = false; } }
+    else if (st === 'wait') { endT = 0; if (biter) { scare('Za wcześnie! Spłoszona'); hold = false; } }
   }
   function move(px) {
     if (!hold) return;
@@ -344,7 +331,7 @@
   }
   function up() { if (!hold) return; hold = false; if (st === 'aim') { if (power > .06) doCast(); } }
   function day() {
-    const n = CATCH.day(); root.querySelector('#lowDay').textContent = n < CATCH.FULL ? `Połowy z pełną nagrodą: ${CATCH.FULL - n}/${CATCH.FULL}` : `Dziś złowione: ${n} · nagrody ×¼`;
+    const n = CATCH.day(); root.querySelector('#lowDay').textContent = n < CATCH.FULL ? `Karty do złowienia dziś: ${CATCH.FULL - n}/${CATCH.FULL}` : `Karty na dziś złowione`;
   }
   function build() {
     root = document.createElement('div'); root.id = 'low'; root.hidden = true;
@@ -360,29 +347,29 @@
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { hold = false; });
     cv.addEventListener('contextmenu', e => e.preventDefault());
     root.querySelector('#lowX').onclick = () => history.back();
-    addEventListener('popstate', close);
+    addEventListener('popstate', e => { if (!e.state || !e.state.low) close(); });
     addEventListener('keydown', e => {
       if (!open) return;
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) down(W / 2, H / 2); }
       if (st === 'fight' && e.key === 'ArrowLeft') steer = clamp(steer - .34, -1, 1);
       if (st === 'fight' && e.key === 'ArrowRight') steer = clamp(steer + .34, -1, 1);
-      if (e.key === 'Escape') history.back();
+      if (e.key === 'Escape' && history.state && history.state.low) history.back();
     });
     addEventListener('keyup', e => { if (open && e.code === 'Space') up(); });
   }
   function setSpot(id) {
-    spot = id; fish = []; fx = []; BG.set(id); for (const b of root.querySelectorAll('#lowSpots button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+    spot = id; fx = []; BG.set(id); for (const b of root.querySelectorAll('#lowSpots button')) b.setAttribute('aria-pressed', b.dataset.id === id);
     reset();
   }
   function close() {
     if (!open) return; open = false; cancelAnimationFrame(raf); raf = 0; root.hidden = true; BG.show(false); document.body.style.overflow = '';
-    const r = root.querySelector('#lowRes'); if (r) r.remove();
+    const r = document.getElementById('lowRes'); if (r) r.remove(); FX.off(true); document.body.classList.remove('lowon');
   }
   window.LOW = {
     open() {
       if (!root) build();
       ['bass', 'sum', 'ara', 'splash'].forEach(img);
-      open = true; last = 0; root.hidden = false; document.body.style.overflow = 'hidden'; history.pushState({low:1}, '');
+      open = true; last = 0; root.hidden = false; document.body.classList.add('lowon'); document.body.style.overflow = 'hidden'; history.pushState({low:1}, '');
       BG.show(true); setSpot(spot); day(); raf = requestAnimationFrame(loop);
     },
     // podglad stanu dla testow automatycznych

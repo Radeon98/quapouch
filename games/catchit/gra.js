@@ -483,17 +483,34 @@ $('snd').onclick=()=>{muted=!muted;try{localStorage.setItem('catchit.mute',muted
 sndLabel();
 /* ---------- most do lowiska ---------- */
 const FULL=15;
+// szanse na karte z lowiska zaleza od klasy wyholowanej ryby
+const FISH_W={n:[70,22,6,1.6,.35,.05,0],t:[30,35,23,9,2.5,.5,0],u:[0,30,35,24,8,2.5,.5]};
 const fishDay=()=>{const f=S.fish||(S.fish={d:'',n:0,best:{},total:0});if(f.d!==today()){f.d=today();f.n=0}return f};
 window.CATCH={
   SP,FULL,tone,noise,
   forced:()=>test?{sp:$('tSp').value,tier:$('tTier').value}:{},
   day:()=>fishDay().n,
-  best:sp=>fishDay().best[sp]||0,
-  finish(sp,tier,kg){
-    const f=fishDay(),base=tier==='u'?60:tier==='t'?35:{bass:10,sum:14,ara:18}[sp],full=test||f.n<FULL;
-    const pts=full?base:Math.round(base/4),record=kg>(f.best[sp]||0);
-    f.n++;f.total++;if(record)f.best[sp]=kg;
-    S.pts+=pts;gain(2);save();ui();return {pts,full,record};
+  rank:idx,rar:r=>RAR[idx(r)],
+  finish(sp,tier,kg,spot){
+    const f=fishDay(),full=test||f.n<FULL,record_=kg>(f.best[sp]||0);
+    const pts=full?(tier==='u'?30:tier==='t'?18:{bass:5,sum:7,ara:9}[sp]):2;
+    f.n++;f.total++;if(record_)f.best[sp]=kg;
+    S.pts+=pts;gain(2);
+    if(!full){save();ui();return {pts}}
+    const r=(test&&$('force').value)||pick(RAR,a=>FISH_W[tier][idx(a[0])])[0];
+    const c={sp,r,tier:tier==='u'&&idx(r)<2?'t':tier,kg,p:pc(+(FISH_W[tier][idx(r)]/3).toFixed(2)),d:stamp(),net:'Łowisko: '+spot};
+    S.nr[key(c)]=(S.nr[key(c)]||0)+1;c.nr='#'+String(S.nr[key(c)]).padStart(4,'0');
+    const fresh_=!owns(sp,r);
+    add(c);const back=undo;record(c);S.hits[r]=(S.hits[r]||0)+1;
+    if(idx(r)>=2)count('rare');if(c.tier!=='n')count('big');daily().sp[sp]=1;
+    save();ui();
+    let sold=false;
+    return {pts,card:c,url:card(c),fresh:fresh_,record:record_,value:value(c),view:()=>view(c),
+      sell(){
+        if(sold)return;sold=true;
+        const slot=S.col[back.r];if(back.old)slot.best[back.tier]=back.old;else delete slot.best[back.tier];
+        slot.count--;S.pts+=value(c);count('sell');save();ui();
+      }};
   }
 };
 migrate();choose(CR[0]);

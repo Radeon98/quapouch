@@ -1,6 +1,6 @@
 const FX=(()=>{
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const mk=z=>{const c=document.createElement('canvas');c.style.cssText=`position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:${z}`;document.body.append(c);return c};
+const mk=z=>{const c=document.createElement('canvas');c.style.cssText=`position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:${z}`;c.className=z===11?'fxs':'fxp';document.body.append(c);return c};
 const gc=mk(11),pc=mk(13),g=pc.getContext('2d');
 const gl=gc.getContext('webgl',{premultipliedAlpha:true,alpha:true});
 let U={},W=0,H=0;
