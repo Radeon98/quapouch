@@ -1,0 +1,18 @@
+#proc{position:fixed;inset:0;z-index:17;background:#070b12;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.prStage{position:relative;height:100dvh;width:min(100vw,62dvh);margin:0 auto;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.prStage canvas{display:block;flex:none;cursor:crosshair}
+.prTop{position:relative;z-index:1;width:100%;display:flex;flex-direction:column;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 8px 0}
+.prTop .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.prTop .title{display:block;font-style:italic;letter-spacing:.1em}.prTop small{display:block;font-size:.72rem;color:#aab0c4}#prPts{color:#ffd75e;font-weight:800}
+#prOrder{flex:1;background:#f3ead2;color:#2b2314;border-radius:6px;padding:6px 10px;text-align:left;box-shadow:0 6px 14px #0009}#prOrder small{color:#6b5c3a;font-size:.62rem;letter-spacing:.12em}#prOrder b{display:block;font-size:.88rem}
+#prSteps{display:flex;gap:6px}#prSteps span{flex:1;padding:6px 0;border-radius:8px;background:#161b27;color:#aab0c4;font-size:.74rem}#prSteps span.now{background:#eef0f8;color:#0b0f18;font-weight:800}#prSteps span.done{color:#4ade80}
+.prSheet{position:absolute;inset:0;z-index:3;background:#070b12f5;overflow:auto;touch-action:pan-y;padding:16px 12px;display:flex;flex-direction:column;gap:12px;animation:pop .35s both}
+.prSheet .card{border:2px solid var(--c);border-radius:18px;background:#0d1320;padding:14px;box-shadow:0 0 30px color-mix(in srgb,var(--c) 35%,transparent)}
+.prSheet .stamp{display:inline-block;transform:rotate(-6deg);border:3px solid var(--c);border-radius:8px;padding:2px 14px;color:var(--c);font-weight:800;font-size:1.3rem;letter-spacing:.15em}
+.prSheet .card img{display:block;width:70%;max-height:110px;object-fit:contain;margin:10px auto}.prSheet .st{display:flex;justify-content:space-around;flex-wrap:wrap;gap:4px;font-size:.78rem;color:#aab0c4}
+.prSheet .pts{font-size:1.8rem;font-weight:800;color:#ffd75e}.prSheet small{font-size:.74rem;color:#aab0c4}
+.shopbox{display:flex;flex-direction:column;gap:8px}.lv,.up{border-radius:12px;background:#111725;border:1px solid #2b3345;padding:10px 12px;text-align:left}
+.lv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:.85rem}.lv i{display:block;width:100%;height:8px;background:#1b2130;border-radius:9px;overflow:hidden}.lv u{display:block;height:100%;background:#4aa8ff}
+.up{display:flex;justify-content:space-between;align-items:center;gap:8px}.up b{display:block;font-size:.86rem}.up em{color:#f7c948;font-style:normal}.up small{display:block}
+.up button{min-height:40px;padding:0 14px;border-radius:99px;border:0;background:#e3192d;font-weight:800;white-space:nowrap}.up button:disabled{opacity:.4}
+.prSheet .go{flex:none;margin-top:auto;min-height:48px;border-radius:99px;border:0;background:#eef0f8;color:#0b0f18;font-weight:800}
