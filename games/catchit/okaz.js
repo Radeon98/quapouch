@@ -12,7 +12,8 @@
   // gatunki: zakres paska, kreski progow i przykladowe wagi
   const SP = {
     bass: {min:.3, max:1.35, ticks:[.6,.9,1.35], dec:2, kg:r => KG[r].n, t:.98, u:1.35},
-    sum:  {min:12.5, max:80, ticks:[25,50,80], dec:1, kg:r => ({z:27.4,n:31.8,r:36.5,e:42,l:47.3,m:49.1,s:52.6})[r], t:63.5, u:80}
+    sum:  {min:12.5, max:80, ticks:[25,50,80], dec:1, kg:r => ({z:27.4,n:31.8,r:36.5,e:42,l:47.3,m:49.1,s:52.6})[r], t:63.5, u:80},
+    ara:  {min:35, max:180, ticks:[70,120,180], dec:1, kg:r => ({z:68.5,n:74,r:82,e:90,l:98,m:105,s:112})[r], t:142, u:180}
   };
   function sample(r, t, sp) {
     sp = sp || window.SP || 'bass'; const F = SP[sp];

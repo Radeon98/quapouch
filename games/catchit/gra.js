@@ -13,8 +13,9 @@ const CR=[
 const VAL=[10,25,60,150,500,1500,5000],MULT={n:1,t:2,u:5};
 // gatunki: pre = przedrostek plikow i kluczy zapisu (bass bez przedrostka, zeby stare kolekcje zostaly)
 const SP={bass:{pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34],u:[1.35,1.5]}},
-  sum:{pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}}};
-const key=c=>SP[c.sp||'bass'].pre+c.r,unkey=k=>k.startsWith('sum-')?{sp:'sum',r:k.slice(4)}:{sp:'bass',r:k};
+  sum:{pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}},
+  ara:{pre:'ara-',name:'Arapaima',kg:{n:[38,112],t:[120,176],u:[180,196]}}};
+const key=c=>SP[c.sp||'bass'].pre+c.r,unkey=k=>{const i=k.indexOf('-');return i<0?{sp:'bass',r:k}:{sp:k.slice(0,i),r:k.slice(i+1)}};
 /* ---------- zapis (kolekcja z poprzedniej wersji zostaje) ---------- */
 let test=false,crate=CR[0];
 const KEY=()=>test?'catchit.test':'catchit.v1';
@@ -30,9 +31,9 @@ const idx=r=>RAR.findIndex(a=>a[0]===r),value=c=>VAL[idx(c.r)]*MULT[c.tier],pc=v
 function roll(force){
   const r=force||pick(RAR,a=>crate.w[idx(a[0])])[0];
   let tier=(test&&$('tTier').value)||pick(['n','t','u'],t=>({n:83,t:14,u:3})[t]);if(tier==='u'&&idx(r)<2)tier='t';
-  const sp=(test&&$('tSp').value)||(Math.random()<.5?'bass':'sum');
+  const sp=(test&&$('tSp').value)||pick(Object.keys(SP),()=>1);
   const kg=rnd(...SP[sp].kg[tier]);
-  return {sp,r,tier,kg:+kg.toFixed(sp==='sum'?1:2),p:pc(+(crate.w[idx(r)]/2).toFixed(2))};
+  return {sp,r,tier,kg:+kg.toFixed(sp==='bass'?2:1),p:pc(+(crate.w[idx(r)]/Object.keys(SP).length).toFixed(2))};
 }
 const CI=k=>`catchit/skrzynki/${k}.webp?v=04`;
 const art=k=>`<img class="cl" alt="" src="${CI(k.id+'c')}">`;
@@ -44,7 +45,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 }
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
-const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=06`});
+const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=07`});
 async function card(c){
   const [img]=await Promise.all([thumb(key(c)+c.tier),OKAZ.ready]);
   const cv=document.createElement('canvas');cv.width=540;cv.height=720;const x=cv.getContext('2d');x.drawImage(img,0,0,540,720);
@@ -219,7 +220,7 @@ async function binder(){
    head.textContent=`${SP[sp].name} ${mine}/7`;
   }
   if(v!==bv)return;
-  $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/14 · warianty ${variants}/42 · otwarte skrzynki: ${S.casts}`;
+  $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/21 · warianty ${variants}/63 · otwarte skrzynki: ${S.casts}`;
   const sum=extra().reduce((a,x)=>a+(x.e.n-1)*value({r:unkey(x.r).r,tier:x.tier}),0);
   $('dups').hidden=!sum;$('dups').textContent=`Sprzedaj powtórki za ${sum} pkt`;
 }
