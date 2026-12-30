@@ -6,18 +6,18 @@
 <title>CATCHIT · Quapouch</title>
 <link rel="icon" href="../favicon.png" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="catchit/gra.css?v=12">
+<link rel="stylesheet" href="catchit/gra.css?v=13">
 </head>
 <body>
 <header>
   <a href="../index.html" class="pill">← Gry</a>
-  <h1>CATCHIT<small>v0.12</small></h1>
+  <h1>CATCHIT<small>v0.13</small></h1>
   <div class="tools">
     <button type="button" class="pill" id="snd" aria-label="Dźwięk">🔊</button>
     <button type="button" class="pill" id="testBtn">🧪 Test</button>
   </div>
 </header>
-<div id="top"><span class="pill" id="pts"></span>
+<div id="top"><span class="pill" id="pts"></span><div id="lvl"></div>
   <nav id="tabs">
     <button type="button" data-tab="open" aria-pressed="true">Skrzynki</button>
     <button type="button" data-tab="binder" aria-pressed="false">Binder</button>
@@ -39,8 +39,9 @@
     <div id="odds"><div id="bar"></div><p></p></div>
     <button type="button" id="box" aria-label="Otwórz skrzynkę"></button>
     <div id="reelWrap" hidden><div id="pin"></div><div id="reel"></div></div>
+    <p id="info"></p>
     <button type="button" class="go-btn" id="go">Otwórz skrzynkę</button>
-    <div class="more"><label class="qty">Ile naraz: <b id="qtyN">5</b><input type="range" id="qty" min="2" max="20" value="5"></label><button type="button" class="pill" id="go5">Otwórz ×5</button><label class="all"><input type="checkbox" id="fast"> Pomiń ruletkę</label></div>
+    <div class="more"><label class="qty">Ile naraz: <b id="qtyN">5</b><input type="range" id="qty" min="2" max="10" value="5"></label><button type="button" class="pill" id="go5">Otwórz ×5</button><label class="all"><input type="checkbox" id="fast"> Pomiń ruletkę</label></div>
     <div id="hist" aria-label="Historia otwarć"></div>
   </section>
   <section id="binder" hidden>
@@ -55,6 +56,7 @@
     <div id="records"><h2>Rekordy</h2><ul id="recList"></ul><h3>Trafione karty</h3><p id="hits"></p></div>
   </section>
   <section id="rewards" hidden>
+    <h2>Seria dni</h2><p class="hint">Wchodź codziennie. Przerwa zaczyna serię od nowa.</p><ol id="streak"></ol><button type="button" class="pill" id="streakBtn"></button>
     <h2>Zadania dzienne</h2><p class="hint">Nowe zadania o północy</p><ul class="tasks" id="quests"></ul>
     <h2>Komplety</h2><ul class="tasks" id="sets"></ul>
   </section>
@@ -72,9 +74,10 @@
   <div class="row"><button type="button" class="pill" id="mkeep">Zatrzymaj wszystkie</button><button type="button" class="pill" id="msell"></button></div>
 </div>
 <div id="flash"></div>
+<div id="toast" role="status" hidden></div>
 
-<script src="catchit/okaz.js?v=12"></script>
-<script src="catchit/fx.js?v=12"></script>
-<script src="catchit/gra.js?v=12"></script>
+<script src="catchit/okaz.js?v=13"></script>
+<script src="catchit/fx.js?v=13"></script>
+<script src="catchit/gra.js?v=13"></script>
 </body>
 </html>

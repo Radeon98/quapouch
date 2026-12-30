@@ -37,8 +37,62 @@ const idx=r=>RAR.findIndex(a=>a[0]===r),pc=v=>String(v).replace('.',',')+'%';
 function value(c){
   const sp=c.sp||'bass';let v=VAL[idx(c.r)]*MULT[c.tier];
   if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;
+  if(c.x2)v*=2;
   return Math.round(v);
 }
+/* ---------- limit darmowych, gwarancja, zlota chwila, poziom, seria dni ---------- */
+const FREE_MAX=20,FREE_MS=5*60e3,PITY=20,GOLD_P=.01,GOLD_N=3,STREAK=[20,30,40,60,80,100,0];
+const TITLES=['Żółtodziób','Amator','Spławikowy','Wędkarz','Łowca','Szyper','Kapitan','Legenda jeziora'];
+function freeLeft(){
+  if(test)return 10;
+  const now=Date.now(),f=S.free||(S.free={n:FREE_MAX,t:now});
+  if(f.t>now)f.t=now;   // cofniety zegar
+  const k=Math.floor((now-f.t)/FREE_MS);if(k>0){f.n=Math.min(FREE_MAX,f.n+k);f.t+=k*FREE_MS}
+  if(f.n>=FREE_MAX)f.t=now;
+  return f.n;
+}
+const gifts=()=>crate.id==='k'?S.gift||0:0;
+const cost=n=>crate.price*Math.max(0,n-gifts());
+const afford=n=>crate.price?S.pts>=cost(n):freeLeft()>=n;
+function pay(n){
+  if(!crate.price){if(!test){freeLeft();S.free.n-=n}return}
+  S.pts-=cost(n);if(gifts())S.gift-=Math.min(n,gifts());
+}
+const pityOn=k=>k.price>0&&k.w.slice(3).some(Boolean);
+// jedna otwarta skrzynka: karta, gwarancja, zlota chwila
+function draw(forced){
+  const sure=!forced&&pityOn(crate)&&(S.pity||0)>=PITY-1;
+  const c=roll(sure?pick(RAR.slice(3),a=>crate.w[idx(a[0])])[0]:forced);
+  if(pityOn(crate))S.pity=idx(c.r)>=3?0:(S.pity||0)+1;
+  if(crate.price){
+    if(S.gold>0){c.x2=true;S.gold--}
+    else if(Math.random()<GOLD_P){S.gold=GOLD_N;toast(`✨ Złota chwila! ${GOLD_N} następne płatne skrzynki: podwójna cena sprzedaży`)}
+  }
+  gain(crate.price?Math.max(1,Math.round(crate.price/10)):1);
+  return c;
+}
+const level=()=>{let l=1,x=S.xp||0;while(x>=50*l){x-=50*l;l++}return {l,x,need:50*l,title:TITLES[Math.min(TITLES.length-1,Math.floor((l-1)/3))]}};
+function gain(n){
+  const a=level().l;S.xp=(S.xp||0)+n;const b=level();
+  for(let l=a+1;l<=b.l;l++){S.pts+=25*l;toast(`⬆️ Poziom ${l} (${b.title}): +${25*l} pkt`)}
+}
+let toastQ=[],toastOn=false;
+function toast(t){toastQ.push(t);if(!toastOn)nextToast()}
+function nextToast(){
+  const t=toastQ.shift(),el=$('toast');toastOn=!!t;el.hidden=!t;if(!t)return;
+  el.textContent=t;tone(1047,.25,.07,'triangle');tone(1568,.35,.07,'triangle',.1);setTimeout(nextToast,2800);
+}
+const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function streak(){
+  const s=S.streak||{d:'',n:0},done=s.d===dayKey(),n=done?s.n:s.d===dayKey(1)?s.n%7+1:1;
+  return {n,done};
+}
+function claimStreak(){
+  const {n,done}=streak();if(done)return;
+  if(n===7)S.gift=(S.gift||0)+1;else S.pts+=STREAK[n-1];
+  S.streak={d:dayKey(),n};
+}
+
 /* ---------- zadania dzienne, rekordy, komplety ---------- */
 const QUESTS=[
  {id:'o10',n:'Otwórz 10 skrzynek',k:'open',need:10,pts:100},
@@ -71,9 +125,13 @@ function track(c,price){
 }
 const owns=(sp,r)=>{const slot=S.col[SP[sp].pre+r];return !!slot&&Object.keys(slot.best).length>0};
 const setDone=(sp,s)=>s.r.every(r=>owns(sp,r));
-const waiting=()=>todays().filter(q=>prog(q)>=q.need&&!daily().got[q.id]).length+
+const waiting=()=>(streak().done?0:1)+todays().filter(q=>prog(q)>=q.need&&!daily().got[q.id]).length+
   Object.keys(SP).reduce((a,sp)=>a+SETS.filter(s=>setDone(sp,s)&&!(S.claim||{})[sp+s.id]).length,0);
 function rewards(){
+  const {n,done}=streak(),box=$('streak');
+  box.innerHTML=STREAK.map((p,i)=>`<li class="${i+1<n||(done&&i+1===n)?'got':i+1===n?'now':''}"><small>Dzień ${i+1}</small><b>${p||'🎁'}</b></li>`).join('');
+  $('streakBtn').disabled=done;
+  $('streakBtn').textContent=done?'Odebrane, wróć jutro':n===7?'Odbierz darmową Kapitańską':`Odbierz ${STREAK[n-1]} pkt`;
   const item=(title,sub,done,got,pts,claim)=>{
     const li=document.createElement('li');li.className='task'+(got?' got':'');
     li.innerHTML=`<div><b>${title}</b><small>${sub}</small></div>`;
@@ -125,11 +183,11 @@ function add(c){
 }
 async function open(){
   if(busy||!can())return;busy=true;closeRev();pending=null;
-  S.pts-=crate.price;ui();
-  const forced=test?$('force').value:'',win=roll(forced),STOP=50;
+  pay(1);
+  const forced=test?$('force').value:'',win=draw(forced),STOP=50;
   S.nr[key(win)]=(S.nr[key(win)]||0)+1;S.casts++;
   Object.assign(win,{d:stamp(),nr:'#'+String(S.nr[key(win)]).padStart(4,'0'),net:crate.n});
-  add(win);track(win,crate.price);save();
+  add(win);track(win,crate.price);save();ui();
   if(fast){$('reel').textContent='';$('box').hidden=true;document.body.classList.add('cine');FX.off(true);result(win,await card(win));return}
   const strip=Array.from({length:STOP+6},(_,i)=>i===STOP?win:Object.assign(roll(),{d:win.d,nr:'#0001',net:crate.n}));
   const urls=await Promise.all(strip.map(card));
@@ -246,15 +304,15 @@ $('fast').checked=fast;
 $('fast').onchange=()=>{fast=$('fast').checked;try{localStorage.setItem('catchit.fast',fast?'1':'0')}catch(e){}};
 let five=[];
 async function open5(){
-  const N=qty();if(busy||S.pts<crate.price*N)return;busy=true;closeRev();pending=null;
-  S.pts-=crate.price*N;ui();
+  const N=qty();if(busy||!afford(N))return;busy=true;closeRev();pending=null;
+  pay(N);
   five=[];
   for(let i=0;i<N;i++){
-    const c=roll(test?$('force').value:'');S.nr[key(c)]=(S.nr[key(c)]||0)+1;S.casts++;
+    const c=draw(test?$('force').value:'');S.nr[key(c)]=(S.nr[key(c)]||0)+1;S.casts++;
     Object.assign(c,{d:stamp(),nr:'#'+String(S.nr[key(c)]).padStart(4,'0'),net:crate.n});
     add(c);track(c,crate.price);five.push(c);
   }
-  save();
+  save();ui();
   const urls=await Promise.all(five.map(card));
   const list=$('mcards');list.textContent='';
   five.forEach((c,i)=>{
@@ -275,7 +333,7 @@ $('msell').onclick=()=>{
   save();close5();
 };
 $('go5').onclick=open5;
-const qty=()=>Math.min(20,Math.max(2,+$('qty').value||5));
+const qty=()=>Math.min(10,Math.max(2,+$('qty').value||5));
 try{$('qty').value=localStorage.getItem('catchit.qty')||5}catch(e){}
 $('qty').oninput=()=>{try{localStorage.setItem('catchit.qty',$('qty').value)}catch(e){}ui()};
 
@@ -369,14 +427,22 @@ async function binder(){
 }
 $('dups').onclick=()=>{for(const x of extra()){count('sell',x.e.n-1);S.col[x.r].count-=x.e.n-1;S.pts+=(x.e.n-1)*value({...unkey(x.r),tier:x.tier,dup:true});x.e.n=1}save();ui();binder()};
 $('showAll').onchange=binder;
-const can=()=>S.pts>=crate.price;
+const can=()=>afford(1);
 function ui(){
   $('pts').textContent=S.pts+' pkt';
   $('go').disabled=busy||!can();
-  $('go').textContent=crate.price?(S.pts>=crate.price?`Otwórz za ${crate.price} pkt`:`Brakuje ${crate.price-S.pts} pkt`):'Otwórz za darmo';
-  const N=qty(),cost=crate.price*N;$('qtyN').textContent=N;$('qty').disabled=busy;
-  $('go5').disabled=busy||S.pts<cost;
-  $('go5').textContent=!crate.price?`Otwórz ×${N} za darmo`:S.pts>=cost?`Otwórz ×${N} za ${cost} pkt`:`×${N}: brakuje ${cost-S.pts} pkt`;
+  const free=!crate.price,gift=gifts(),left=freeLeft(),wait=free&&!test&&left<FREE_MAX?Math.ceil((S.free.t+FREE_MS-Date.now())/1000):0;
+  const clock=wait?`${Math.floor(wait/60)}:${String(wait%60).padStart(2,'0')}`:'';
+  $('go').textContent=free?(left?'Otwórz za darmo':`Następna za ${clock}`):gift?`Otwórz gratis (masz ${gift})`:S.pts>=crate.price?`Otwórz za ${crate.price} pkt`:`Brakuje ${crate.price-S.pts} pkt`;
+  const N=qty(),c=cost(N);$('qtyN').textContent=N;$('qty').disabled=busy;
+  $('go5').disabled=busy||!afford(N);
+  $('go5').textContent=free?(left>=N?`Otwórz ×${N} za darmo`:`×${N}: masz tylko ${left}`):!c?`Otwórz ×${N} gratis`:S.pts>=c?`Otwórz ×${N} za ${c} pkt`:`×${N}: brakuje ${c-S.pts} pkt`;
+  const info=[];
+  if(free)info.push(test?'Test: bez limitu':`Darmowe: ${left}/${FREE_MAX}`+(clock?` · +1 za ${clock}`:''));
+  if(pityOn(crate))info.push(`Gwarancja Epickiej lub lepszej: najdalej za ${PITY-(S.pity||0)}`);
+  if(S.gold>0)info.push(`✨ Złota chwila: jeszcze ${S.gold}`);
+  $('info').textContent=info.join(' · ');$('info').classList.toggle('gold',S.gold>0);
+  const lv=level();$('lvl').innerHTML=`Poz. ${lv.l} · ${lv.title}<i><u style="width:${lv.x/lv.need*100}%"></u></i>`;$('lvl').title=`${lv.x}/${lv.need} XP`;
   const w=waiting();$('tabR').textContent=w?`Nagrody (${w})`:'Nagrody';
   for(const b of $('crates').children)b.disabled=busy;
   for(const b of $('tabs').children)b.disabled=busy;
@@ -394,6 +460,8 @@ function choose(k){
 for(const k of CR){const b=document.createElement('button');b.dataset.id=k.id;b.style.setProperty('--k',k.c);
   const risk={w:'bez ryzyka',b:'ryzyko: niskie',f:'ryzyko: średnie',h:'ryzyko: wysokie',k:'ryzyko: średnie'}[k.id];
   b.innerHTML=art(k)+`<b>${k.n}</b><span>${k.price?k.price+' pkt':'za darmo'}</span><small>${risk}</small>`;b.onclick=()=>choose(k);$('crates').append(b)}
+$('streakBtn').onclick=()=>{claimStreak();save();tone(880,.2,.08,'triangle');tone(1320,.3,.08,'triangle',.1);ui();rewards()};
+setInterval(()=>{if(!busy&&!crate.price&&!$('open').hidden)ui()},1000);
 $('plus').onclick=()=>{S.pts+=1000;save();ui()};
 function show(name){
   if(busy)return;leave();
