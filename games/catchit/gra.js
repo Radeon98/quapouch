@@ -465,6 +465,7 @@ setInterval(()=>{if(!busy&&!crate.price&&!$('open').hidden)ui()},1000);
 $('plus').onclick=()=>{S.pts+=1000;save();ui()};
 function show(name){
   if(busy)return;leave();
+  if(name==='fish'){LOW.open();return}
   for(const id of ['open','binder','rewards'])$(id).hidden=id!==name;
   for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.tab===name);
   if(name==='binder'){binder();scrollTo(0,0)}
@@ -480,6 +481,21 @@ $('rst').onclick=()=>{if(busy||!test)return;S=fresh();migrate();save();choose(CR
 const sndLabel=()=>$('snd').textContent=muted?'🔇':'🔊';
 $('snd').onclick=()=>{muted=!muted;try{localStorage.setItem('catchit.mute',muted?'1':'0')}catch(e){}sndLabel()};
 sndLabel();
+/* ---------- most do lowiska ---------- */
+const FULL=15;
+const fishDay=()=>{const f=S.fish||(S.fish={d:'',n:0,best:{},total:0});if(f.d!==today()){f.d=today();f.n=0}return f};
+window.CATCH={
+  SP,FULL,tone,noise,
+  forced:()=>test?{sp:$('tSp').value,tier:$('tTier').value}:{},
+  day:()=>fishDay().n,
+  best:sp=>fishDay().best[sp]||0,
+  finish(sp,tier,kg){
+    const f=fishDay(),base=tier==='u'?60:tier==='t'?35:{bass:10,sum:14,ara:18}[sp],full=test||f.n<FULL;
+    const pts=full?base:Math.round(base/4),record=kg>(f.best[sp]||0);
+    f.n++;f.total++;if(record)f.best[sp]=kg;
+    S.pts+=pts;gain(2);save();ui();return {pts,full,record};
+  }
+};
 migrate();choose(CR[0]);
 if(new URLSearchParams(location.search).has('test'))setTest(true);
 $('go').onclick=open;$('box').onclick=open;
