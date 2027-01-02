@@ -6,51 +6,46 @@
 <title>CATCHIT · Quapouch</title>
 <link rel="icon" href="../favicon.png" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="catchit/gra.css?v=28">
+<link rel="stylesheet" href="catchit/gra.css?v=29">
+<link rel="stylesheet" href="catchit/paczki.css?v=29">
 </head>
 <body>
 <header>
   <a href="../index.html" class="pill">← Gry</a>
-  <h1>CATCHIT<small>v0.28</small></h1>
+  <h1>CATCHIT<small>v0.29</small></h1>
   <div class="tools">
     <button type="button" class="pill" id="snd" aria-label="Dźwięk">🔊</button>
     <button type="button" class="pill" id="testBtn">🧪 Test</button>
   </div>
 </header>
-<div id="top"><span class="pill" id="pts"></span><div id="lvl"></div>
+<div id="top"><span class="pill" id="pts"></span><span class="pill" id="sc" title="Łuski z łowienia w Rejsie, do ulepszania kart"></span><div id="lvl"></div>
   <nav id="tabs">
-    <a href="catchit/rejs.html?v=28" class="rejs">⛵ Rejs</a>
-    <button type="button" data-tab="open" aria-pressed="true">Skrzynki</button>
+    <a href="catchit/rejs.html?v=29" class="rejs">⛵ Rejs</a>
+    <button type="button" data-tab="open" aria-pressed="true">Paczki</button>
+    <button type="button" data-tab="up" aria-pressed="false">Ulepszanie</button>
     <button type="button" data-tab="binder" aria-pressed="false">Binder</button>
     <button type="button" data-tab="rewards" aria-pressed="false" id="tabR">Nagrody</button>
   </nav>
 </div>
 <div id="testBar" hidden>
   <b>TRYB TESTOWY</b><small>osobny zapis, prawdziwa kolekcja zostaje</small>
-  <button type="button" class="pill" id="plus">+1000 pkt</button>
-  <label>Gatunek <select id="tSp"><option value="">losowo</option><option value="bass">Bass</option><option value="sum">Sum</option><option value="ara">Arapaima</option><option value="marl">Marlin</option></select></label>
+  <button type="button" class="pill" id="plus">+3000 pkt i 200 łusek</button>
+  <label>Gatunek <select id="tSp"><option value="">losowo</option></select></label>
   <label>Wymuś kartę <select id="force"><option value="">losowo</option></select></label>
   <label>Klasa <select id="tTier"><option value="">losowo</option><option value="n">Zwykła ryba</option><option value="t">Trofeum</option><option value="u">Unikat</option></select></label>
   <button type="button" class="pill" id="rst">Wyczyść testowy zapis</button>
 </div>
 
 <main>
-  <section id="open">
-    <div id="crates"></div>
-    <div id="odds"><div id="bar"></div><p></p></div>
-    <button type="button" id="box" aria-label="Otwórz skrzynkę"></button>
-    <div id="reelWrap" hidden><div id="pin"></div><div id="reel"></div></div>
-    <p id="info"></p>
-    <button type="button" class="go-btn" id="go">Otwórz skrzynkę</button>
-    <div class="more"><label class="qty">Ile naraz: <b id="qtyN">5</b><input type="range" id="qty" min="2" max="10" value="5"></label><button type="button" class="pill" id="go5">Otwórz ×5</button><label class="all"><input type="checkbox" id="fast"> Pomiń ruletkę</label></div>
-    <div id="hist" aria-label="Historia otwarć"></div>
-  </section>
+  <section id="open" class="pz"></section>
+  <section id="up" class="pz" hidden></section>
   <section id="binder" hidden>
     <div class="seg" id="spTabs"></div>
     <p id="count"></p>
     <div id="progress"><i></i></div>
-    <p class="swaphint">Wymiana: 5 powtórek tej samej karty = 1 karta o rzadkość wyżej. Jedna sztuka zawsze zostaje.</p>
-    <label class="all">Rzadkość <select id="rFilter"><option value="">wszystkie</option></select></label>
+    <p class="swaphint">Powtórki możesz sprzedać albo ulepszyć na wyższą rzadkość. Jedna sztuka zawsze zostaje.</p>
+    <div class="flt"><label class="all">Gatunek <select id="spFilter"><option value="">wszystkie</option></select></label>
+    <label class="all">Rzadkość <select id="rFilter"><option value="">wszystkie</option></select></label></div>
     <button type="button" class="pill" id="dups" hidden></button>
     <label class="all"><input type="checkbox" id="showAll"> Pokaż wszystkie (podgląd)</label>
     <ul id="grid"></ul>
@@ -63,23 +58,13 @@
   </section>
 </main>
 
-<div id="dim"></div><div id="rev" hidden></div>
-<div id="stageR" hidden><div id="win" hidden></div>
-  <div id="act" hidden><button type="button" class="pill" id="keep">Zatrzymaj</button><button type="button" class="pill" id="sell"></button><button type="button" class="pill" id="zoom">Obejrzyj z bliska</button></div>
-</div>
 <div id="view" hidden role="dialog" aria-modal="true" aria-label="Podgląd karty">
   <div class="bar"><b id="viewName"></b><button type="button" class="pill" id="viewX">Zamknij ✕</button></div>
 </div>
-<div id="multi" hidden role="dialog" aria-modal="true" aria-label="Otwarte skrzynki">
-  <div id="mcards"></div>
-  <div class="row"><button type="button" class="pill" id="mkeep">Zatrzymaj wszystkie</button><button type="button" class="pill" id="msell"></button></div>
-</div>
-<div id="flash"></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="catchit/okaz.js?v=28"></script>
-<script src="catchit/fx.js?v=28"></script>
-<script src="catchit/bg.js?v=28"></script>
-<script src="catchit/gra.js?v=28"></script>
+<script src="catchit/okaz.js?v=29"></script>
+<script src="catchit/gra.js?v=29"></script>
+<script src="catchit/paczki.js?v=29"></script>
 </body>
 </html>

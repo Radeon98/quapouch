@@ -6,26 +6,34 @@
   fonts.push(new FontFace('AntonNum', 'url(data:font/woff2;base64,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)'));
   const ready = Promise.all(fonts.map(x => x.load().then(y => document.fonts.add(y)))).catch(() => {});
   const CH = {z:'41%', n:'26%', r:'17%', e:'9,5%', l:'4,4%', m:'2%', s:'0,8%', x:'0,1%'};
-  const KG = {z:{n:.6}, n:{n:.72}, r:{n:.82}, e:{n:.88}, l:{n:.89}, m:{n:.86}, s:{n:.9}};
+  const KG = {z:{n:.6}, n:{n:.72}, r:{n:.82}, e:{n:.88}, l:{n:.89}, m:{n:.86}, s:{n:.9}, x:{n:.74}};
   const BAR = {z:['#c3c9ce','#525960'], n:['#6fbe8e','#2b6b48'], r:['#c4d4e6','#2f6499'], e:['#d4c6e8','#5b3590']};
   const INK = {l:['#241600','#ffedac'], m:['#fbf1f3','#140206'], s:['#f4f4f2','#000000']};
   const NR = {z:'#0001', n:'#0042', r:'#0114', e:'#0207', l:'#0009', m:'#0003', s:'#0001', x:'#0001'};
   // gatunki: zakres paska, kreski progow i przykladowe wagi
   const SP = {
     bass: {min:.3, max:1.35, ticks:[.6,.9,1.35], dec:2, kg:r => KG[r].n, t:.98, u:1.35},
-    sum:  {min:12.5, max:80, ticks:[25,50,80], dec:1, kg:r => ({z:27.4,n:31.8,r:36.5,e:42,l:47.3,m:49.1,s:52.6})[r], t:63.5, u:80},
-    ara:  {min:35, max:180, ticks:[70,120,180], dec:1, kg:r => ({z:68.5,n:74,r:82,e:90,l:98,m:105,s:112})[r], t:142, u:180},
-    szcz: {min:1, max:15, ticks:[4,8,15], dec:1, kg:r => ({z:3.2,n:3.8,r:4.6,e:5.4,l:6.1,m:6.8,s:7.4})[r], t:11.2, u:16.4},
-    marl: {min:50, max:480, ticks:[150,250,480], dec:0, kg:r => ({z:118,n:134,r:156,e:178,l:197,m:212,s:231,x:231})[r], t:368, u:534}
+    sum:  {min:12.5, max:80, ticks:[25,50,80], dec:1, kg:r => ({z:27.4,n:31.8,r:36.5,e:42,l:47.3,m:49.1,s:52.6,x:47})[r], t:63.5, u:80},
+    ara:  {min:35, max:180, ticks:[70,120,180], dec:1, kg:r => ({z:68.5,n:74,r:82,e:90,l:98,m:105,s:112,x:104})[r], t:142, u:180},
+    szcz: {min:1, max:15, ticks:[4,8,15], dec:1, kg:r => ({z:3.2,n:3.8,r:4.6,e:5.4,l:6.1,m:6.8,s:7.4,x:7.4})[r], t:11.2, u:16.4},
+    marl: {min:50, max:480, ticks:[150,250,480], dec:0, kg:r => ({z:118,n:134,r:156,e:178,l:197,m:212,s:231,x:231})[r], t:368, u:534},
+    mie: {kg:() => 150, t:330, u:480}, jes: {kg:() => 55, t:110, u:170}, kar: {kg:() => 12, t:26, u:38}, ner: {kg:() => 3.6, t:5.6, u:6.8}
   };
   const TRAIT = {bass:'Stadny · powtórki +25%', sum:'Tłuścioch · Trofeum i Unikat +25%', marl:'Waga ciężka · do +50% za wagę', szcz:'Nocny łowca · w nocy +30%', ara:'Olbrzym · +15 pkt przy sprzedaży'};
   function sample(r, t, sp) {
     sp = sp || window.SP || 'bass'; const F = SP[sp];
     return {sp, kg: t === 't' ? F.t : t === 'u' ? F.u : F.kg(r), d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};
   }
+  // karty Serii 2 (Talia): waga na dolnym pasku, gwiazdki przy trofeum i unikacie
+  const TALIA = {mie:'#171310', jes:'#a3161c', kar:'#171310', ner:'#a3161c'};
+  function talia(x, W, r, v) {
+    x.save(); x.scale(W / 900, W / 900); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = r === 'x' ? '#d9b25c' : TALIA[v.sp];
+    x.font = '700 31px CatchitNum, sans-serif';
+    x.fillText(v.kg.toFixed(v.kg < 50 ? 1 : 0).replace('.', ',') + ' kg' + ({t:' ★', u:' ★★'}[v.tier] || ''), 62, 1158); x.restore();
+  }
   // karty Serii 1: duza waga po lewej, data i numer sztuki po prawej
   function seria(x, W, r, v) {
-    const kg = v.kg >= 50 ? String(Math.round(v.kg)) : v.kg.toFixed(1).replace('.', ','), film = r === 'x';
+    const kg = v.kg >= 50 ? String(Math.round(v.kg)) : v.kg.toFixed(v.kg < 2 ? 2 : 1).replace('.', ','), film = r === 'x';
     x.save(); x.scale(W / 864, W / 864); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = '#f3f1ea';
     const X = film ? 72 : 54, Y = film ? 1058 : 1069, s = film ? 92 : 112;
     x.font = '400 ' + s + 'px AntonNum, Impact, sans-serif'; x.fillText(kg, X, Y); const w = x.measureText(kg).width;
@@ -35,38 +43,8 @@
   }
   function draw(x, W, r, v) {
     const t = v.tier || 'n';
-    if ((v.sp || window.SP) === 'marl') return seria(x, W, r, v);
-    x.save(); x.scale(W / 864, W / 864); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
-    const low = !INK[r];
-    const txt = (s, a, b, size, align) => {
-      x.font = '700 ' + size + 'px CatchitNum, "Arial Narrow", sans-serif'; x.textAlign = align || 'left';
-      if (INK[r]) { x.lineWidth = 5; x.strokeStyle = INK[r][1]; x.strokeText(s, a, b); x.fillStyle = INK[r][0]; }
-      else x.fillStyle = '#f4f6f7';
-      x.fillText(s, a, b); return x.measureText(s).width;
-    };
-    const F = SP[v.sp || window.SP || 'bass'];
-    const kg = v.kg.toFixed(F.dec);
-    // [kg x,y,rozmiar] [szansa y,rozmiar] [wiersz y,rozmiar] [x sieci, x numeru]
-    const L = low ? [48,768,74,816,776,42,926,29,48,346,676] : r === 'l' ? [64,956,68,800,964,40,1040,28,64,330,690]
-            : [64,996,60,800,1002,38,1058,27,64,330,690];
-    const w = txt(kg, L[0], L[1], L[2]); txt('kg', L[0] + w + L[2] * .22, L[1], Math.round(L[2] * .55));
-    txt(v.p, L[3], L[4], L[5], 'right');
-    txt(v.d, L[8], L[6], L[7]); txt(v.net, L[9], L[6], L[7]); txt(v.nr, L[10], L[6], L[7]);
-    if (low) {
-      const X = k => 70 + (Math.min(F.max, Math.max(F.min, k)) - F.min) / (F.max - F.min) * 724;
-      x.fillStyle = BAR[r][0]; x.fillRect(70, 806, X(v.kg) - 70, 10);
-      x.fillStyle = '#8d949a'; for (const k of F.ticks) x.fillRect(X(k) - 2, 800, 4, 22);
-      x.beginPath(); x.arc(X(v.kg), 811, 13, 0, 7); x.fillStyle = '#fff'; x.fill();
-      x.lineWidth = 5; x.strokeStyle = BAR[r][1]; x.stroke();
-    }
-    const trait = TRAIT[v.sp || window.SP || 'bass'];
-    if (low) { x.font = '700 29px CatchitNum, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#dfe3e8'; x.fillText(trait, 66, 1031, t === 'n' ? 730 : 495); }
-    else txt('CECHA: ' + trait, 64, r === 'l' ? 1078 : 1095, 18);
-    if (r === 's' && F === SP.bass) {
-      x.font = '700 19px CatchitNum, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#2a1d07';
-      x.fillText(kg + ' kg · ' + v.d.split(',')[0], 432, 850);
-    }
-    x.restore();
+    if (TALIA[v.sp]) return talia(x, W, r, v);
+    return seria(x, W, r, v);
   }
   // dane z adresu; dla innej klasy wagi niz zlowiona pokazujemy przyklad
   function fromQuery(r, tier) {
