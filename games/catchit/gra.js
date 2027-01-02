@@ -1,20 +1,23 @@
 (()=>{
 'use strict';
-const RAR=[['z','Zwykła','#aeb6c0',43],['n','Niepospolita','#4ade80',27],['r','Rzadka','#4aa8ff',15],['e','Epicka','#b565ff',8.5],['l','Legendarna','#f7c948',4],['m','Mityczna','#ff2d55',1.8],['s','Sekretna','#eef0f6',.7]];
+const RAR=[['z','Zwykła','#aeb6c0',43],['n','Niepospolita','#4ade80',27],['r','Rzadka','#4aa8ff',15],['e','Epicka','#b565ff',8.5],['l','Legendarna','#f7c948',4],['m','Mityczna','#ff2d55',1.8],['s','Sekretna','#eef0f6',.7],['x','Klisza','#ff6a5e',0]];   // Klisza: osma karta, na razie tylko Marlin
 const $=id=>document.getElementById(id),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a);
-function pick(list,w){let x=Math.random()*list.reduce((s,i)=>s+w(i),0);for(const i of list)if((x-=w(i))<0)return i;return list[list.length-1]}
+function pick(list,w){let x=Math.random()*list.reduce((s,i)=>s+(w(i)||0),0);for(const i of list)if((x-=w(i)||0)<0)return i;return list[list.length-1]}
 const CR=[
  {id:'w',n:'Wiaderko',price:0,c:'#9aa4b2',dark:'#4b5563',w:[80,16,3.5,.4,.1,0,0]},
  {id:'b',n:'Błękitna',price:25,c:'#4aa8ff',dark:'#1d4f8a',w:[90,0,10,0,0,0,0]},
  {id:'f',n:'Wędkarska',price:100,c:'#4ade80',dark:'#1d4a3a',w:[40,30,18,8,3,.8,.2]},
  {id:'h',n:'Wszystko albo nic',price:110,c:'#b565ff',dark:'#40206a',w:[50,0,0,50,0,0,0]},
  {id:'k',n:'Kapitańska',price:350,c:'#f7c948',dark:'#6e5310',w:[0,0,55,28,12,4,1]}];
-const VAL=[10,25,60,150,500,1500,5000],MULT={n:1,t:2,u:5};
+const VAL=[10,25,60,150,500,1500,5000,8000],MULT={n:1,t:2,u:5};
 // gatunki: pre = przedrostek plikow i kluczy zapisu (bass bez przedrostka, zeby stare kolekcje zostaly)
 const SP={bass:{pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34],u:[1.35,1.5]}},
   sum:{pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}},
-  ara:{pre:'ara-',name:'Arapaima',kg:{n:[38,112],t:[120,176],u:[180,196]}}};
+  ara:{pre:'ara-',name:'Arapaima',kg:{n:[38,112],t:[120,176],u:[180,196]}},
+  marl:{pre:'marl-',name:'Marlin błękitny',kg:{n:[60,248],t:[250,478],u:[480,620]}}};
+const SERIA={marl:1},KLISZA={f:.001,k:.004};   // nowe karty Serii 1; szansa na Klisze, gdy trafi sie Marlin w drogiej skrzynce
+const kinds=sp=>SERIA[sp]?8:7,allKinds=()=>Object.keys(SP).reduce((a,sp)=>a+kinds(sp),0);
 const key=c=>SP[c.sp||'bass'].pre+c.r,unkey=k=>{const i=k.indexOf('-');return i<0?{sp:'bass',r:k}:{sp:k.slice(0,i),r:k.slice(i+1)}};
 /* ---------- zapis (kolekcja z poprzedniej wersji zostaje) ---------- */
 let test=false,crate=CR[0];
@@ -32,11 +35,12 @@ function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
     for(const [tier,e] of Object.entries(slot.best))record({sp,r,tier,kg:e.kg,d:e.d})}
 }
 const save=()=>{mem[KEY()]=S;try{localStorage.setItem(KEY(),JSON.stringify(S))}catch(e){}};
+const night=()=>{const h=new Date().getHours();return h>=22||h<6};   // Nocny lowca: poza Rejsem liczy sie prawdziwa godzina
 const idx=r=>RAR.findIndex(a=>a[0]===r),pc=v=>String(v).replace('.',',')+'%';
 // cena sprzedazy razem z cecha gatunku; dup = to byla powtorka
 function value(c){
   const sp=c.sp||'bass';let v=VAL[idx(c.r)]*MULT[c.tier];
-  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;
+  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;if(sp==='szcz'&&c.night)v*=1.3;if(sp==='marl'&&c.kg)v*=1+.5*Math.max(0,Math.min(1,(c.kg-60)/560));
   if(c.x2)v*=2;
   return Math.round(v);
 }
@@ -101,8 +105,8 @@ const QUESTS=[
  {id:'s5',n:'Sprzedaj 5 kart',k:'sell',need:5,pts:60},
  {id:'t1',n:'Złów Trofeum albo Unikat',k:'big',need:1,pts:80},
  {id:'p3',n:'Otwórz 3 płatne skrzynki',k:'paid',need:3,pts:120},
- {id:'g3',n:'Złów wszystkie 3 gatunki',k:'sp',need:3,pts:70}];
-const SETS=[{id:'basic',n:'Komplet podstawowy (Zwykła do Epickiej)',r:['z','n','r','e'],pts:500},{id:'full',n:'Pełny komplet (7 kart)',r:['z','n','r','e','l','m','s'],pts:5000}];
+ {id:'g3',n:'Złów 3 różne gatunki',k:'sp',need:3,pts:70}];
+const SETS=[{id:'basic',n:'Komplet podstawowy (Zwykła do Epickiej)',r:['z','n','r','e'],pts:500},{id:'full',n:'Pełny komplet (Zwykła do Sekretnej)',r:['z','n','r','e','l','m','s'],pts:5000}];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function daily(){
   if(!S.daily||S.daily.d!==today())S.daily={d:today(),p:{},sp:{},got:{}};
@@ -148,11 +152,12 @@ function rewards(){
   $('sets').replaceChildren(...sets);
 }
 function roll(force){
-  const r=force||pick(RAR,a=>crate.w[idx(a[0])])[0];
+  let r=force||pick(RAR,a=>crate.w[idx(a[0])])[0];
   let tier=(test&&$('tTier').value)||pick(['n','t','u'],t=>({n:83,t:14,u:3})[t]);if(tier==='u'&&idx(r)<2)tier='t';
-  const sp=(test&&$('tSp').value)||pick(Object.keys(SP),()=>1);
+  const sp=r==='x'?'marl':(test&&$('tSp').value)||pick(Object.keys(SP),()=>1);
+  if(!force&&SERIA[sp]&&Math.random()<(KLISZA[crate.id]||0))r='x';if(r==='x')tier='n';
   const kg=rnd(...SP[sp].kg[tier]);
-  return {sp,r,tier,kg:+kg.toFixed(sp==='bass'?2:1),p:pc(+(crate.w[idx(r)]/Object.keys(SP).length).toFixed(2))};
+  return {sp,r,tier,night:night(),kg:+kg.toFixed(sp==='bass'?2:1),p:pc(+((r==='x'?(KLISZA[crate.id]||.004)*100:crate.w[idx(r)])/Object.keys(SP).length).toFixed(2))};
 }
 const CI=k=>`catchit/skrzynki/${k}.webp?v=04`;
 const art=k=>`<img class="cl" alt="" src="${CI(k.id+'c')}">`;
@@ -164,7 +169,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 }
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
-const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=08`});
+const thumb=k=>cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=`catchit/mini/${k}.webp?v=09`});
 async function card(c){
   const [img]=await Promise.all([thumb(key(c)+c.tier),OKAZ.ready]);
   const cv=document.createElement('canvas');cv.width=540;cv.height=720;const x=cv.getContext('2d');x.drawImage(img,0,0,540,720);
@@ -202,7 +207,7 @@ async function open(){
   FX.set({fog:.55,glow:.16});
   const reel=$('reel');reel.textContent='';
   strip.forEach((c,i)=>{const d=document.createElement('div'),r=RAR.find(a=>a[0]===c.r);d.className='it';d.style.setProperty('--c',r[2]);
-    if(c.r==='s'){d.classList.add('q');d.textContent='?'}else{const im=new Image();im.src=urls[i];im.alt=r[1];d.append(im)}reel.append(d)});
+    if(c.r==='s'||c.r==='x'){d.classList.add('q');d.textContent='?'}else{const im=new Image();im.src=urls[i];im.alt=r[1];d.append(im)}reel.append(d)});
   const STEP=124,end=STOP*STEP+58+rnd(-50,50)-$('reelWrap').clientWidth/2,dur=still?300:7000,t0=performance.now();
   let last=-1;
   requestAnimationFrame(function move(now){
@@ -250,6 +255,7 @@ async function charge(){
 }
 // odslona karty: kazda rzadkosc ma wlasny zestaw
 function reveal(c,url,i,r){
+  i=Math.min(i,6);
   const col=r[2],win=$('win'),rev=$('rev');
   $('reelWrap').hidden=false;rev.hidden=false;$('stageR').hidden=false;win.hidden=false;rev.style.background=i===6?'#000':'#02040aee';
   win.style.setProperty('--c',col);win.innerHTML='';
@@ -294,7 +300,7 @@ function result(c,url){
 }
 let pending=null;
 function leave(){closeRev();FX.off(true);pending=null;$('reelWrap').hidden=true;$('box').hidden=false;$('box').classList.add('idle');BOX.close();ui();$('box').scrollIntoView({block:'center'})}
-const i0=c=>idx(c.r);
+const i0=c=>Math.min(6,idx(c.r));
 $('keep').onclick=leave;
 $('sell').onclick=()=>{if(!pending)return;const slot=S.col[undo.r];if(undo.old)slot.best[undo.tier]=undo.old;else delete slot.best[undo.tier];slot.count--;S.pts+=value(pending);count('sell');save();leave()};
 $('zoom').onclick=()=>{if(pending)view(pending)};
@@ -320,7 +326,7 @@ async function open5(){
     const r=RAR[idx(c.r)],b=document.createElement('button');b.type='button';b.style.setProperty('--c',r[2]);b.style.animationDelay=(still?0:i*Math.min(.18,1.6/N))+'s';
     b.innerHTML=`<img alt="${SP[c.sp].name}: ${r[1]}" src="${urls[i]}"><b>${r[1]}${c.tier==='t'?' · Trofeum':c.tier==='u'?' · Unikat':''}</b><small>${c.dup?'powtórka':'nowa'}</small>`;
     b.onclick=()=>view(c);list.append(b);
-    if(!still)tone([523,659,784,1047,1319,1568,2093][idx(c.r)],.35,.07,'triangle',i*Math.min(.18,1.6/N));
+    if(!still)tone([523,659,784,1047,1319,1568,2093][Math.min(6,idx(c.r))],.35,.07,'triangle',i*Math.min(.18,1.6/N));
   });
   const sum=five.filter(c=>c.dup).reduce((a,c)=>a+value(c),0);
   $('msell').hidden=!sum;$('msell').textContent=`Sprzedaj powtórki za ${sum} pkt`;
@@ -357,13 +363,14 @@ async function trade(sp,r){
 
 /* ---------- binder i podglad z bliska ---------- */
 const PAGE={z:'karty.html?r=z&',n:'karty.html?r=n&',r:'karty.html?r=r&',e:'karty.html?r=e&',l:'legendarna.html?',m:'mityczna.html?',s:'sekretna.html?'};
+const pageOf=c=>SERIA[c.sp]?(c.r==='x'?'marl-klisza.html?':`${c.sp}-karta.html?r=${c.r}&`):SP[c.sp||'bass'].pre+PAGE[c.r];
 const TN={n:'Zwykła ryba',t:'Trofeum',u:'Unikat'};
 let frameEl=null;
 function view(c){
   if(frameEl)return;const r=RAR[idx(c.r)];
   const q=c.kg?new URLSearchParams({w:c.tier,kg:c.kg,d:c.d,nr:c.nr,p:c.p,net:c.net}).toString():'';
   clearTimeout(boltT);
-  frameEl=document.createElement('iframe');frameEl.title='Karta '+r[1];frameEl.src='catchit/'+SP[c.sp||'bass'].pre+PAGE[c.r]+q;
+  frameEl=document.createElement('iframe');frameEl.title='Karta '+r[1];frameEl.src='catchit/'+pageOf(c)+q;
   $('viewName').textContent=SP[c.sp||'bass'].name+' · '+r[1];$('view').append(frameEl);$('view').hidden=false;FX.off(true);
   history.pushState({card:1},'');
 }
@@ -373,7 +380,7 @@ addEventListener('popstate',closeView);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&frameEl)history.back()});
 const extra=()=>{const list=[];for(const [r,slot] of Object.entries(S.col))for(const [t,e] of Object.entries(slot.best))if(e.n>1)list.push({r,tier:t,e});return list};
 let bv=0,spTab='';
-for(const [id,n] of [['','Wszystkie'],['bass','Bass'],['sum','Sum'],['ara','Arapaima']]){
+for(const [id,n] of [['','Wszystkie'],['bass','Bass'],['sum','Sum'],['ara','Arapaima'],['marl','Marlin']]){
   const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-pressed',id==='');
   b.onclick=()=>{spTab=id;for(const x of $('spTabs').children)x.setAttribute('aria-pressed',x===b);binder()};$('spTabs').append(b);
 }
@@ -388,12 +395,13 @@ function records(){
 async function binder(){
   const v=++bv,all=$('showAll').checked,out=[],only=$('rFilter').value;let have=0,variants=0;
   records();
-  const total=Object.keys(SP).reduce((a,sp)=>a+RAR.filter(r=>owns(sp,r[0])).length,0),max=Object.keys(SP).length*RAR.length;
+  const total=Object.keys(SP).reduce((a,sp)=>a+RAR.filter(r=>owns(sp,r[0])).length,0),max=allKinds();
   $('progress').firstElementChild.style.width=(total/max*100)+'%';
   for(const sp of Object.keys(SP)){
    const head=document.createElement('li');head.className='sp';let mine=0;out.push(head);
    const shown=!spTab||spTab===sp;
    for(const r of RAR){
+    if(r[0]==='x'&&!SERIA[sp])continue;
     const [k,name,color]=r,slot=S.col[SP[sp].pre+k],tiers=slot?['u','t','n'].filter(t=>slot.best[t]):[];
     if(tiers.length){have++;mine++}variants+=tiers.length;
     if(!shown||(only&&only!==k))continue;
@@ -419,10 +427,10 @@ async function binder(){
     out.push(li);
    }
    const badges=SETS.filter(s=>(S.claim||{})[sp+s.id]).map(s=>s.id==='full'?' 🏆':' ⭐').join('');
-   head.textContent=`${SP[sp].name} ${mine}/7${badges}`;head.hidden=!shown;
+   head.textContent=`${SP[sp].name} ${mine}/${kinds(sp)}${badges}`;head.hidden=!shown;
   }
   if(v!==bv)return;
-  $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/21 · warianty ${variants}/63 · otwarte skrzynki: ${S.casts}`;
+  $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/${allKinds()} · warianty ${variants}/${Object.keys(SP).reduce((a,sp)=>a+21+(SERIA[sp]?1:0),0)} · otwarte skrzynki: ${S.casts}`;
   const sum=extra().reduce((a,x)=>a+(x.e.n-1)*value({...unkey(x.r),tier:x.tier,dup:true}),0);
   $('dups').hidden=!sum;$('dups').textContent=`Sprzedaj powtórki za ${sum} pkt`;
 }
@@ -454,9 +462,9 @@ function choose(k){
   for(const b of $('crates').children)b.setAttribute('aria-pressed',b.dataset.id===k.id);
   $('box').replaceChildren(BOX.el);$('box').classList.add('idle');BOX.set(CI(k.id+'c'),CI(k.id+'o'));closeRev();FX.off(true);
   $('box').hidden=false;$('reelWrap').hidden=true;
-  $('bar').innerHTML=RAR.map((r,i)=>`<i style="width:${k.w[i]}%;background:${r[2]}"></i>`).join('');
-  $('odds').querySelector('p').innerHTML=RAR.map((r,i)=>k.w[i]?`<span style="color:${r[2]}">${r[1]} ${pc(k.w[i])}</span>`:'').join('');
-  for(const o of $('force').options)o.disabled=o.value!==''&&!k.w[idx(o.value)];$('force').value='';ui();
+  $('bar').innerHTML=RAR.map((r,i)=>`<i style="width:${k.w[i]||0}%;background:${r[2]}"></i>`).join('');
+  $('odds').querySelector('p').innerHTML=RAR.map((r,i)=>k.w[i]?`<span style="color:${r[2]}">${r[1]} ${pc(k.w[i])}</span>`:'').join('')+(KLISZA[k.id]?`<span style="color:#ff6a5e">Klisza ${pc(+(KLISZA[k.id]*100/Object.keys(SP).length).toFixed(3))}</span>`:'');
+  for(const o of $('force').options)o.disabled=o.value!==''&&!k.w[idx(o.value)]&&!(o.value==='x'&&KLISZA[k.id]);$('force').value='';ui();
 }
 for(const k of CR){const b=document.createElement('button');b.dataset.id=k.id;b.style.setProperty('--k',k.c);
   const risk={w:'bez ryzyka',b:'ryzyko: niskie',f:'ryzyko: średnie',h:'ryzyko: wysokie',k:'ryzyko: średnie'}[k.id];
@@ -495,12 +503,12 @@ window.CATCH={
   rank:idx,rar:r=>RAR[idx(r)],
   finish(sp,tier,kg,spot){
     const f=fishDay(),full=test||f.n<FULL,record_=kg>(f.best[sp]||0);
-    const pts=full?(tier==='u'?30:tier==='t'?18:{bass:5,sum:7,ara:9}[sp]):2;
+    const pts=full?(tier==='u'?30:tier==='t'?18:{bass:5,sum:7,ara:9,marl:11}[sp]):2;
     f.n++;f.total++;if(record_)f.best[sp]=kg;
     S.pts+=pts;gain(2);
     if(!full){save();ui();return {pts}}
     const r=(test&&$('force').value)||pick(RAR,a=>FISH_W[tier][idx(a[0])])[0];
-    const c={sp,r,tier:tier==='u'&&idx(r)<2?'t':tier,kg,p:pc(+(FISH_W[tier][idx(r)]/3).toFixed(2)),d:stamp(),net:'Łowisko: '+spot};
+    const c={sp,r,night:night(),tier:tier==='u'&&idx(r)<2?'t':tier,kg,p:pc(+(FISH_W[tier][idx(r)]/Object.keys(SP).length).toFixed(2)),d:stamp(),net:'Łowisko: '+spot};
     S.nr[key(c)]=(S.nr[key(c)]||0)+1;c.nr='#'+String(S.nr[key(c)]).padStart(4,'0');
     const fresh_=!owns(sp,r);
     add(c);const back=undo;record(c);S.hits[r]=(S.hits[r]||0)+1;

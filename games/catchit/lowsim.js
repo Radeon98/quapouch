@@ -17,7 +17,9 @@
   const KIND = {                               // sila, szybkosc odjazdu i szanse na zachowania
     bass:{str:.86, speed:2.3, w:{run:3, side:3, rest:3, thrash:2, jump:3}},
     sum: {str:1.00, speed:1.9, w:{run:4, side:2, rest:3, thrash:2, jump:.4}},
-    ara: {str:1.04, speed:2.8, w:{run:4, side:2, rest:3, thrash:2, jump:1.8}}};
+    ara: {str:1.04, speed:2.8, w:{run:4, side:2, rest:3, thrash:2, jump:1.8}},
+    szcz:{str:.94, speed:3.1, w:{run:5, side:2, rest:3.4, thrash:3, jump:2}},
+    marl:{str:1.06, speed:3.3, w:{run:5, side:2, rest:3, thrash:2, jump:3}}};
   const TIER = {n:{str:.82, tire:1.2}, t:{str:1.03, tire:.85}, u:{str:1.19, tire:.66}};
   const PULL = {run:1, side:.66, rest:.2, thrash:.82, jump:.45};
   const DUR = {run:[1.6, 3.2], side:[1.4, 2.8], rest:[1.8, 3.4], thrash:[.9, 1.7], jump:[1.15, 1.15]};

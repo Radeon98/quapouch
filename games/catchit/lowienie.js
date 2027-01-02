@@ -3,9 +3,9 @@
   const IMW = 756, IMH = 1344, F = 900;
   // yh = linia horyzontu na zdjeciu, h = wysokosc oka nad woda, z = [blizej, dalej]
   const SPOTS = {
-    b:{n:'Jezioro', yh:405, h:2.1, z:[5, 22], xk:1, mix:{bass:70, sum:15, ara:15}},
-    w:{n:'Staw',    yh:352, h:2.3, z:[11, 27], xk:1, mix:{sum:70, bass:20, ara:10}},
-    f:{n:'Dżungla', yh:545, h:2.0, z:[9.5, 24], xk:.7, sc:.68, mix:{ara:70, sum:20, bass:10}}};
+    b:{n:'Jezioro', yh:405, h:2.1, z:[5, 22], xk:1, mix:{bass:66, sum:14, ara:13, marl:7}},
+    w:{n:'Staw',    yh:352, h:2.3, z:[11, 27], xk:1, mix:{sum:66, bass:18, ara:10, marl:6}},
+    f:{n:'Dżungla', yh:545, h:2.0, z:[9.5, 24], xk:.7, sc:.68, mix:{ara:60, marl:20, sum:13, bass:7}}};
   const NAMES = {n:'Zwykła ryba', t:'TROFEUM', u:'UNIKAT'}, COL = {n:'#aeb6c0', t:'#f7c948', u:'#7fe3ff'};
   const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pick = w => { let x = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((x -= w[k]) < 0) return k; return Object.keys(w)[0]; };
@@ -39,7 +39,7 @@
     const f = CATCH.forced();
     return {sp:f.sp || pick(SPOTS[spot].mix), tier:f.tier || pick({n:78, t:18, u:4})};
   }
-  const sizeOf = f => ({bass:.75, sum:1.25, ara:1.7}[f.sp]) * ({n:.85, t:1.15, u:1.45}[f.tier]);
+  const sizeOf = f => ({bass:.75, sum:1.25, ara:1.7, szcz:1.1, marl:1.95}[f.sp]) * ({n:.85, t:1.15, u:1.45}[f.tier]);
 
   /* ---------- efekty ---------- */
   function ripple(wx, wz, big = 1) { fx.push({k:'ring', wx, wz, t:0, life:1.4 * Math.sqrt(big), big}); }
@@ -368,7 +368,7 @@
   window.LOW = {
     open() {
       if (!root) build();
-      ['bass', 'sum', 'ara', 'splash'].forEach(img);
+      ['bass', 'sum', 'ara', 'marl', 'splash'].forEach(img);
       open = true; last = 0; root.hidden = false; document.body.classList.add('lowon'); document.body.style.overflow = 'hidden'; history.pushState({low:1}, '');
       BG.show(true); setSpot(spot); day(); raf = requestAnimationFrame(loop);
     },
