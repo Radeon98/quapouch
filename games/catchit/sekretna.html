@@ -10,9 +10,9 @@
 </style></head><body>
 <div id="w"><div id="k" role="img"><canvas id="c" width="864" height="1152"></canvas><canvas id="s" width="864" height="1152"></canvas><div class="t ra">Sekretna</div><div class="t do"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="t kg"></div><div class="t la"></div><div class="t tb"><p><b>Cecha</b><span id="ce"></span></p><p><b>Złowiona</b><span id="dt"></span></p><p><b>Sztuka</b><span id="nr"></span></p></div></div></div>
 <script type="module">
-const Q=new URLSearchParams(location.search),BL=Q.has('blank'),I=new Proxy({},{get:(o,k)=>`sek/${String(k)}.webp?v=1`}),$=i=>document.getElementById(i),c=$('c'),gl=c.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true}),W=864,H=1152,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const Q=new URLSearchParams(location.search),BL=Q.has('blank'),I=new Proxy({},{get:(o,k)=>`sek/${String(k)}.webp?v=33`}),$=i=>document.getElementById(i),c=$('c'),gl=c.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true}),W=864,H=1152,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 if(!gl){c.remove();const i=new Image(),k=Q.get('s');i.src='mini/'+(k==='bass'?'':k+'-')+'sn.webp';i.style.cssText='width:100%;display:block';$('k').prepend(i);throw Error('brak WebGL2')}if(BL)document.body.className='blank';
-const load=s=>new Promise((o,n)=>{const i=new Image;i.onload=()=>o(i);i.onerror=n;i.src=s});await document.fonts.load('400 300px AntonX');
+const load=s=>new Promise((o,n)=>{const i=new Image;i.onload=()=>o(i);i.onerror=n;i.src=s});await document.fonts.load('400 300px AntonX','PSTRĄG');
 const V=`#version 300 es
 in vec2 p;out vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}`;
 const HD=`#version 300 es
@@ -108,6 +108,28 @@ void main(){vec2 c0=vec2(.535,.50);float dp=texture(M,u).b;vec2 off=vec2(0.);vec
  vec2 uf=u+m*.011;vec4 q=texture(A,uf);vec3 mq=texture(M,uf).rgb;vec3 fi=q.rgb*vec3(1.12,1.04,.86)*1.05;fi=mix(fi,fi*vec3(1.22,.98,.5),mq.g*.55);
  float gz=exp(-pow((uf.x*.8-uf.y*.5+.0-m.x*.34)*6.5,2.))+.55*exp(-pow((uf.x-uf.y*.4-fract(T*.12)*1.8+.55)*6.,2.));fi+=vec3(1.,.78,.30)*gz*mq.g*pow(mq.r,1.3)*1.35*f.z;fi+=vec3(1.,.95,.7)*pow(ca,2.)*.28*f.y*mq.g;C=mix(C,fi,q.a);
  o=vec4(fin(C),1.);}`,
+// ---- PSTRAG: f = liscie, slonce, marmur, glebia
+pst:`vec3 glass(vec2 p,out float e){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;vec2 id=i;vec2 mr=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),o=vec2(h(i+g),h(i+g+31.7))*.86+.07;vec2 r=g+o-f;float d=dot(r,r);if(d<a){a=d;mr=r;id=i+g;}}
+ for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=vec2(float(x),float(y)),o=vec2(h(i+g),h(i+g+31.7))*.86+.07;vec2 r=g+o-f;if(dot(mr-r,mr-r)>.0001)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}e=b;float k=h(id+5.3);
+ return k<.34?vec3(1.,.62,.10):k<.58?vec3(.95,.25,.05):k<.80?vec3(.98,.78,.30):k<.91?vec3(.10,.46,.44):vec3(.72,.07,.06);}
+void main(){vec2 pm=m*f.w;vec2 ui=u-pm*.004;float sur=smoothstep(.46,.36,u.y);vec2 pv=(u-mp)*as;float rr=length(pv)+(fb(u*as*7.)-.5)*.07;float gap=smoothstep(.21,.07,rr)*sur*f.x;
+ // liscie kolysza sie i odsuwaja od myszki
+ vec2 sw=vec2(sin(T*.7+u.y*9.+u.x*5.),cos(T*.6+u.x*11.))*.0034*sur*f.x;vec2 ub=ui+sw-pv/as*exp(-rr*rr*26.)*.55*sur*f.x-pm*.006*sur;ub.y=clamp(ub.y,.002,.998);
+ vec3 b=texture(B,ub).rgb;float lf=texture(M,ub).b;vec3 C=b;vec2 sun=mix(vec2(.60,.06),vec2(mp.x,min(mp.y,.22)),.55*smoothstep(.55,.35,mp.y)*f.x);
+ float gl=exp(-dot((u-sun)*as,(u-sun)*as)*9.);C+=b*lf*gl*.55*f.y;vec3 sky=mix(vec3(.62,.86,.82),vec3(1.,.97,.82),exp(-rr*rr*60.));C=mix(C,sky*(.86+.2*fb(u*as*14.+T*.3)),gap*.92);
+ // promienie przez szpary
+ float an=(u.x-sun.x)/(u.y-sun.y+.16);float ry=pow(fb(vec2(an*8.+T*.05,T*.08)),2.1)*exp(-an*an*1.1)*smoothstep(.30,.48,u.y)*smoothstep(1.05,.45,u.y);ry*=1.+.9*f.x*smoothstep(.5,.3,mp.y);C+=vec3(1.,.74,.36)*ry*.95*f.y;
+ // napis: witraz
+ vec2 ut=u-pm*.003;float t=0.,o1=0.;if(u.y<.46){t=tt(ut);for(int i=0;i<12;i++){float q=float(i)*.5236;o1=max(o1,tt(ut+vec2(cos(q),sin(q)/1.333)*.0085));}float sd=0.;for(int i=1;i<5;i++)sd+=tt(ut-vec2(-.002,.0055)*float(i)*1.7);
+ C*=1.-.34*smoothstep(.44,.30,u.y)*(1.-t);C*=1.-.55*clamp(sd/3.4,0.,1.)*(1.-o1);
+ if(o1>.01){float e;vec3 g=glass(ut*as*vec2(15.,13.)+vec2(3.1,1.7),e);float tx=fb(ut*as*34.),bk=.62+.75*exp(-pow(length((u-sun)*as)*1.9,2.))+.10*sin(T*.8+ut.x*9.);float mg=exp(-dot(pv,pv)*16.)*f.y;
+ vec3 gs=g*(.62+.55*tx)*(bk+mg*.9);gs+=pow(g,vec3(.6))*pow(tx,3.)*.55*(bk+mg);float ld=smoothstep(.052,.034,e);float hl=smoothstep(.060,.046,e)*(1.-ld);
+ vec3 tc=mix(gs,vec3(.035,.030,.028),ld);tc+=vec3(1.,.9,.7)*hl*.22;C=mix(C,vec3(.04,.032,.028),clamp(o1,0.,1.)*.96);C=mix(C,tc,smoothstep(.35,.75,t));}}
+ // ryba w kolorowych plamach swiatla
+ vec2 uf=u+pm*.011;float sh=textureLod(A,uf-vec2(-.006,.018),4.).a;C*=1.-.30*sh;vec4 q=texture(A,uf);if(q.a>.004){vec3 mq=texture(M,uf).rgb;vec3 fi=q.rgb*vec3(1.10,1.05,.98)*1.08;
+ vec2 cp=uf*as*vec2(6.,9.)+vec2(T*.16,sin(T*.3)*.4);float ce;vec3 cg=glass(cp,ce);float pl=smoothstep(.42,.66,fb(uf*as*5.+vec2(T*.10,-T*.05)))*smoothstep(.78,.58,uf.y);fi+=fi*cg*pl*1.5*f.y;
+ float sc=exp(-pow((uf.x+uf.y*.3-fract(T*.10)*1.9+.25)*4.6,2.))+.9*exp(-pow((uf.x-.5-m.x*.34)*4.6,2.));fi+=vec3(1.,.86,.50)*mq.g*pow(mq.r,1.4)*sc*1.3*f.z;
+ C=mix(C,fi,q.a);}o=vec4(fin(C),1.);}`,
 // ---- MARLIN: f = lawica(plotno), zloto, promienie, glebia
 marl:`void main(){vec2 pm=m*f.w;vec2 c0=vec2(.5,.50),d=(u-c0)*as;float r=length(d),a=atan(d.y,d.x);vec2 tg=vec2(-d.y,d.x)/(r+.01)/as;
  float fr=smoothstep(.30,.46,r);vec2 wv=tg*(sin(T*.8+a*3.+r*9.)*.0045)*fr*f.x+normalize(d+.0001)/as*sin(T*1.1+a*5.)*.0022*fr*f.x;vec2 ub=(u-c0)*(1.-.012*f.x)+c0+wv-pm*.007*(1.+fr);
@@ -133,6 +155,8 @@ ara:{n:'Arapaima',o:'Arapaima, żywa zbroja',t:'ARAPAIMA',s:764,la:'Arapaima gig
  fx:[['Żar','Myszka rozgrzewa łuski.'],['Światło','Świeci z miejsca, w którym jest myszka.'],['Iskry','Unoszą się od ogona.'],['Fala żaru','Kliknij w łuski.']]},
 bass:{n:'Bass',o:'Bass nad studnią',t:'BASS',s:700,la:'Micropterus treculii, ksantyczny',kg:'1,48',ce:'Kolekcjoner, +25%',d:'Złoty bass wisi nad dziurą bez dna. Ruszaj myszką, a studnia zajrzy głębiej.',a:'#ffd873',bg:'#06131f',r:'#fff0bd,#b57b1c 22%,#ffe28a 40%,#1b4a6b 58%,#f0b93c 78%,#8a5a12',
  fx:[['Głębia studni','Ściany przesuwają się za myszką.'],['Słońce','Refleksy na skale i promienie w głębi.'],['Złoto','Połysk łusek i liter.'],['Bąble','Kliknij, wypłyną z dna.']]},
+pst:{n:'Pstrąg',o:'Pstrąg pod witrażem z liści',t:'PSTRĄG',s:764,sy:1.0,la:'Salmo marmoratus',kg:'4,6',ce:'Ranny ptaszek, +30%',d:'Pstrąg marmurkowy pod jesiennymi liśćmi. Litery świecą jak witraż.',a:'#ffc35c',bg:'#0d1c1c',r:'#ffd98a,#b5401a 22%,#ffb347 40%,#1f6a64 58%,#ffcf6a 78%,#8a2c12',
+ fx:[['Liście','Rozstępują się przed myszką i wpuszczają słońce. Kliknij, a jeden opadnie.'],['Słońce','Promienie i kolorowe plamy światła na rybie.'],['Marmur','Po wzorze na bokach przebiega złoty blask.'],['Głębia','Ryba i liście przesuwają się osobno.']]},
 marl:{n:'Marlin',o:'Marlin w żywej kuli',t:'MARLIN',s:764,la:'Istiompax indica',kg:'587',ce:'Waga ciężka, do +50%',d:'Marlin spokojnie przepływa przez ławicę. Sardynki zasłaniają część napisu.',a:'#ffd08a',bg:'#04101d',r:'#ffe3ac,#1c6ea8 22%,#dff1ff 38%,#0b3a63 55%,#ffc266 76%,#2a86bd',
  fx:[['Ławica','Żywe sardynki uciekają przed myszką.'],['Złoty pas','Kliknij, a przebiegnie błysk.'],['Promienie','Słońce od powierzchni.'],['Głębia','Warstwy przesuwają się osobno.']]}};
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
@@ -140,7 +164,7 @@ const sh=(y,s)=>{const q=gl.createShader(y);gl.shaderSource(q,s);gl.compileShade
 const prog=k=>{const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,V));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,HD+S[k]));gl.bindAttribLocation(P,0,'p');gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(k+gl.getProgramInfoLog(P));gl.useProgram(P);const U={};for(const x of['T','m','mp','pu','f'])U[x]=gl.getUniformLocation(P,x);'BAMLED'.split('').forEach((x,i)=>gl.uniform1i(gl.getUniformLocation(P,x),i));return{P,U}};
 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
 const tx=(s,mip)=>{const q=gl.createTexture();gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,q);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);if(mip)gl.generateMipmap(gl.TEXTURE_2D);return q};
-const napis=a=>{const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.font='400 300px AntonX';const w=x.measureText(a.t).width;x.translate((W-a.s)/2,441);x.scale(a.s/w,1.27);x.fillText(a.t,0,0);return t};
+const napis=a=>{const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.font='400 300px AntonX';const w=x.measureText(a.t).width;x.translate((W-a.s)/2,a.sy?392:441);x.scale(a.s/w,a.sy||1.27);x.fillText(a.t,0,0);return t};
 // slad myszki
 const en=document.createElement('canvas');en.width=108;en.height=144;const ex=en.getContext('2d',{willReadFrequently:true});const eT=tx(en);
 // woda do mieszania: funkcja pradu, wiec nic nie ucieka ani nie znika
@@ -162,6 +186,7 @@ const lawica=(dt,al)=>{const fx=mp[0]*W,fy=mp[1]*H,ins=mp[0]>0&&mp[0]<1&&mp[1]>0
   sx.save();sx.translate(x,y);sx.rotate(q.h);sx.scale(1,lf);const nap=x>50&&x<814&&y>95&&y<450&&q.z<.86;q.v=(q.v??(nap?0:1));q.v+=((nap?0:1)-q.v)*(dt?1-Math.exp(-dt*3):1);sx.globalAlpha=al*(.95-bot*.25)*q.v;const be=Math.sin(T*9*q.s+q.w*5)*.09;sx.drawImage(sard,70,q.k*64,122,64,-w/2+70*sc,-h/2,122*sc,h);sx.translate(-w/2+74*sc,0);sx.transform(1,be,0,1,0,0);sx.drawImage(sard,0,q.k*64,74,64,-74*sc,-h/2,74*sc,h);sx.restore()}sx.globalAlpha=1;
   // glebia: im nizej, tym bardziej niebiesko
   sx.globalCompositeOperation='source-atop';const g=sx.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(30,110,160,.10)');g.addColorStop(.55,'rgba(5,70,120,.42)');g.addColorStop(1,'rgba(0,20,50,.86)');sx.fillStyle=g;sx.fillRect(0,0,W,H);sx.globalCompositeOperation='source-over'};
+const lisc=new Image;lisc.src=I.lisc;const LI=[];const lisceL=(dt,al)=>{while(LI.filter(q=>!q.k).length<4)LI.push({x:60+Math.random()*744,y:-120-Math.random()*900,s:.34+Math.random()*.34,a:Math.random()*6,w:Math.random()*6,i:Math.random()*4|0,v:26+Math.random()*16});for(const q of LI){q.y+=q.v*dt*(q.k?2.1:1);const sw=Math.sin(T*.9+q.w),x=q.x+sw*46,bl=q.y<430&&!q.k?Math.max(0,(q.y-330)/100):1;sx.save();sx.globalAlpha=al*bl*Math.min(1,(1130-q.y)/130);sx.translate(x,q.y);sx.rotate(q.a+sw*.55);sx.scale(q.s,q.s*(.45+.55*Math.abs(Math.cos(T*.7+q.w))));sx.drawImage(lisc,q.i*200,0,200,200,-100,-100,200,200);sx.restore()}sx.globalAlpha=1;for(let i=LI.length;i--;)if(LI[i].y>1130)LI.splice(i,1)};
 const bable=dt=>{for(const q of BB){q.t+=dt;if(q.t<0)continue;const e=q.t/q.l,z=.12+e*e*1.25,x=W*.54+(q.x*z+Math.sin(T*3+q.w)*6*z),y=H*.52+q.y*z-e*e*260,r=q.r*z,al=Math.min(1,e*5)*Math.min(1,(1-e)*4);const g=sx.createRadialGradient(x-r*.3,y-r*.35,r*.05,x,y,r);g.addColorStop(0,`rgba(255,255,255,${.75*al})`);g.addColorStop(.28,`rgba(200,245,255,${.16*al})`);g.addColorStop(.78,`rgba(150,225,240,${.14*al})`);g.addColorStop(.94,`rgba(235,255,255,${.75*al})`);g.addColorStop(1,'rgba(255,255,255,0)');sx.fillStyle=g;sx.beginPath();sx.arc(x,y,r,0,7);sx.fill()}for(let i=BB.length;i--;)if(BB[i].t>BB[i].l)BB.splice(i,1)};
 let cur=null,G=null;const pak={},on={},w4=[0,0,0,0];for(const k in KA)on[k]=[1,1,1,1];
 const esc=x=>String(x).replace(/[&<>"]/g,'');const przyc=()=>{return;$('fx').innerHTML='';KA[cur].fx.forEach(([n,d],i)=>{const o=document.createElement('div'),b=document.createElement('button'),s=document.createElement('span');b.textContent=n;s.textContent=d;b.setAttribute('aria-pressed',!!on[cur][i]);b.onclick=()=>{on[cur][i]^=1;b.setAttribute('aria-pressed',!!on[cur][i])};o.append(b,s);$('fx').append(o)})};
@@ -174,14 +199,14 @@ let mx=0,my=0,ax=0,ay=0,mp=[-1,-1],mq=[.5,.4],last=null,T=3,lt=0,hold=0,pi=0;con
 const at=e=>{const r=$('w').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
 const ruch=(x,y)=>{ax=Math.max(-1,Math.min(1,x*2-1));ay=Math.max(-1,Math.min(1,y*2-1));mp=[x,y];if(x>0&&x<1&&y>0&&y<1){if(last){const a=x-last[0],b=y-last[1],s=Math.hypot(a,b);if(s>.002){const R=cur==='szcz'?13:11,nn=Math.min(12,Math.ceil(s*30));ex.globalCompositeOperation='lighter';for(let i=1;i<=nn;i++){const X=(last[0]+a*i/nn)*108,Y=(last[1]+b*i/nn)*144,g=ex.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,`rgba(255,255,255,${cur==='szcz'?.55:.22})`);g.addColorStop(1,'rgba(255,255,255,0)');ex.fillStyle=g;ex.fillRect(0,0,108,144)}if(cur==='sum')mieszaj(x,y,Math.max(-.08,Math.min(.08,a))*420/7,Math.max(-.08,Math.min(.08,b))*420/7)}}last=[x,y]}else last=null};
 addEventListener('pointermove',e=>ruch(...at(e)),{passive:true});document.addEventListener('pointerleave',()=>{mp=[-1,-1];last=null});addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'){mp=[-1,-1];last=null}});
-const klik=(x,y)=>{pu.set([x,y,.0001,Math.random()+.1],pi*4);pi=(pi+1)%4;if(cur==='bass'&&on.bass[3])for(let i=0;i<22;i++)BB.push({x:(Math.random()-.5)*430,y:(Math.random()-.5)*430,r:9+Math.random()*26,t:-Math.random()*1.1,l:2+Math.random()*1.3,w:Math.random()*6})};
+const klik=(x,y)=>{pu.set([x,y,.0001,Math.random()+.1],pi*4);pi=(pi+1)%4;if(cur==='pst'&&on.pst[0]&&y<.5)LI.push({k:1,x:x*W,y:y*H,s:.5+Math.random()*.3,a:Math.random()*6,w:Math.random()*6,i:Math.random()*4|0,v:34});if(cur==='bass'&&on.bass[3])for(let i=0;i<22;i++)BB.push({x:(Math.random()-.5)*430,y:(Math.random()-.5)*430,r:9+Math.random()*26,t:-Math.random()*1.1,l:2+Math.random()*1.3,w:Math.random()*6})};
 K.addEventListener('click',e=>klik(...at(e)));
 const draw=dt=>{T+=calm?0:dt;const g=1-Math.exp(-dt*7);mx+=(ax-mx)*g;my+=(ay-my)*g;const ins=mp[0]>0&&mp[0]<1&&mp[1]>0&&mp[1]<1,ga=ins?mp:[.62+.25*Math.sin(T*.4),.45+.12*Math.cos(T*.5)];mq[0]+=(ga[0]-mq[0])*g;mq[1]+=(ga[1]-mq[1])*g;
  for(let i=0;i<4;i++){w4[i]+=(on[cur][i]-w4[i])*g;const j=i*4+2;if(pu[j]){pu[j]+=dt*(cur==='szcz'?1:cur==='marl'?.8:1);if(pu[j]>(cur==='szcz'?11:5))pu[j]=0}}
  ex.globalCompositeOperation='source-over';zan+=dt;const kr=cur==='szcz'?.5:.05;if(zan>kr){ex.fillStyle=`rgba(0,0,0,${cur==='szcz'?.05:1-Math.exp(-zan*1.5)})`;ex.fillRect(0,0,108,144);zan=0}
  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,eT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,en);if(cur==='sum')woda(dt);
  const U=G.U;gl.uniform1f(U.T,T);gl.uniform2f(U.m,mx,my);gl.uniform2f(U.mp,...(cur==='marl'?mp:mq));gl.uniform4fv(U.pu,pu);gl.uniform4f(U.f,...w4);gl.drawArrays(gl.TRIANGLES,0,3);
- if(cur==='marl'){sx.clearRect(0,0,W,H);if(w4[0]>.02)lawica(dt,w4[0])}else if(cur==='bass'){sx.clearRect(0,0,W,H);bable(dt)}
+ if(cur==='marl'){sx.clearRect(0,0,W,H);if(w4[0]>.02)lawica(dt,w4[0])}else if(cur==='pst'){sx.clearRect(0,0,W,H);if(w4[0]>.02&&lisc.complete)lisceL(dt,w4[0])}else if(cur==='bass'){sx.clearRect(0,0,W,H);bable(dt)}
  K.style.transform=`rotateY(${mx*8}deg) rotateX(${-my*6}deg)`;K.style.setProperty('--x',mx)};let zan=0;
 await sg(KA[Q.get('s')]?Q.get('s'):'marl');
 // za wolny komputer: mniejsza rozdzielczosc zamiast przycinania

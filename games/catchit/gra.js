@@ -10,17 +10,26 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 function pick(list,w){let x=Math.random()*list.reduce((s,i)=>s+(w(i)||0),0);for(const i of list)if((x-=w(i)||0)<0)return i;return list[list.length-1]}
 const VAL=[10,25,60,150,500,1500,5000,8000],MULT={n:1,t:2,u:5};
 // serie = paczki; gatunki: pre = przedrostek plikow i kluczy zapisu (bass bez przedrostka, zeby stare kolekcje zostaly)
-const SER=[{n:'Obiektyw',d:'Zdjęcia ryb z bliska: bass, sum, arapaima, szczupak i marlin.',on:1},{n:'Talia',d:'Stare karty do gry z rybami: miecznik, jesiotr, karp, nerka i błazenek jako Joker.',on:1},{n:'Chrom i diament',d:'Czarne ryby w ostrym fleszu, brokat i płynny chrom.'},{n:'Fala',d:'Rysunek z linii, które naprawdę płyną.'},{n:'Kolor',d:'Dziwne zdjęcia z kliszy: jedna ryba, jeden kolor.'}];
+const SER=[{n:'Obiektyw',d:'Zdjęcia ryb z bliska: bass, sum, arapaima, szczupak, marlin i pstrąg. W głębi krąży rekin.',on:1},{n:'Talia',d:'Stare karty do gry z rybami: miecznik, jesiotr, karp, nerka i błazenek jako Joker.',on:1},{n:'Chrom i diament',d:'Czarne ryby w ostrym fleszu, brokat i płynny chrom.'},{n:'Fala',d:'Rysunek z linii, które naprawdę płyną.'},{n:'Kolor',d:'Dziwne zdjęcia z kliszy: jedna ryba, jeden kolor.'}];
 const SP={bass:{ser:0,pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34],u:[1.35,1.5]}},
   sum:{ser:0,pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}},
   ara:{ser:0,pre:'ara-',name:'Arapaima',kg:{n:[38,112],t:[120,176],u:[180,196]}},
   szcz:{ser:0,pre:'szcz-',name:'Szczupak',kg:{n:[1,7.9],t:[8,14.8],u:[15,18]}},
   marl:{ser:0,pre:'marl-',name:'Marlin błękitny',kg:{n:[60,248],t:[250,478],u:[480,620]}},
+  pst:{ser:0,pre:'pst-',name:'Pstrąg potokowy',kg:{n:[.15,.95],t:[1,2.4],u:[2.5,5]}},
   mie:{ser:1,pre:'mie-',name:'Miecznik',kg:{n:[40,249],t:[250,439],u:[440,530]}},
   jes:{ser:1,pre:'jes-',name:'Jesiotr',kg:{n:[15,89],t:[90,159],u:[160,200]}},
   kar:{ser:1,pre:'kar-',name:'Karp królewski',kg:{n:[3,19.9],t:[20,34.9],u:[35,45]}},
   ner:{ser:1,pre:'ner-',name:'Nerka',kg:{n:[1.5,4.9],t:[5,6.4],u:[6.5,7]}},
   bla:{ser:1,pre:'bla-',name:'Błazenek',kg:{n:[.05,.14],t:[.15,.2],u:[.21,.25]}}};
+// Chase Card: rekiny nie maja rzadkosci ani wagi; zapis osobno (S.rek), zeby nie mieszaly sie z kartami ryb
+const REK=[['Żarłacz biały','Kliknij w niebo'],['Żarłacz błękitny','Kliknij w wodę'],['Żarłacz tygrysi','Rozchyl trawę myszką'],['Liksa','Przejedź po niej myszką'],['Rekin polarny','Zetrzyj szron'],['Rekin młot','Rusz myszką'],['Rekin wielorybi','Sypnij plankton'],['Kosogon','Kliknij'],['Wobbegong','Kliknij'],['Rekin goblin','Kliknij, żeby błysnąć fleszem']],REK_P=.004,REK_PTS=2000,REK_SER=0;
+const rekSrc=i=>`catchit/mini/rek-${i}.webp?v=33`,rekHave=()=>Object.keys(S.rek||{}).length;
+function shark(){   // najpierw komplet bez powtorek, potem powtorka = punkty
+  const R=S.rek=S.rek||{},left=REK.map((_,i)=>i).filter(i=>!R[i]),i=(left.length?left:REK.map((_,i)=>i))[Math.floor(Math.random()*(left.length||REK.length))],first=!R[i];
+  if(first)R[i]={n:1,d:stamp(),nr:'#0001'};else{R[i].n++;S.pts+=REK_PTS}
+  return {i,first,name:REK[i][0]};
+}
 const allKinds=()=>Object.keys(SP).length*8;
 const key=c=>SP[c.sp||'bass'].pre+c.r,unkey=k=>{const i=k.indexOf('-');return i<0?{sp:'bass',r:k}:{sp:k.slice(0,i),r:k.slice(i+1)}};
 /* ---------- zapis (kolekcja z poprzednich wersji zostaje) ---------- */
@@ -45,12 +54,12 @@ function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
     for(const [tier,e] of Object.entries(slot.best))record({sp,r,tier,kg:e.kg,d:e.d})}
 }
 const save=()=>{mem[KEY()]=S;try{localStorage.setItem(KEY(),JSON.stringify(S))}catch(e){}};
-const night=()=>{const h=new Date().getHours();return h>=22||h<6};   // Nocny lowca: poza Rejsem liczy sie prawdziwa godzina
+const night=()=>{const h=new Date().getHours();return h>=22||h<6},morning=()=>{const h=new Date().getHours();return h>=5&&h<10};   // Nocny lowca: poza Rejsem liczy sie prawdziwa godzina
 const idx=r=>RAR.findIndex(a=>a[0]===r),pc=v=>String(v).replace('.',',')+'%';
 // cena sprzedazy razem z cecha gatunku; dup = to byla powtorka
 function value(c){
   const sp=c.sp||'bass';let v=VAL[idx(c.r)]*MULT[c.tier];
-  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;if(sp==='szcz'&&c.night)v*=1.3;if(sp==='marl'&&c.kg)v*=1+.5*Math.max(0,Math.min(1,(c.kg-60)/560));
+  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;if(sp==='szcz'&&c.night)v*=1.3;if(sp==='pst'&&c.morn)v*=1.3;if(sp==='marl'&&c.kg)v*=1+.5*Math.max(0,Math.min(1,(c.kg-60)/560));
   if(c.x2)v*=2;
   return Math.round(v);
 }
@@ -149,7 +158,7 @@ function roll(ser,min,force){
   const r=force||pick(RAR,a=>idx(a[0])>=min?a[3]:0)[0];
   let tier=(test&&$('tTier').value)||pick(['n','t','u'],t=>TW[t]);if(tier==='u'&&idx(r)<2)tier='t';if(r==='x')tier='n';
   const list=Object.keys(SP).filter(k=>SP[k].ser===ser),want=test&&$('tSp').value,sp=list.includes(want)?want:pick(list,()=>1);
-  return {sp,r,tier,night:night(),kg:weigh(sp,tier),p:pc(+(RAR[idx(r)][3]/list.length).toFixed(3))};
+  return {sp,r,tier,night:night(),morn:morning(),kg:weigh(sp,tier),p:pc(+(RAR[idx(r)][3]/list.length).toFixed(3))};
 }
 const weigh=(sp,tier)=>{const k=rnd(...SP[sp].kg[tier]);return +k.toFixed(k<2?2:1)};
 function number(c){const k=key(c);S.nr[k]=(S.nr[k]||0)+1;c.nr='#'+String(S.nr[k]).padStart(4,'0')}
@@ -165,6 +174,7 @@ function openPacks(ser,n){
     const x2=S.gold>0;if(x2)S.gold--;else if(Math.random()<GOLD_P){S.gold=GOLD_N;toast(`✨ Złota chwila! ${GOLD_N} następne paczki: podwójna cena powtórek`)}
     cs.sort((a,b)=>idx(a.r)-idx(b.r));
     for(const c of cs){if(x2)c.x2=true;Object.assign(c,{d:stamp(),net:'Paczka '+SER[ser].n});take(c)}
+    if(ser===REK_SER&&(test&&$('tRek').value||Math.random()<REK_P))cs.rek=shark();
     S.casts++;gain(8);out.push(cs);
   }
   if(paid)count('paid',paid);save();ui();return out;
@@ -178,7 +188,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
 const mini=c=>key(c)+(SP[c.sp].ser||c.r==='x'?'n':c.tier);
-const src=c=>`catchit/mini/${mini(c)}.webp?v=32`;
+const src=c=>`catchit/mini/${mini(c)}.webp?v=33`;
 const thumb=c=>{const k=mini(c);return cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=src(c)})};
 async function card(c){
   const [img]=await Promise.all([thumb(c),OKAZ.ready]);
@@ -231,6 +241,10 @@ function view(c){
   $('viewName').textContent=SP[c.sp].name+' · '+r[1]+(SP[c.sp].ser&&c.nr?` · ${c.nr} · ${String(c.d).split(',')[0]}`:'');$('view').append(frameEl);$('view').hidden=false;
   history.pushState({card:1},'');
 }
+function viewRek(i){
+  if(frameEl)return;const e=(S.rek||{})[i]||{};frameEl=document.createElement('iframe');frameEl.title='Karta '+REK[i][0];
+  frameEl.src='catchit/rekin.html?'+new URLSearchParams({s:i,nr:e.nr||'',d:e.d||''});$('viewName').textContent=`${REK[i][0]} · ${REK[i][1]}`;$('view').append(frameEl);$('view').hidden=false;history.pushState({card:1},'');
+}
 function closeView(){if(!frameEl)return;frameEl.remove();frameEl=null;$('view').hidden=true}
 $('viewX').onclick=()=>history.back();
 addEventListener('popstate',closeView);
@@ -242,6 +256,7 @@ for(const [id,n] of [['','Wszystkie'],...SER.map((s,i)=>[String(i),s.n]).filter(
   b.onclick=()=>{serTab=id;$('spFilter').value='';for(const x of $('spTabs').children)x.setAttribute('aria-pressed',x===b);binder()};$('spTabs').append(b);
 }
 for(const [k,s] of Object.entries(SP)){$('spFilter').add(new Option(s.name,k));$('tSp').add(new Option(s.name,k))}
+$('spFilter').add(new Option('Rekiny (Chase Card)','rek'));
 $('spFilter').onchange=()=>binder();
 for(const r of RAR)$('rFilter').add(new Option(r[1],r[0]));
 $('rFilter').onchange=()=>binder();
@@ -257,7 +272,7 @@ async function binder(){
   const total=Object.keys(SP).reduce((a,sp)=>a+RAR.filter(r=>owns(sp,r[0])).length,0),max=allKinds();
   $('progress').firstElementChild.style.width=(total/max*100)+'%';
   for(const sp of Object.keys(SP)){
-   const head=document.createElement('li');head.className='sp';let mine=0;out.push(head);
+   const head=document.createElement('li');head.className='sp';head.dataset.ser=SP[sp].ser;let mine=0;out.push(head);
    const shown=(!serTab||+serTab===SP[sp].ser)&&(!$('spFilter').value||$('spFilter').value===sp);
    for(const r of RAR){
     const [k,name,color]=r,slot=S.col[SP[sp].pre+k],tiers=slot?['u','t','n'].filter(t=>slot.best[t]):[];
@@ -280,6 +295,14 @@ async function binder(){
    }
    const badges=SETS.filter(s=>(S.claim||{})[sp+s.id]).map(s=>s.id==='full'?' 🏆':' ⭐').join('');
    head.textContent=`${SP[sp].name} ${mine}/8${badges}`;head.hidden=!shown;
+  }
+  if((!serTab||+serTab===REK_SER)&&!only&&(!$('spFilter').value||$('spFilter').value==='rek')){
+   const head=document.createElement('li');head.className='sp';head.textContent=`Rekiny, Chase Card ${rekHave()}/${REK.length}`;const rk=[head];
+   REK.forEach(([name],i)=>{const e=(S.rek||{})[i],li=document.createElement('li'),b=document.createElement('button');li.style.setProperty('--c','#bfe3ee');b.type='button';b.className='mini';
+    if(e||all){const im=new Image();im.src=rekSrc(i);im.alt='';im.loading='lazy';b.append(im);b.setAttribute('aria-label','Obejrzyj kartę '+name);b.onclick=()=>viewRek(i)}
+    else{b.classList.add('locked');b.disabled=true;b.textContent='?';b.setAttribute('aria-label','Rekin '+(i+1)+': jeszcze go nie masz')}
+    li.append(b);li.insertAdjacentHTML('beforeend',`<b>${e||all?name:'Rekin '+(i+1)}</b><small>${e?'masz: '+e.n:'jeszcze go nie masz'}</small>`);rk.push(li)});
+   const at=out.findIndex(x=>x.className==='sp'&&x.dataset.ser==='1');out.splice(at<0?out.length:at,0,...rk);
   }
   if(v!==bv)return;
   $('grid').replaceChildren(...out);$('count').textContent=`Kolekcja ${have}/${allKinds()} · otwarte paczki: ${S.casts}`;
@@ -313,7 +336,7 @@ $('rst').onclick=()=>{if(!test)return;S=fresh();migrate();save();ui();show('open
 const sndLabel=()=>$('snd').textContent=muted?'🔇':'🔊';
 $('snd').onclick=()=>{muted=!muted;try{localStorage.setItem('catchit.mute',muted?'1':'0')}catch(e){}sndLabel()};
 sndLabel();
-window.GRA={RAR,SP,SER,COST,UP,FREE_MAX,PQ,HOT,idx,key,unkey,card,src,view,show,value,cost,afford,openPacks,sellBatch,batchValue,canUp,buyUp,upgrade,spares,toast,
+window.GRA={REK,REK_P,REK_PTS,REK_SER,rekSrc,viewRek,RAR,SP,SER,COST,UP,FREE_MAX,PQ,HOT,idx,key,unkey,card,src,view,show,value,cost,afford,openPacks,sellBatch,batchValue,canUp,buyUp,upgrade,spares,toast,
   get S(){return S},muted:()=>muted,hold(x){toastHold=x;if(!x&&!toastOn&&toastQ.length)nextToast()},night,gratis,
   clock(){const l=freeLeft();return l<FREE_MAX?Math.max(0,Math.ceil((S.free.t+FREE_MS-Date.now())/1000)):0}};
 migrate();save();

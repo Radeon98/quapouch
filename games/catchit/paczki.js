@@ -3,10 +3,10 @@
 'use strict';
 const G=window.GRA,{RAR,SP,SER,UP,PQ}=G,$=i=>document.getElementById('pz-'+i),nf=n=>n.toLocaleString('pl-PL'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el=(h,p)=>{const d=document.createElement('template');d.innerHTML=h.trim();const n=d.content.firstChild;if(p)p.append(n);return n};
-const ix=G.idx,col=i=>RAR[i][2],PK=(i,q=0)=>`catchit/paczki/p${i+1}${['','e','l'][q]}.webp?v=32`,FISH=k=>`catchit/paczki/f-${k}.webp`,kart=n=>n+' '+pl(n,'karta','karty','kart'),pl=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c,lusk=n=>n+' '+pl(n,'łuska','łuski','łusek');
+const ix=G.idx,col=i=>RAR[i][2],PK=(i,q=0)=>`catchit/paczki/p${i+1}${['','e','l'][q]}.webp?v=33`,FISH=k=>`catchit/paczki/f-${k}.webp`,kart=n=>n+' '+pl(n,'karta','karty','kart'),pl=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c,lusk=n=>n+' '+pl(n,'łuska','łuski','łusek');
 document.getElementById('open').innerHTML=`<div id="pz-shop"><div id="pz-flow"></div><h2 id="pz-sn"></h2><p id="pz-sd"></p><p id="pz-in"></p><div id="pz-hot" class="hot"></div>
 <div class="seg2" role="group" aria-label="Sposób otwierania"><button type="button" data-m="p">Ruletka</button><button type="button" data-m="b">Trzy bębny</button><button type="button" data-m="s">Standardowe</button></div><div class="bt" id="pz-sb"></div>
-<details><summary>Szanse</summary><ul>${PQ.map(q=>`<li><span style="color:${q[1]}">${q[0]}, ${kart(q[3])}</span><span>${q[2]}%</span></li>`).join('')}</ul><p>W Epickiej paczce jedna karta jest co najmniej Rzadka, a w Legendarnej co najmniej Epicka. Najdalej dziesiąta paczka z rzędu jest lepsza niż Zwykła.</p><ul>${RAR.map(r=>`<li><span style="color:${r[2]}">${r[1]}</span><span>${String(r[3]).replace('.',',')}%</span></li>`).join('')}</ul></details></div>`;
+<details><summary>Szanse</summary><ul>${PQ.map(q=>`<li><span style="color:${q[1]}">${q[0]}, ${kart(q[3])}</span><span>${q[2]}%</span></li>`).join('')}</ul><p>W Epickiej paczce jedna karta jest co najmniej Rzadka, a w Legendarnej co najmniej Epicka. Najdalej dziesiąta paczka z rzędu jest lepsza niż Zwykła.</p><ul>${RAR.map(r=>`<li><span style="color:${r[2]}">${r[1]}</span><span>${String(r[3]).replace('.',',')}%</span></li>`).join('')}</ul><p>Do paczki Obiektywu może też wpłynąć rekin: ${String(G.REK_P*100).replace('.',',')}%. Jest ich ${G.REK.length} i nie powtarzają się, dopóki nie masz kompletu.</p></details></div>`;
 document.getElementById('up').innerHTML=`<div id="pz-up"><div><h2>Twoje karty</h2><p>Wybierz kartę, którą masz co najmniej 2 razy. Jedna sztuka zawsze zostaje.</p><div id="pz-own"></div></div>
 <div id="pz-upP"><div class="tw" id="pz-tw"></div><div id="pz-pl"></div><p class="hint2">Łuski dostajesz za ryby złowione w Rejsie: od 1 za Zwykłą do 40 za Sekretną. Sekretnej i Kliszy nie da się ulepszyć, trafisz je tylko w paczkach.</p></div></div>`;
 const root=el('<div class="pz" id="pz-sc"></div>',document.body);
@@ -121,7 +121,10 @@ async function tear(ps,n){
     await Promise.all(cs.map(c=>c.up));if(run!==me)return;$('skip').hidden=false;
     if(mode==='s')await cards(ps[ids[0]],cs,n,me);else{an(ps[ids[0]],[{opacity:n===1?1:0},{opacity:0}],{duration:220});ps[ids[0]].style.visibility='hidden';if(mode==='b')await drums(cs,n,me);else await strips(cs,n,me)}
     if(run!==me)return;
+    for(const i of ids)if(all[i].rek){await rekin(all[i].rek,all[i],me);if(run!==me)return}
   }
+  // pominiete paczki: rekina i tak pokazujemy
+  for(const cs of all)if(cs.rek&&!cs.rek.seen){await rekin(cs.rek,cs,me);if(run!==me)return}
   me.skip=true;await Promise.all(flat.map(c=>c.up));if(run===me)summary(flat,n,all);
 }
 const unhide=p=>{p.getAnimations().filter(a=>a.effect.getKeyframes().some(k=>'opacity'in k)).forEach(a=>a.cancel());p.style.opacity=''};
@@ -191,6 +194,28 @@ async function show(c,n,me){
   if(!me.skip)await tap(c.i>3?0:n===1?1200+c.i*250:750+c.i*200,c.i>3?'Dalej':null);if(run!==me)return;
   an(N,[{opacity:1},{opacity:0}],{duration:110});await an(v,[{opacity:1},{opacity:0}],{duration:160});v.remove();$('fx').textContent='';$('reels').style.opacity='';
 }
+/* rekin: pletwa krazy wokol karty, potem zarlacz ja polyka i zostawia swoja */
+async function rekin(k,cs,me){
+  k.seen=1;me.skip=false;const W=innerWidth,H=$('st').clientHeight,c=cs[cs.length-1],cw=Math.min(W*.5,H*.34,270);for(const i of['row','nm','mt'])$(i).textContent='';$('reels').hidden=$('be').hidden=true;$('fx').textContent='';$('skip').hidden=$('all').hidden=true;$('st').style.setProperty('--cw',cw+'px');
+  $('ps').querySelectorAll('.cv').forEach(x=>x.remove());$('ps').querySelectorAll('.pk').forEach(p=>p.style.visibility='hidden');kol('#0d5a7a',.9);an($('dk'),[{opacity:0},{opacity:.72}],{duration:700});
+  const v=el(`<div class="cv g" style="--k:${c.c}"><img src="${c.url}" alt=""></div>`,$('ps')),sea=el('<div class="sea"><i></i><i></i><svg viewBox="0 0 120 80"><path d="M118 80C90 64 70 28 26 3 40 32 34 58 6 80Z"/><path class="bl" d="M118 80C90 64 70 28 26 3 62 32 78 62 92 80Z"/></svg></div>',$('ps'));
+  if(!calm)v.animate([{translate:'0 -7px',rotate:'-1.6deg'},{translate:'0 7px',rotate:'1.6deg'}],{duration:1500,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
+  an(sea,[{opacity:0,transform:'translateY(60px)'},{opacity:1,transform:'none'}],{duration:800});await an(v,[{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'none'}],{duration:500});if(run!==me)return;
+  $('mt').className='duzy';$('mt').textContent='Coś tu pływa…';const fin=sea.querySelector('svg');
+  for(let j=0;j<2;j++){heart();setTimeout(()=>run===me&&heart(),620);await an(fin,[{transform:`translateX(${j?W*1.05:-W*.2}px) scaleX(${j?-1:1})`},{transform:`translateX(${j?-W*.2:W*1.05}px) scaleX(${j?-1:1})`}],{duration:j?1150:1750,easing:'linear'});if(run!==me)return;await wait(j?480:160)}
+  $('mt').textContent='';const sw=Math.max(cw*3.3,Math.min(W*1.05,980)),s=el(`<img class="shk" src="catchit/paczki/rekin.webp" alt="" style="width:${sw}px">`,$('ps'));await s.decode().catch(()=>{});if(run!==me)return;
+  // pysk jest 4% od prawej krawedzi i na 54% wysokosci
+  const sh=sw*431/816,y=-sh*.54,hit=-sw*.90,T=(x,q,r)=>`translate(${x}px,${y+q}px) rotate(${r}deg)`;noise(.9,.34,160,900,.7);
+  await an(s,[{transform:T(-W/2-sw*1.05,H*.20,-13)},{transform:T(hit-cw*.1,0,-5)}],{duration:620,easing:'cubic-bezier(.5,0,.9,.6)'});if(run!==me)return;
+  blysk(.8,420);wstrzas(2.4);iskry(260,'#dff3fa',.5,.46,1.15);noise(.5,.6,900,120,.6);tone(54,.9,.42,'sine',0,28);sfx.shut();v.getAnimations().forEach(a=>a.pause());
+  const d=W/2+sw*1.1;an(v,[{transform:'none',clipPath:'inset(0 0 0 0)'},{transform:`translate(${d*.16}px,-4px) rotate(9deg) scale(.82)`,clipPath:'inset(0 0 0 46%)',offset:.16},{transform:`translate(${d*.3}px,-8px) rotate(14deg) scale(.6)`,clipPath:'inset(0 0 0 100%)',offset:.34},{transform:`translate(${d*.3}px,-8px) scale(.6)`,clipPath:'inset(0 0 0 100%)'}],{duration:900,easing:'linear'});
+  await an(s,[{transform:T(hit-cw*.1,0,-5)},{transform:T(d-sw*.5,-H*.12,-9)}],{duration:900,easing:'cubic-bezier(.3,.3,.7,1)'});if(run!==me)return;s.remove();v.remove();an(sea,[{opacity:1},{opacity:0}],{duration:400});await wait(380);if(run!==me)return;sea.remove();
+  const bw=Math.min(W*.74,(H-235)*.72,400);$('st').style.setProperty('--cw',bw+'px');const z=el(`<div class="cv g o" style="--k:#bfe3ee"><img src="${G.rekSrc(k.i)}" alt="${k.name}"></div>`,$('ps'));await z.firstChild.decode().catch(()=>{});if(run!==me)return;
+  blysk(.95,800);wstrzas(1.6);kol('#bfe3ee',.8);sfx.hit(6);iskry(380,'#bfe3ee',.5,.44,1.2);const g=el('<i class="ry"></i>',$('fx'));$('fx').style.setProperty('--k','#bfe3ee');an(g,[{opacity:0},{opacity:.5}],{duration:600});if(!calm)g.animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:60000,iterations:Infinity});
+  const N=$('nm');N.style.setProperty('--k','#bfe3ee');N.innerHTML=`<span>Rekin ${k.i+1}/${G.REK.length}</span> · ${k.name}<small>${k.first?'Nowa karta. Połknięta karta też jest Twoja':`Powtórka: +${nf(G.REK_PTS)} pkt`}</small>`;an(N,[{opacity:0},{opacity:1}],{duration:200});
+  await an(z,[{transform:'scale(.5)',filter:'brightness(5)'},{transform:'scale(1.13)',filter:'brightness(1.3)',offset:.6},{transform:'none',filter:'none'}],{duration:640});await wait(250);iskry(150,'#fff',.3,.32,.8);
+  await tap(0,'Dalej');if(run!==me)return;an(N,[{opacity:1},{opacity:0}],{duration:110});an($('dk'),[{opacity:.72},{opacity:0}],{duration:250});await an(z,[{opacity:1},{opacity:0}],{duration:160});z.remove();$('fx').textContent='';$('mt').className='';kol('#4a6a92',0);$('skip').hidden=false;$('all').hidden=last===1;if(me.all)me.skip=true;
+}
 function effect(c,me){
   const F=$('fx');F.textContent='';F.style.setProperty('--k',c.c);const i=c.i,m=i<2?'-':i<4?'b':i===4?'a':i===5?'c':i===6?'ab':'c',P=.25+.1*i;
   an(el('<i class="gl"></i>',F),[{opacity:0,transform:'scale(.4)'},{opacity:Math.min(.75,.16+.09*i),transform:'none'}],{duration:500});
@@ -219,8 +244,9 @@ async function reveal(p,c,slot,n,me){
 }
 function summary(cs,n,all){
   run=null;act=null;clean();scene('sum');$('sum').scrollTop=0;cs=cs.slice().sort((a,b)=>b.i-a.i);const neu=cs.filter(c=>c.first).length;
-  const m=cs.length,best=all.filter(a=>a.q).length;$('sh').textContent=m===1?(neu?'Nowa karta!':'Powtórka'):`${n===1?PQ[all[0].q][0]:n+' paczek'+(best?`, w tym lepsze: ${best}`:'')}: ${kart(m)}`+(neu?`, ${neu} ${pl(neu,'nowa','nowe','nowych')}`:'');hot('hot2');
+  const rk=all.map(a=>a.rek).filter(Boolean),m=cs.length+rk.length,best=all.filter(a=>a.q).length;$('sh').textContent=rk.length?(rk.length>1?'Rekiny!':`Rekin! ${rk[0].name}`):m===1?(neu?'Nowa karta!':'Powtórka'):`${n===1?PQ[all[0].q][0]:n+' paczek'+(best?`, w tym lepsze: ${best}`:'')}: ${kart(m)}`+(neu?`, ${neu} ${pl(neu,'nowa','nowe','nowych')}`:'');hot('hot2');
   $('sg').className=m===1?'one':m<6?'five':'';$('sg').style.setProperty('--m',m);$('sg').textContent='';
+  for(const k of rk){const b=el(`<button type="button" class="cd" style="--k:#bfe3ee"><img src="${G.rekSrc(k.i)}" alt=""><span>${k.name}</span><small>${k.first?'Nowa':`+${nf(G.REK_PTS)} pkt`}</small></button>`,$('sg'));b.setAttribute('aria-label','Obejrzyj: '+k.name);b.onclick=()=>G.viewRek(k.i)}
   for(const c of cs){const b=el(`<button type="button" class="cd" style="--k:${c.c}"><img src="${c.url}" alt=""><span>${RAR[c.i][1]}${c.tier==='t'?' · Trofeum':c.tier==='u'?' · Unikat':''}</span><small>${c.first?'Nowa':'Powtórka'}</small></button>`,$('sg'));b.setAttribute('aria-label',`Obejrzyj: ${RAR[c.i][1]}, ${SP[c.sp].name}`);b.onclick=()=>G.view(c)}
   const B=$('sbr');B.textContent='';
   el('<button type="button" class="go">Zatrzymaj</button>',B).onclick=()=>scene('');
