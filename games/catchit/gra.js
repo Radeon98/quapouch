@@ -1,8 +1,10 @@
 (()=>{
 'use strict';
-// szanse na kazda karte w paczce; piata karta jest co najmniej Niepospolita
+// szanse na kazda karte w paczce
 const RAR=[['z','Zwykła','#aeb6c0',55],['n','Niepospolita','#4ade80',28],['r','Rzadka','#4aa8ff',12],['e','Epicka','#b565ff',4],['l','Legendarna','#f7c948',.8],['m','Mityczna','#ff2d55',.17],['s','Sekretna','#ffd9ae',.025],['x','Klisza','#ff6a5e',.005]];
-const COST=300,PER=5,UP=[0,6,15,40,110,300];   // cena paczki, kart w paczce, ceny ulepszaczy w luskach (na rzadkosc 1..5)
+const COST=90,UP=[0,6,15,40,110,300];   // cena paczki, ceny ulepszaczy w luskach (na rzadkosc 1..5)
+// rodzaje paczek: nazwa, kolor, szansa, liczba kart; lepsza paczka ujawnia sie dopiero przy otwieraniu
+const PQ=[['Zwykła paczka','#aeb6c0',88,1],['Epicka paczka','#b565ff',10,2],['Legendarna paczka','#f7c948',2,5]],HOT=9;
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 function pick(list,w){let x=Math.random()*list.reduce((s,i)=>s+(w(i)||0),0);for(const i of list)if((x-=w(i)||0)<0)return i;return list[list.length-1]}
@@ -32,8 +34,11 @@ function load(){
 }
 let S=load();
 function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
-  if(!S.packs){   // v0.31: skrzynki -> paczki; darmowe skrzynki zamieniaja sie w paczki
-    S.packs=1;S.sc=S.sc||0;S.it=S.it||{};S.fp=(S.fp||0)+(S.gift||0)*2+(S.giftF||0);S.gift=S.giftF=0;S.pity=0;S.free={n:FREE_MAX,t:Date.now()};
+  if(!S.packs){   // v0.29: skrzynki -> paczki; darmowe skrzynki zamieniaja sie w paczki
+    S.packs=1;S.sc=S.sc||0;S.it=S.it||{};S.fp=(S.fp||0)+(S.gift||0)*2+(S.giftF||0);S.gift=S.giftF=0;S.free={n:FREE_MAX,t:Date.now()};
+  }
+  if(!S.one){   // v0.32: paczki po 1 karcie; zapas darmowych liczy sie potrojnie, licznik gwarancji przechodzi w goraczke
+    S.one=1;S.fp=(S.fp||0)*3;if(S.free)S.free.n=Math.min(FREE_MAX,S.free.n*3);S.hot=Math.min(HOT,S.pity||0);delete S.pity;
   }
   if(S.hits)return;S.hits={};S.rec={};
   for(const [k,slot] of Object.entries(S.col)){const {sp,r}=unkey(k);S.hits[r]=(S.hits[r]||0)+(slot.count||0);
@@ -50,7 +55,7 @@ function value(c){
   return Math.round(v);
 }
 /* ---------- darmowe paczki, gwarancja, zlota chwila, poziom, seria dni ---------- */
-const FREE_MAX=3,FREE_MS=60*60e3,PITY=10,GOLD_P=.02,GOLD_N=2,STREAK=[30,45,60,90,120,150,0];
+const FREE_MAX=9,FREE_MS=20*60e3,GOLD_P=.01,GOLD_N=4,STREAK=[30,45,60,90,120,150,0];
 const TITLES=['Żółtodziób','Amator','Spławikowy','Wędkarz','Łowca','Szyper','Kapitan','Legenda jeziora'];
 function freeLeft(){
   const now=Date.now(),f=S.free||(S.free={n:FREE_MAX,t:now});
@@ -81,17 +86,17 @@ function streak(){
 }
 function claimStreak(){
   const {n,done}=streak();if(done)return;
-  if(n===7)S.fp=(S.fp||0)+2;else S.pts+=STREAK[n-1];
+  if(n===7)S.fp=(S.fp||0)+6;else S.pts+=STREAK[n-1];
   S.streak={d:dayKey(),n};
 }
 
 /* ---------- zadania dzienne, rekordy, komplety ---------- */
 const QUESTS=[
- {id:'o10',n:'Zdobądź 15 kart z paczek',k:'open',need:15,pts:100},
+ {id:'o10',n:'Zdobądź 6 kart z paczek',k:'open',need:6,pts:100},
  {id:'r1',n:'Traf kartę Rzadką lub lepszą',k:'rare',need:1,pts:80},
  {id:'s5',n:'Sprzedaj 5 kart',k:'sell',need:5,pts:60},
  {id:'t1',n:'Zdobądź Trofeum albo Unikat',k:'big',need:1,pts:80},
- {id:'p3',n:'Otwórz 3 płatne paczki',k:'paid',need:3,pts:120},
+ {id:'p3',n:'Otwórz 3 płatne paczki',k:'paid',need:3,pts:60},
  {id:'g3',n:'Zdobądź 3 różne gatunki',k:'sp',need:3,pts:70}];
 const SETS=[{id:'basic',n:'Komplet podstawowy (Zwykła do Epickiej)',r:['z','n','r','e'],pts:500},{id:'full',n:'Pełny komplet (Zwykła do Sekretnej)',r:['z','n','r','e','l','m','s'],pts:5000}];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -123,7 +128,7 @@ function rewards(){
   const {n,done}=streak(),box=$('streak');
   box.innerHTML=STREAK.map((p,i)=>`<li class="${i+1<n||(done&&i+1===n)?'got':i+1===n?'now':''}"><small>Dzień ${i+1}</small><b>${p||'🎁'}</b></li>`).join('');
   $('streakBtn').disabled=done;
-  $('streakBtn').textContent=done?'Odebrane, wróć jutro':n===7?'Odbierz 2 darmowe paczki':`Odbierz ${STREAK[n-1]} pkt`;
+  $('streakBtn').textContent=done?'Odebrane, wróć jutro':n===7?'Odbierz 6 darmowych paczek':`Odbierz ${STREAK[n-1]} pkt`;
   const item=(title,sub,done,got,pts,claim)=>{
     const li=document.createElement('li');li.className='task'+(got?' got':'');
     li.innerHTML=`<div><b>${title}</b><small>${sub}</small></div>`;
@@ -154,13 +159,13 @@ function openPacks(ser,n){
   if(!afford(n)||!SER[ser].on)return null;
   const paid=Math.max(0,n-gratis());pay(n);const out=[];
   for(let i=0;i<n;i++){
-    const f=test?$('force').value:'',sure=(S.pity||0)>=PITY-1,cs=[];
-    for(let j=0;j<PER;j++)cs.push(roll(ser,j===PER-1?(sure?3:1):0,f));
-    S.pity=cs.some(c=>idx(c.r)>=3)?0:(S.pity||0)+1;
+    const f=test?$('force').value:'',tq=test?$('tPq').value:'',q=tq?+tq:PQ.indexOf(pick((S.hot||0)>=HOT?PQ.slice(1):PQ,a=>a[2])),m=PQ[q][3],cs=[];
+    for(let j=0;j<m;j++)cs.push(roll(ser,q&&j===m-1?q+1:0,f));
+    S.hot=q?0:Math.min(HOT,(S.hot||0)+1);cs.q=q;
     const x2=S.gold>0;if(x2)S.gold--;else if(Math.random()<GOLD_P){S.gold=GOLD_N;toast(`✨ Złota chwila! ${GOLD_N} następne paczki: podwójna cena powtórek`)}
     cs.sort((a,b)=>idx(a.r)-idx(b.r));
     for(const c of cs){if(x2)c.x2=true;Object.assign(c,{d:stamp(),net:'Paczka '+SER[ser].n});take(c)}
-    S.casts++;gain(25);out.push(cs);
+    S.casts++;gain(8);out.push(cs);
   }
   if(paid)count('paid',paid);save();ui();return out;
 }
@@ -173,7 +178,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
 const mini=c=>key(c)+(SP[c.sp].ser||c.r==='x'?'n':c.tier);
-const src=c=>`catchit/mini/${mini(c)}.webp?v=31`;
+const src=c=>`catchit/mini/${mini(c)}.webp?v=32`;
 const thumb=c=>{const k=mini(c);return cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=src(c)})};
 async function card(c){
   const [img]=await Promise.all([thumb(c),OKAZ.ready]);
@@ -308,7 +313,7 @@ $('rst').onclick=()=>{if(!test)return;S=fresh();migrate();save();ui();show('open
 const sndLabel=()=>$('snd').textContent=muted?'🔇':'🔊';
 $('snd').onclick=()=>{muted=!muted;try{localStorage.setItem('catchit.mute',muted?'1':'0')}catch(e){}sndLabel()};
 sndLabel();
-window.GRA={RAR,SP,SER,COST,PER,UP,FREE_MAX,PITY,idx,key,unkey,card,src,view,show,value,cost,afford,openPacks,sellBatch,batchValue,canUp,buyUp,upgrade,spares,toast,
+window.GRA={RAR,SP,SER,COST,UP,FREE_MAX,PQ,HOT,idx,key,unkey,card,src,view,show,value,cost,afford,openPacks,sellBatch,batchValue,canUp,buyUp,upgrade,spares,toast,
   get S(){return S},muted:()=>muted,hold(x){toastHold=x;if(!x&&!toastOn&&toastQ.length)nextToast()},night,gratis,
   clock(){const l=freeLeft();return l<FREE_MAX?Math.max(0,Math.ceil((S.free.t+FREE_MS-Date.now())/1000)):0}};
 migrate();save();
