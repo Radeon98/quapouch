@@ -31,7 +31,7 @@ function load(){
 }
 let S=load();
 function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
-  if(!S.packs){   // v0.29: skrzynki -> paczki; darmowe skrzynki zamieniaja sie w paczki
+  if(!S.packs){   // v0.30: skrzynki -> paczki; darmowe skrzynki zamieniaja sie w paczki
     S.packs=1;S.sc=S.sc||0;S.it=S.it||{};S.fp=(S.fp||0)+(S.gift||0)*2+(S.giftF||0);S.gift=S.giftF=0;S.pity=0;S.free={n:FREE_MAX,t:Date.now()};
   }
   if(S.hits)return;S.hits={};S.rec={};
@@ -172,7 +172,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
 const mini=c=>key(c)+(SP[c.sp].ser||c.r==='x'?'n':c.tier);
-const src=c=>`catchit/mini/${mini(c)}.webp?v=29`;
+const src=c=>`catchit/mini/${mini(c)}.webp?v=30`;
 const thumb=c=>{const k=mini(c);return cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=src(c)})};
 async function card(c){
   const [img]=await Promise.all([thumb(c),OKAZ.ready]);
@@ -215,7 +215,7 @@ function upgrade(kk){
   add(c,1);record(c);S.hits[c.r]=(S.hits[c.r]||0)+1;if(idx(c.r)>=2)count('rare');save();ui();return c;
 }
 /* ---------- binder i podglad z bliska ---------- */
-const pageOf=c=>SP[c.sp].ser?`talia-karta.html?s=${c.sp}&r=${c.r}&`:c.r==='x'?`${c.sp}-klisza.html?`:`${c.sp}-karta.html?r=${c.r}&`;
+const pageOf=c=>SP[c.sp].ser?`talia-karta.html?s=${c.sp}&r=${c.r}&`:c.r==='x'?`${c.sp}-klisza.html?`:c.r==='s'?`sekretna.html?s=${c.sp}&`:`${c.sp}-karta.html?r=${c.r}&`;
 const TN={n:'Zwykła ryba',t:'Trofeum',u:'Unikat'};
 let frameEl=null;
 function view(c){
