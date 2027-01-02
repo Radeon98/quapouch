@@ -18,9 +18,10 @@
     szcz: {min:1, max:15, ticks:[4,8,15], dec:1, kg:r => ({z:3.2,n:3.8,r:4.6,e:5.4,l:6.1,m:6.8,s:7.4,x:7.4})[r], t:11.2, u:16.4},
     marl: {min:50, max:480, ticks:[150,250,480], dec:0, kg:r => ({z:118,n:134,r:156,e:178,l:197,m:212,s:231,x:231})[r], t:368, u:534},
     pst:  {min:.1, max:2.5, ticks:[.5,1,2.5], dec:2, kg:r => ({z:.34,n:.42,r:.55,e:.63,l:.78,m:.9,s:.94,x:.62})[r], t:1.6, u:3.4},
+    pla:  {min:10, max:160, ticks:[50,90,160], dec:0, kg:r => ({z:34,n:42,r:55,e:63,l:78,m:86,s:88,x:62})[r], t:118, u:190},
     mie: {kg:() => 150, t:330, u:480}, jes: {kg:() => 55, t:110, u:170}, kar: {kg:() => 12, t:26, u:38}, ner: {kg:() => 3.6, t:5.6, u:6.8}, bla: {kg:() => .1, t:.18, u:.23}
   };
-  const TRAIT = {bass:'Stadny · powtórki +25%', sum:'Tłuścioch · Trofeum i Unikat +25%', marl:'Waga ciężka · do +50% za wagę', szcz:'Nocny łowca · w nocy +30%', pst:'Ranny ptaszek · rano +30%', ara:'Olbrzym · +15 pkt przy sprzedaży'};
+  const TRAIT = {bass:'Stadny · powtórki +25%', sum:'Tłuścioch · Trofeum i Unikat +25%', marl:'Waga ciężka · do +50% za wagę', szcz:'Nocny łowca · w nocy +30%', pla:'Szybownik · w weekend +40%', pst:'Ranny ptaszek · rano +30%', ara:'Olbrzym · +15 pkt przy sprzedaży'};
   function sample(r, t, sp) {
     sp = sp || window.SP || 'bass'; const F = SP[sp];
     return {sp, kg: t === 't' ? F.t : t === 'u' ? F.u : F.kg(r), d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};

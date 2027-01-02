@@ -10,13 +10,14 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 function pick(list,w){let x=Math.random()*list.reduce((s,i)=>s+(w(i)||0),0);for(const i of list)if((x-=w(i)||0)<0)return i;return list[list.length-1]}
 const VAL=[10,25,60,150,500,1500,5000,8000],MULT={n:1,t:2,u:5};
 // serie = paczki; gatunki: pre = przedrostek plikow i kluczy zapisu (bass bez przedrostka, zeby stare kolekcje zostaly)
-const SER=[{n:'Obiektyw',d:'Zdjęcia ryb z bliska: bass, sum, arapaima, szczupak, marlin i pstrąg. W głębi krąży rekin.',on:1},{n:'Talia',d:'Stare karty do gry z rybami: miecznik, jesiotr, karp, nerka i błazenek jako Joker.',on:1},{n:'Chrom i diament',d:'Czarne ryby w ostrym fleszu, brokat i płynny chrom.'},{n:'Fala',d:'Rysunek z linii, które naprawdę płyną.'},{n:'Kolor',d:'Dziwne zdjęcia z kliszy: jedna ryba, jeden kolor.'}];
+const SER=[{n:'Obiektyw',d:'Zdjęcia ryb z bliska: bass, sum, arapaima, szczupak, marlin, pstrąg i płaszczka. W głębi krąży rekin.',on:1},{n:'Talia',d:'Stare karty do gry z rybami: miecznik, jesiotr, karp, nerka i błazenek jako Joker.',on:1},{n:'Chrom i diament',d:'Czarne ryby w ostrym fleszu, brokat i płynny chrom.'},{n:'Fala',d:'Rysunek z linii, które naprawdę płyną.'},{n:'Kolor',d:'Dziwne zdjęcia z kliszy: jedna ryba, jeden kolor.'}];
 const SP={bass:{ser:0,pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34],u:[1.35,1.5]}},
   sum:{ser:0,pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}},
   ara:{ser:0,pre:'ara-',name:'Arapaima',kg:{n:[38,112],t:[120,176],u:[180,196]}},
   szcz:{ser:0,pre:'szcz-',name:'Szczupak',kg:{n:[1,7.9],t:[8,14.8],u:[15,18]}},
   marl:{ser:0,pre:'marl-',name:'Marlin błękitny',kg:{n:[60,248],t:[250,478],u:[480,620]}},
   pst:{ser:0,pre:'pst-',name:'Pstrąg potokowy',kg:{n:[.15,.95],t:[1,2.4],u:[2.5,5]}},
+  pla:{ser:0,pre:'pla-',name:'Płaszczka',kg:{n:[15,89],t:[90,159],u:[160,230]}},
   mie:{ser:1,pre:'mie-',name:'Miecznik',kg:{n:[40,249],t:[250,439],u:[440,530]}},
   jes:{ser:1,pre:'jes-',name:'Jesiotr',kg:{n:[15,89],t:[90,159],u:[160,200]}},
   kar:{ser:1,pre:'kar-',name:'Karp królewski',kg:{n:[3,19.9],t:[20,34.9],u:[35,45]}},
@@ -54,12 +55,14 @@ function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
     for(const [tier,e] of Object.entries(slot.best))record({sp,r,tier,kg:e.kg,d:e.d})}
 }
 const save=()=>{mem[KEY()]=S;try{localStorage.setItem(KEY(),JSON.stringify(S))}catch(e){}};
-const night=()=>{const h=new Date().getHours();return h>=22||h<6},morning=()=>{const h=new Date().getHours();return h>=5&&h<10};   // Nocny lowca: poza Rejsem liczy sie prawdziwa godzina
+const night=()=>{const h=new Date().getHours();return h>=22||h<6},weekend=()=>[0,6].includes(new Date().getDay()),morning=()=>{const h=new Date().getHours();return h>=5&&h<10};   // Nocny lowca: poza Rejsem liczy sie prawdziwa godzina
 const idx=r=>RAR.findIndex(a=>a[0]===r),pc=v=>String(v).replace('.',',')+'%';
+// cechy zalezne od czasu zdobycia karty; liczba takich powtorek siedzi w zapisie jako b
+const BON={szcz:['night',1.3],pst:['morn',1.3],pla:['wknd',1.4]},bonus=c=>{const b=BON[c.sp||'bass'];return b&&c[b[0]]?b[1]:1};
 // cena sprzedazy razem z cecha gatunku; dup = to byla powtorka
 function value(c){
   const sp=c.sp||'bass';let v=VAL[idx(c.r)]*MULT[c.tier];
-  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;if(sp==='szcz'&&c.night)v*=1.3;if(sp==='pst'&&c.morn)v*=1.3;if(sp==='marl'&&c.kg)v*=1+.5*Math.max(0,Math.min(1,(c.kg-60)/560));
+  if(sp==='bass'&&c.dup)v*=1.25;if(sp==='sum'&&c.tier!=='n')v*=1.25;if(sp==='ara')v+=15;v*=bonus(c);if(sp==='marl'&&c.kg)v*=1+.5*Math.max(0,Math.min(1,(c.kg-60)/560));
   if(c.x2)v*=2;
   return Math.round(v);
 }
@@ -158,7 +161,7 @@ function roll(ser,min,force){
   const r=force||pick(RAR,a=>idx(a[0])>=min?a[3]:0)[0];
   let tier=(test&&$('tTier').value)||pick(['n','t','u'],t=>TW[t]);if(tier==='u'&&idx(r)<2)tier='t';if(r==='x')tier='n';
   const list=Object.keys(SP).filter(k=>SP[k].ser===ser),want=test&&$('tSp').value,sp=list.includes(want)?want:pick(list,()=>1);
-  return {sp,r,tier,night:night(),morn:morning(),kg:weigh(sp,tier),p:pc(+(RAR[idx(r)][3]/list.length).toFixed(3))};
+  return {sp,r,tier,night:night(),morn:morning(),wknd:weekend(),kg:weigh(sp,tier),p:pc(+(RAR[idx(r)][3]/list.length).toFixed(3))};
 }
 const weigh=(sp,tier)=>{const k=rnd(...SP[sp].kg[tier]);return +k.toFixed(k<2?2:1)};
 function number(c){const k=key(c);S.nr[k]=(S.nr[k]||0)+1;c.nr='#'+String(S.nr[k]).padStart(4,'0')}
@@ -188,7 +191,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
 const mini=c=>key(c)+(SP[c.sp].ser||c.r==='x'?'n':c.tier);
-const src=c=>`catchit/mini/${mini(c)}.webp?v=33`;
+const src=c=>`catchit/mini/${mini(c)}.webp?v=34`;
 const thumb=c=>{const k=mini(c);return cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=src(c)})};
 async function card(c){
   const [img]=await Promise.all([thumb(c),OKAZ.ready]);
@@ -202,23 +205,24 @@ for(const r of RAR)$('force').add(new Option(r[1],r[0]));
 function add(c,up){
   const k=key(c),slot=S.col[k]||(S.col[k]={count:0,best:{}}),old=slot.best[c.tier];
   c.dup=!!old;
-  const n=(old?old.n||1:0)+1,u=(old&&old.u||0)+(up?1:0),mine={kg:c.kg,d:c.d,nr:c.nr,net:c.net,p:c.p};
-  slot.best[c.tier]=Object.assign(old&&old.kg>=c.kg?old:mine,{n},u?{u}:{});slot.count++;
+  const n=(old?old.n||1:0)+1,u=(old&&old.u||0)+(up?1:0),b=(old&&old.b||0)+(!up&&bonus(c)>1?1:0),mine={kg:c.kg,d:c.d,nr:c.nr,net:c.net,p:c.p};
+  slot.best[c.tier]=Object.assign(old&&old.kg>=c.kg?old:mine,{n},u?{u}:{},b?{b}:{});slot.count++;
 }
 const plain=e=>Math.min((e.n||1)-1,(e.n||1)-(e.u||0));   // ile powtorek idzie po pelnej cenie
 const lower=c=>({...c,r:RAR[Math.max(0,idx(c.r)-1)][0]});
 // sprzedaz k powtorek z jednego miejsca; zwraca punkty
-function sellSpare(kk,tier,k,x2){
+const withBon=c=>{const b=BON[c.sp];return b?{...c,[b[0]]:1}:c};
+function sellSpare(kk,tier,k,x2,one){   // one = konkretna karta z otwarcia
   const slot=S.col[kk],e=slot&&slot.best[tier];if(!e)return 0;k=Math.min(k,(e.n||1)-1);if(k<=0)return 0;
-  const c={...unkey(kk),tier,dup:true,x2},a=Math.min(k,plain(e)),b=k-a;e.n-=k;if(b)e.u-=b;slot.count-=k;
-  const v=a*value(c)+b*value(lower(c));S.pts+=v;count('sell',k);return v;
+  const c={...unkey(kk),tier,dup:true,x2},a=Math.min(k,plain(e)),b=k-a,w=Math.min(a,one&&bonus(one)===1?0:e.b||0);e.n-=k;if(b)e.u-=b;if(w)e.b-=w;slot.count-=k;
+  const v=w*value(withBon(c))+(a-w)*value(c)+b*value(lower(c));if(e.b>e.n)e.b=e.n;S.pts+=v;count('sell',k);return v;
 }
-const spareOf=(kk,tier)=>{const e=S.col[kk].best[tier],d=(e.n||1)-1,a=plain(e),c={...unkey(kk),tier,dup:true};return d>0?a*value(c)+(d-a)*value(lower(c)):0};
+const spareOf=(kk,tier)=>{const e=S.col[kk].best[tier],d=(e.n||1)-1,a=plain(e),c={...unkey(kk),tier,dup:true};const w=Math.min(a,e.b||0);return d>0?w*value(withBon(c))+(a-w)*value(c)+(d-a)*value(lower(c)):0};
 const spareSum=()=>extra().reduce((a,x)=>a+spareOf(x.r,x.tier),0);
 // powtorki z jednego otwarcia
 const batchOf=cs=>cs.filter(c=>c.dup&&!c.sold&&S.col[key(c)]&&(S.col[key(c)].best[c.tier]||{}).n>1);
 const batchValue=cs=>{const left={};return batchOf(cs).reduce((a,c)=>{const k=key(c)+c.tier;left[k]=left[k]??S.col[key(c)].best[c.tier].n-1;return left[k]-->0?a+value({...c,kg:0}):a},0)};
-function sellBatch(cs){let v=0;for(const c of batchOf(cs)){v+=sellSpare(key(c),c.tier,1,c.x2);c.sold=true}save();ui();return v}
+function sellBatch(cs){let v=0;for(const c of batchOf(cs)){v+=sellSpare(key(c),c.tier,1,c.x2,c);c.sold=true}save();ui();return v}
 /* ---------- ulepszanie: luski z lowienia w Rejsie ---------- */
 const spares=kk=>{const s=S.col[kk];return s?Object.values(s.best).reduce((a,e)=>a+(e.n||1)-1,0):0};
 const canUp=kk=>{const {sp,r}=unkey(kk);return !!SP[sp]&&idx(r)<5&&spares(kk)>0};
@@ -226,7 +230,7 @@ function buyUp(i){if((S.sc||0)<UP[i])return false;S.sc-=UP[i];S.it=S.it||{};S.it
 function upgrade(kk){
   const {sp,r}=unkey(kk),i=idx(r)+1;if(!canUp(kk)||!((S.it||{})[i]>0))return null;
   const slot=S.col[kk],t=['n','t','u'].find(t=>slot.best[t]&&(slot.best[t].n||1)>1),e=slot.best[t];
-  e.n--;if(e.u>e.n-0)e.u=e.n;slot.count--;S.it[i]--;
+  e.n--;if(e.u>e.n-0)e.u=e.n;if(e.b>e.n)e.b=e.n;slot.count--;S.it[i]--;
   const c={sp,r:RAR[i][0],tier:t,kg:weigh(sp,t),p:'-',net:'Ulepszenie',d:stamp()};number(c);const s2=S.col[key(c)];c.first=!s2||!Object.keys(s2.best).length;
   add(c,1);record(c);S.hits[c.r]=(S.hits[c.r]||0)+1;if(idx(c.r)>=2)count('rare');save();ui();return c;
 }
