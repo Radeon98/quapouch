@@ -8,7 +8,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 function pick(list,w){let x=Math.random()*list.reduce((s,i)=>s+(w(i)||0),0);for(const i of list)if((x-=w(i)||0)<0)return i;return list[list.length-1]}
 const VAL=[10,25,60,150,500,1500,5000,8000],MULT={n:1,t:2,u:5};
 // serie = paczki; gatunki: pre = przedrostek plikow i kluczy zapisu (bass bez przedrostka, zeby stare kolekcje zostaly)
-const SER=[{n:'Obiektyw',d:'Zdjęcia ryb z bliska: bass, sum, arapaima, szczupak i marlin.',on:1},{n:'Talia',d:'Stare karty do gry z rybami: miecznik, jesiotr, karp i nerka.',on:1},{n:'Chrom i diament',d:'Czarne ryby w ostrym fleszu, brokat i płynny chrom.'},{n:'Fala',d:'Rysunek z linii, które naprawdę płyną.'},{n:'Kolor',d:'Dziwne zdjęcia z kliszy: jedna ryba, jeden kolor.'}];
+const SER=[{n:'Obiektyw',d:'Zdjęcia ryb z bliska: bass, sum, arapaima, szczupak i marlin.',on:1},{n:'Talia',d:'Stare karty do gry z rybami: miecznik, jesiotr, karp, nerka i błazenek jako Joker.',on:1},{n:'Chrom i diament',d:'Czarne ryby w ostrym fleszu, brokat i płynny chrom.'},{n:'Fala',d:'Rysunek z linii, które naprawdę płyną.'},{n:'Kolor',d:'Dziwne zdjęcia z kliszy: jedna ryba, jeden kolor.'}];
 const SP={bass:{ser:0,pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34],u:[1.35,1.5]}},
   sum:{ser:0,pre:'sum-',name:'Sum czerwonoogonowy',kg:{n:[14,48],t:[50,79],u:[80,92]}},
   ara:{ser:0,pre:'ara-',name:'Arapaima',kg:{n:[38,112],t:[120,176],u:[180,196]}},
@@ -17,7 +17,8 @@ const SP={bass:{ser:0,pre:'',name:'Bass z Guadalupe',kg:{n:[.35,.88],t:[.9,1.34]
   mie:{ser:1,pre:'mie-',name:'Miecznik',kg:{n:[40,249],t:[250,439],u:[440,530]}},
   jes:{ser:1,pre:'jes-',name:'Jesiotr',kg:{n:[15,89],t:[90,159],u:[160,200]}},
   kar:{ser:1,pre:'kar-',name:'Karp królewski',kg:{n:[3,19.9],t:[20,34.9],u:[35,45]}},
-  ner:{ser:1,pre:'ner-',name:'Nerka',kg:{n:[1.5,4.9],t:[5,6.4],u:[6.5,7]}}};
+  ner:{ser:1,pre:'ner-',name:'Nerka',kg:{n:[1.5,4.9],t:[5,6.4],u:[6.5,7]}},
+  bla:{ser:1,pre:'bla-',name:'Błazenek',kg:{n:[.05,.14],t:[.15,.2],u:[.21,.25]}}};
 const allKinds=()=>Object.keys(SP).length*8;
 const key=c=>SP[c.sp||'bass'].pre+c.r,unkey=k=>{const i=k.indexOf('-');return i<0?{sp:'bass',r:k}:{sp:k.slice(0,i),r:k.slice(i+1)}};
 /* ---------- zapis (kolekcja z poprzednich wersji zostaje) ---------- */
@@ -31,7 +32,7 @@ function load(){
 }
 let S=load();
 function migrate(){   // zapis sprzed rekordow: odtworz je z kolekcji
-  if(!S.packs){   // v0.30: skrzynki -> paczki; darmowe skrzynki zamieniaja sie w paczki
+  if(!S.packs){   // v0.31: skrzynki -> paczki; darmowe skrzynki zamieniaja sie w paczki
     S.packs=1;S.sc=S.sc||0;S.it=S.it||{};S.fp=(S.fp||0)+(S.gift||0)*2+(S.giftF||0);S.gift=S.giftF=0;S.pity=0;S.free={n:FREE_MAX,t:Date.now()};
   }
   if(S.hits)return;S.hits={};S.rec={};
@@ -172,7 +173,7 @@ function tone(f,d,v=.08,type='square',delay=0){
 let muted=false;try{muted=localStorage.getItem('catchit.mute')==='1'}catch(e){}
 const cache={};
 const mini=c=>key(c)+(SP[c.sp].ser||c.r==='x'?'n':c.tier);
-const src=c=>`catchit/mini/${mini(c)}.webp?v=30`;
+const src=c=>`catchit/mini/${mini(c)}.webp?v=31`;
 const thumb=c=>{const k=mini(c);return cache[k]=cache[k]||new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete cache[k];no()};i.src=src(c)})};
 async function card(c){
   const [img]=await Promise.all([thumb(c),OKAZ.ready]);

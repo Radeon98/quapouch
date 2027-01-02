@@ -17,7 +17,7 @@
     ara:  {min:35, max:180, ticks:[70,120,180], dec:1, kg:r => ({z:68.5,n:74,r:82,e:90,l:98,m:105,s:112,x:104})[r], t:142, u:180},
     szcz: {min:1, max:15, ticks:[4,8,15], dec:1, kg:r => ({z:3.2,n:3.8,r:4.6,e:5.4,l:6.1,m:6.8,s:7.4,x:7.4})[r], t:11.2, u:16.4},
     marl: {min:50, max:480, ticks:[150,250,480], dec:0, kg:r => ({z:118,n:134,r:156,e:178,l:197,m:212,s:231,x:231})[r], t:368, u:534},
-    mie: {kg:() => 150, t:330, u:480}, jes: {kg:() => 55, t:110, u:170}, kar: {kg:() => 12, t:26, u:38}, ner: {kg:() => 3.6, t:5.6, u:6.8}
+    mie: {kg:() => 150, t:330, u:480}, jes: {kg:() => 55, t:110, u:170}, kar: {kg:() => 12, t:26, u:38}, ner: {kg:() => 3.6, t:5.6, u:6.8}, bla: {kg:() => .1, t:.18, u:.23}
   };
   const TRAIT = {bass:'Stadny · powtórki +25%', sum:'Tłuścioch · Trofeum i Unikat +25%', marl:'Waga ciężka · do +50% za wagę', szcz:'Nocny łowca · w nocy +30%', ara:'Olbrzym · +15 pkt przy sprzedaży'};
   function sample(r, t, sp) {
@@ -25,11 +25,11 @@
     return {sp, kg: t === 't' ? F.t : t === 'u' ? F.u : F.kg(r), d:'30.12.2026, 01:00', nr:NR[r], p:CH[r], net:'Błękitna'};
   }
   // karty Serii 2 (Talia): waga na dolnym pasku, gwiazdki przy trofeum i unikacie
-  const TALIA = {mie:'#171310', jes:'#a3161c', kar:'#171310', ner:'#a3161c'};
+  const TALIA = {mie:'#171310', jes:'#a3161c', kar:'#171310', ner:'#a3161c', bla:'#171310'};
   function talia(x, W, r, v) {
     x.save(); x.scale(W / 900, W / 900); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = r === 'x' ? '#d9b25c' : TALIA[v.sp];
     x.font = '700 31px CatchitNum, sans-serif';
-    x.fillText(v.kg.toFixed(v.kg < 50 ? 1 : 0).replace('.', ',') + ' kg' + ({t:' ★', u:' ★★'}[v.tier] || ''), 62, 1158); x.restore();
+    x.fillText(v.kg.toFixed(v.kg < 1 ? 2 : v.kg < 50 ? 1 : 0).replace('.', ',') + ' kg' + ({t:' ★', u:' ★★'}[v.tier] || ''), 62, 1158); x.restore();
   }
   // karty Serii 1: duza waga po lewej, data i numer sztuki po prawej
   function seria(x, W, r, v) {

@@ -3,7 +3,7 @@
 'use strict';
 const G=window.GRA,{RAR,SP,SER,PER,UP}=G,$=i=>document.getElementById('pz-'+i),nf=n=>n.toLocaleString('pl-PL'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el=(h,p)=>{const d=document.createElement('template');d.innerHTML=h.trim();const n=d.content.firstChild;if(p)p.append(n);return n};
-const ix=G.idx,col=i=>RAR[i][2],PK=i=>`catchit/paczki/p${i+1}.webp?v=30`,pl=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c,lusk=n=>n+' '+pl(n,'łuska','łuski','łusek');
+const ix=G.idx,col=i=>RAR[i][2],PK=i=>`catchit/paczki/p${i+1}.webp?v=31`,pl=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c,lusk=n=>n+' '+pl(n,'łuska','łuski','łusek');
 document.getElementById('open').innerHTML=`<div id="pz-shop"><div id="pz-flow"></div><h2 id="pz-sn"></h2><p id="pz-sd"></p><p id="pz-in"></p>
 <div class="seg2" role="group" aria-label="Sposób otwierania"><button type="button" data-m="s">Standardowe</button><button type="button" data-m="r">Ruletka</button></div><div class="bt" id="pz-sb"></div>
 <details><summary>Szanse na kartę</summary><ul>${RAR.map(r=>`<li><span style="color:${r[2]}">${r[1]}</span><span>${String(r[3]).replace('.',',')}%</span></li>`).join('')}</ul><p>W paczce jest ${PER} kart. Ostatnia jest zawsze co najmniej Niepospolita. Najdalej w ${G.PITY}. paczce z rzędu trafisz Epicką lub lepszą.</p></details></div>`;
